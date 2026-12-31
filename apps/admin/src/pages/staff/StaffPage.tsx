@@ -6,6 +6,7 @@ import { ServiceBook } from './ServiceBook';
 import { StaffPayDialog } from '../payroll/PayEdit';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
+import { GiveSignIns, useGivesSecrets } from '../../app/GiveSignIns';
 import { AddBtn, Avatar, Ico, problem, useCountry, useSchoolConfig, useSetting } from '../../app/kit';
 import { ImportDialog } from '../students/StudentDialogs';
 import { useShellChrome } from '../../app/Layout';
@@ -44,6 +45,8 @@ export function StaffPage() { const app = useApp();
   const roles = [...new Map(all.flatMap((r) => r.roles).map((r) => [r.id, r.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const waiting = all.filter((r) => r.status === 'active' && r.access !== 'signed_in');
   const notInvited = waiting.filter((r) => r.access === 'none').length;
+  const gives = useGivesSecrets();
+  const [giving, setGiving] = useState<{ id?: string; name?: string } | null>(null);
   const invite = useMutation({ mutationFn: (remind: boolean) => app.api.movingIn.inviteStaff(remind),
     onSuccess: (r, remind) => { refresh(qc);
       const sent = r.sent ? remind ? tr('admin.staff_page.sent_a_new_first_password', { n: r.sent }) : tr('admin.staff_page.invited', { n: r.sent }) : remind ? tr('admin.staff_page.everyone_invited_has_signed_in') : tr('admin.staff_page.everyone_has_been_invited');
@@ -64,8 +67,10 @@ export function StaffPage() { const app = useApp();
       overlays={<>
         {editing === 'import' && <ImportDialog kind="staff" onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); refresh(qc); if (msg) say(msg); }} />}
         {editing && editing !== 'import' && <StaffDialog person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={(msg) => { setEditing(null); refresh(qc); say(msg); }}
+          onGive={gives && editing !== 'new' ? () => { setGiving(editing); setEditing(null); } : undefined}
           onBook={books && editing !== 'new' ? () => { setBook(editing); setEditing(null); } : undefined}
           onPay={pays && editing !== 'new' ? () => { setPay(editing); setEditing(null); } : undefined} />}
+        {giving && <GiveSignIns who="staff" only={giving.id} title={giving.name ?? tr('admin.give.staff')} onClose={() => setGiving(null)} />}
         {book && <ServiceBook person={book} onClose={() => setBook(null)} />}
         {pay && <StaffPayDialog person={pay} onClose={() => setPay(null)} onDone={(m) => { setPay(null); say(m); }} />}
       </>}>
@@ -73,7 +78,13 @@ export function StaffPage() { const app = useApp();
         <div><EmptyState scene="staff" onAction={canWrite ? () => setEditing('new') : undefined} onLink={canWrite ? () => setEditing('import') : undefined} /></div>
       ) : (
         <div className="stack" style={{ gap: 16 }}>
-          {canWrite && waiting.length > 0 && (
+          {canWrite && gives && (
+            <Card title={tr('admin.give.staff_card')}>
+              <p className="help" style={{ marginTop: 0 }}>{tr('admin.give.on_staff')}</p>
+              <div className="tgrow"><button className="btn pri" onClick={() => setGiving({})}>{tr('admin.give.open')}</button></div>
+            </Card>
+          )}
+          {canWrite && !gives && waiting.length > 0 && (
             <Card title={tr('admin.staff_page.not_signed_in_yet')} chip={<span className="chip a">{waiting.length}</span>}>
               <p className="help" style={{ marginTop: 0 }}>{notInvited ? tr('admin.staff_page.not_been_invited', { notInvited }) : ''}{waiting.length - notInvited ? tr('admin.staff_page.invited_not_signed_in', { p0: waiting.length - notInvited }) : ''}{tr('admin.staff_page.an_invite_carries_a_first')}</p>
               <div className="tgrow">
@@ -100,7 +111,7 @@ export function StaffPage() { const app = useApp();
                       <button className="rowbtn" key={r.id} onClick={() => setEditing(r)} aria-label={tr('admin.staff_page.open', { name: r.name })}>
                         <div className="grd rw stf" style={{ '--cols': cols } as React.CSSProperties}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                            <Avatar name={r.name} />
+                            <Avatar name={r.name} id={r.id} />
                             <span style={{ minWidth: 0 }}><b data-tip={r.name} style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.name}</b><small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{r.designation}{r.department ? ` · ${r.department}` : ''}</small></span>
                           </span>
                           <span className="tgrow hs" style={{ gap: 6 }}>{r.subjects.length ? r.subjects.map((s) => <span className="chip" key={s.id}>{s.name}</span>) : <span style={{ color: 'var(--ink3)', font: '600 13px var(--fb)' }}>–</span>}</span>
@@ -121,7 +132,8 @@ export function StaffPage() { const app = useApp();
   );
 }
 
-function StaffDialog({ person, onClose, onDone, onBook, onPay }: { person: StaffRow | null; onClose: () => void; onDone: (msg: string) => void; onBook?: () => void; onPay?: () => void }) { const app = useApp();
+function StaffDialog({ person, onClose, onDone, onBook, onGive, onPay }: { person: StaffRow | null; onClose: () => void; onDone: (msg: string) => void; onGive?: () => void; onBook?: () => void; onPay?: () => void }) { const app = useApp();
+  const gives = useGivesSecrets();
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: app.api.subjects, staleTime: 10 * 60_000 });
   const roles = useQuery({ queryKey: ['roles'], queryFn: app.api.roles.list, staleTime: 60_000 });
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => app.api.staff.list() });
@@ -161,7 +173,7 @@ function StaffDialog({ person, onClose, onDone, onBook, onPay }: { person: Staff
         designation: f.designation.trim(), department: f.department.trim() || null, subjectIds: subs, custom, managerId: changed(f.managerId || null, person.managerId), joinedOn: changed(f.joinedOn || null, person.joinedOn), maxPeriods: lessons ? changed(Number(f.maxPeriods) || 0, person.maxPeriods) : undefined, ...(me || sameRoles ? {} : { roleIds }), machineId: machine ? changed(f.machineId.trim() || null, person.machineId) : undefined,
         ...([...looks].sort().join() === [...person.looksAfter].sort().join() ? {} : { looksAfter: looks }) });
     },
-    onSuccess: (r) => onDone(person ? tr('admin.staff_page.was_updated', { name: r.name }) : tr('admin.staff_page.was_added_invite_sent_to', { name: r.name, email: r.email })),
+    onSuccess: (r) => onDone(person ? tr('admin.staff_page.was_updated', { name: r.name }) : gives ? tr('admin.give.staff_added', { name: r.name }) : tr('admin.staff_page.was_added_invite_sent_to', { name: r.name, email: r.email })),
     onError: fail });
   const toggle = useMutation({ mutationFn: () => app.api.staff.patch(person!.id, { status: person!.status === 'active' ? 'inactive' : 'active' }),
     onSuccess: (r) => onDone(r.status === 'active' ? tr('admin.staff_page.can_sign_in_again', { name: r.name }) : tr('admin.staff_page.was_switched_off_and_signed', { name: r.name })),
@@ -229,7 +241,7 @@ function StaffDialog({ person, onClose, onDone, onBook, onPay }: { person: Staff
           <div className="help">{tr('admin.staff_page.looks_after_help')}</div>
         </div>
         <CustomFieldInputs defs={own} values={custom} onChange={setCustom} errors={err} disabled={ro} />
-        {person && person.status === 'active' && person.access !== 'signed_in' && !me && !ro && (
+        {person && person.status === 'active' && person.access !== 'signed_in' && !me && !ro && !gives && (
           <div className="help" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ flex: '1 1 240px' }}>{person.access === 'invited' ? tr('admin.staff_page.invited_not_signed_in_yet') : tr('admin.staff_page.not_invited_yet')}</span>
             <button className="btn sm" disabled={resend.isPending} onClick={() => resend.mutate()}>{person.access === 'invited' ? tr('admin.staff_page.send_a_new_invite') : tr('admin.staff_page.send_the_invite')}</button>
@@ -243,10 +255,11 @@ function StaffDialog({ person, onClose, onDone, onBook, onPay }: { person: Staff
           {person.status === 'active' && person.access === 'signed_in' && <button className="btn" disabled={renew.isPending} onClick={() => renew.mutate()} data-tip={tr('admin.staff_page.new_authenticator_tip')}>{tr('admin.staff_page.new_authenticator')}</button>}
         </span> : <span />}
         <span style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {person && onGive && !me && !ro && person.status === 'active' && <button className="btn" onClick={onGive}>{tr('admin.give.new_one')}</button>}
           {person && onBook && <button className="btn" onClick={onBook}>{tr('admin.staff_page.service_book')}</button>}
           {person && onPay && <button className="btn" onClick={onPay}>{tr('admin.staff_page.pay')}</button>}
           <button className="btn" onClick={onClose}>{ro ? tr('admin.staff_page.close') : tr('admin.staff_page.cancel')}</button>
-          {!ro && <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.staff_page.saving') : person ? tr('admin.staff_page.save') : tr('admin.staff_page.add_and_send_invite')}</button>}
+          {!ro && <button className="btn pri" disabled={save.isPending} onClick={go}>{save.isPending ? tr('admin.staff_page.saving') : person ? tr('admin.staff_page.save') : tr(gives ? 'admin.staff_page.add_staff' : 'admin.staff_page.add_and_send_invite')}</button>}
         </span>
       </div>
     </Dialog>

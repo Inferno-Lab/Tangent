@@ -90,7 +90,6 @@
  "ui.settings.off": "متوقف",
  "ui.settings.on": "مفعّل",
  "ui.settings.placeholders": "· العناصر النائبة:",
- "ui.settings.profile_is_always_last": " · الملف دائمًا في الأخير",
  "ui.settings.put_in_order": "رتّب",
  "ui.settings.quick_buttons": "أزرار سريعة",
  "ui.settings.remove": "إزالة",
@@ -179,5 +178,8 @@
  "vocab.exam.one": "امتحان",
  "vocab.exam.many": "امتحانات",
  "vocab.bus.one": "حافلة",
- "vocab.bus.many": "حافلات"
+ "vocab.bus.many": "حافلات",
+ "ui.use_login.ask_the_school": "مدرستك هي التي تعطي كلمات المرور. اطلب واحدة جديدة: {who}",
+ "ui.use_login.the_office": "مكتب المدرسة",
+ "ui.settings.more_is_always_last": " · «المزيد» هو التبويب الأخير دائمًا وفيه كل الصفحات الأخرى"
 }

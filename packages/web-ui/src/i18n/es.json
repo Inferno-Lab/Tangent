@@ -89,7 +89,6 @@
  "ui.settings.off": "Desactivado",
  "ui.settings.on": "Activado",
  "ui.settings.placeholders": "· marcadores:",
- "ui.settings.profile_is_always_last": " · Perfil siempre al final",
  "ui.settings.put_in_order": "Ordenar",
  "ui.settings.quick_buttons": "Botones rápidos",
  "ui.settings.remove": "Quitar",
@@ -178,5 +177,8 @@
  "vocab.exam.one": "examen",
  "vocab.exam.many": "exámenes",
  "vocab.bus.one": "autobús",
- "vocab.bus.many": "autobuses"
+ "vocab.bus.many": "autobuses",
+ "ui.use_login.ask_the_school": "Tu escuela da las contraseñas. Pide una nueva: {who}",
+ "ui.use_login.the_office": "la oficina de la escuela",
+ "ui.settings.more_is_always_last": " · «Más» es siempre la última pestaña y reúne las demás páginas"
 }

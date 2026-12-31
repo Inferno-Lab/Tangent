@@ -47,6 +47,9 @@ abstract final class SchoolConfig {
 
   /// The bottom tabs, Home cards and quick buttons of [role], already limited to what the school has.
   static final dock = <String>[].obs;
+
+  /// How many tabs the bar holds beside More (contracts: APP_DOCK_TABS).
+  static const dockTabs = 3;
   static final home = <String>[].obs;
   static final quick = <String>[].obs;
 
@@ -282,7 +285,8 @@ abstract final class SchoolConfig {
     if (r != 'driver' && busShown == 'none') modules.remove('transport');
     if (r == 'parent' || r == 'student') modules.removeWhere(_keptFromFamilies.contains);
     final layout = Map<String, dynamic>.from(((_json['app'] as Map?)?['layout'] as Map?)?[r] as Map? ?? const {});
-    dock.assignAll(List<String>.from((layout['dock'] as List?) ?? const ['home']).where((k) => k != 'transport' || has('transport')));
+    // Three tabs and More: a fourth, from a setup saved before the bar held three, is in More.
+    dock.assignAll(List<String>.from((layout['dock'] as List?) ?? const ['home']).where((k) => k != 'transport' || has('transport')).take(dockTabs));
     home.assignAll(List<String>.from((layout['home'] as List?) ?? const []));
     quick.assignAll(List<String>.from((layout['quick'] as List?) ?? const []).where((k) => k != 'transport' || has('transport')));
   }

@@ -235,6 +235,7 @@ export class YearService implements OnModuleInit {
     await s.pool.query("delete from concerns where student_id = any($1) and status = 'closed'", [ids]);
     // Guardians who have no other child at the school go too.
     await s.pool.query('delete from student_guardians where student_id = any($1)', [ids]);
+    await s.pool.query("update files set deleted_at = now() where kind = 'guardian_photo' and deleted_at is null and owner_id in (select g.user_id from guardians g where not exists (select 1 from student_guardians sg where sg.guardian_id = g.id))");
     await s.pool.query('delete from guardians g where not exists (select 1 from student_guardians sg where sg.guardian_id = g.id)');
     await s.pool.query(
       "update students set name = 'Erased student', dob = '2000-01-01', blood_group = null, house = null, avatar_url = null, address = null, user_id = null, erased_at = now() where id = any($1)", [ids]);

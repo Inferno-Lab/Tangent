@@ -908,7 +908,7 @@ const AUDIT_WORDS: Record<string, string> = {
   'provision.step_skipped': 'Skipped a set-up step', 'release.created': 'Created a release', 'release.done': 'Finished a release', 'release.halted': 'A release stopped by itself',
   'release.rolled_back': 'Marked a release rolled back', 'release.started': 'Started a release',
   'school.created': 'Created the school', 'school.details': 'Changed the school’s details', 'school.price': 'Changed what the school pays', 'school.logo': 'Changed the logo',
-  'school.went_live': 'Took the school live', 'staff.role_set': 'Put a person into a role', 'support.ended': 'Ended a support session', 'support.started': 'Started a support session',
+  'school.went_live': 'Took the school live', 'staff.role_set': 'Put a person into a role', 'staff.password_given': 'Made a school staff member’s password', 'support.ended': 'Ended a support session', 'support.started': 'Started a support session',
   'team.added': 'Added a team member', 'team.changed': 'Changed a team member', 'team.invited': 'Invited a team member', 'team.removed': 'Removed a team member', 'theme.changed': 'Changed the console colours',
   'request.done': 'Answered a request: done', 'request.declined': 'Answered a request: declined',
 };

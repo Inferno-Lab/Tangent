@@ -95,6 +95,10 @@ class Teacher {
     required this.avatarUrl,
     required this.classIds,
     this.userId,
+    this.designation = '',
+    this.joinedOn,
+    this.route = '',
+    this.vehicle = '',
   });
 
   factory Teacher.fromJson(Map<String, dynamic> json) => _$TeacherFromJson(json);
@@ -107,6 +111,15 @@ class Teacher {
   final String phone;
   final String avatarUrl;
   final List<String> classIds;
+
+  /// Only on one's own card: the job, since when, and the bus they drive or ride along on.
+  @JsonKey(defaultValue: '')
+  final String designation;
+  final DateTime? joinedOn;
+  @JsonKey(defaultValue: '')
+  final String route;
+  @JsonKey(defaultValue: '')
+  final String vehicle;
 
   Map<String, dynamic> toJson() => _$TeacherToJson(this);
 }

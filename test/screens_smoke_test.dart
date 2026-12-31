@@ -34,16 +34,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadAppFonts);
 
-  for (final role in [UserRole.parent, UserRole.teacher, UserRole.student, UserRole.driver].where(inApp)) {
-    for (final size in _sizes.entries) {
-      testWidgets('${role.name} screens render on ${size.key}', (tester) async {
+  // The accountant and the exams officer stand for the staff who do not teach: the app offered them pages the server refuses. Their
+  // screens are the teacher's, so one size is enough.
+  final people = [for (final r in [UserRole.parent, UserRole.teacher, UserRole.student, UserRole.driver].where(inApp)) (r, null), for (final by in ['accountant', 'examsOfficer'].where(hasStaff)) (UserRole.teacher, by)];
+  for (final (role, by) in people) {
+    for (final size in _sizes.entries.take(by == null ? _sizes.length : 1)) {
+      testWidgets('${by ?? role.name} screens render on ${size.key}', (tester) async {
         await bootLive();
         Get.testMode = false;
         tester.view.physicalSize = size.value * 3;
         tester.view.devicePixelRatio = 3;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        await real(tester, () => signIn(role));
+        await real(tester, () => signIn(role, by: by));
         final details = (await real(tester, () => detailRoutes(role)))!;
 
         await tester.pumpWidget(
@@ -79,7 +82,10 @@ void main() {
         await _settle(tester);
         check('shell');
 
-        for (var tab = 0; tab < 5; tab++) {
+        // Never more than four beside the account button, whatever the school chose.
+        final tabs = Get.find<ShellController>().tabs.length;
+        expect(tabs, lessThanOrEqualTo(4));
+        for (var tab = 0; tab < tabs; tab++) {
           Get.find<ShellController>().go(tab);
           await _settle(tester);
           check('tab $tab');

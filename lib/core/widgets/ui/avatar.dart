@@ -10,9 +10,12 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 
 class Avatar extends StatelessWidget {
-  const Avatar(this.name, {this.size = 40, this.background, this.foreground, this.ring, this.initials, super.key});
+  const Avatar(this.name, {this.size = 40, this.background, this.foreground, this.ring, this.initials, this.photo = '', super.key});
 
   final String name;
+
+  /// The address of the person's photo, shown over their letters once it has loaded; empty when they have none.
+  final String photo;
   final double size;
   final Color? background;
   final Color? foreground;
@@ -37,6 +40,13 @@ class Avatar extends StatelessWidget {
     return clash && first.length > 1 ? first.substring(0, 2).toUpperCase() : mine;
   }
 
+  /// A person's photo from its link. The link is signed anew each time, so the phone's copy goes by the file it points to.
+  static ImageProvider photoOf(String url) {
+    final u = Uri.parse(url);
+    // The test storage signs into the path itself; a real one into the query.
+    return CachedNetworkImageProvider(url, cacheKey: u.hasQuery ? '${u.host}${u.path}' : null);
+  }
+
   /// Stable house colour for a person, so the same student always looks the same.
   static Color houseFor(String seed) => AppColors.houses[seed.hashCode.abs() % 4];
 
@@ -44,6 +54,10 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = background ?? houseFor(name);
     final fg = foreground ?? AppPalette.on(bg);
+    final letters = Text(
+      (initials ?? '').isEmpty ? initialsOf(name) : initials!,
+      style: hueText(size * .35, 700, width: 112, height: 1, em: .02, color: fg),
+    );
     return Container(
       width: size,
       height: size,
@@ -56,10 +70,19 @@ class Avatar extends StatelessWidget {
             : // Later shadows paint on top, so the outer ring goes first.
               [BoxShadow(color: ring!, spreadRadius: 4.5), BoxShadow(color: context.app.chalk, spreadRadius: 2.5)],
       ),
-      child: Text(
-        (initials ?? '').isEmpty ? initialsOf(name) : initials!,
-        style: hueText(size * .35, 700, width: 112, height: 1, em: .02, color: fg),
-      ),
+      child: photo.isEmpty
+          ? letters
+          : Stack(
+              alignment: Alignment.center,
+              children: [
+                letters,
+                Positioned.fill(
+                  child: ClipOval(
+                    child: Image(image: photoOf(photo), fit: BoxFit.cover, gaplessPlayback: true, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

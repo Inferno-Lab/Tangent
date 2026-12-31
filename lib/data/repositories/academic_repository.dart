@@ -40,10 +40,19 @@ class AttendanceRepository {
   }
 
   /// A class's register for one day as the school keeps it: each student's mark by the school's own key (null: not marked
-  /// yet), with leave the school approved already filled in and named.
-  Future<Map<String, ({String? mark, bool onLeave})>> rollCall(String classId, String date) async {
+  /// yet), with leave the school approved already filled in and named. `savedOnce`: once a mark is saved it is
+  /// the office's to correct, not this teacher's (`fixed`: this one already is).
+  Future<({bool savedOnce, Map<String, ({String? mark, bool onLeave, bool fixed})> marks})> rollCall(String classId, String date) async {
     final json = Map<String, dynamic>.from(await _remote.get('/attendance/roll', query: {'classId': classId, 'date': date}) as Map);
-    return {for (final m in (json['marks'] as List? ?? const [])) '${(m as Map)['studentId']}': (mark: m['status'] as String?, onLeave: m['onLeave'] == true)};
+    final savedOnce = json['mayChange'] == false;
+    final kept = savedOnce && json['submitted'] == true;
+    return (
+      savedOnce: savedOnce,
+      marks: {
+        for (final m in (json['marks'] as List? ?? const []))
+          '${(m as Map)['studentId']}': (mark: m['status'] as String?, onLeave: m['onLeave'] == true, fixed: kept && m['status'] != null),
+      },
+    );
   }
 
   /// Marks a class's register for [date], every student by the school's mark key. True when it waits on the phone to be

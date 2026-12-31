@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/theme_service.dart';
-import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -84,8 +84,8 @@ class LinkRow extends StatelessWidget {
   );
 }
 
-/// Four figures, two to a row, each opening the page it comes from. Always the same height, so switching a child never
-/// moves what is under them.
+/// Four figures on one card, two to a row with a hairline between, each opening the page it comes from. Switching a child
+/// keeps the same figures, so nothing under them moves.
 class _Figures extends StatelessWidget {
   const _Figures({required this.items, required this.id});
 
@@ -96,27 +96,25 @@ class _Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    Widget tile((String, String, Color?, VoidCallback?) f) {
+    Widget cell((String, String, Color?, VoidCallback?) f) {
       final (label, value, tone, onTap) = f;
       return Pressable(
         onTap: onTap,
         label: '${label.tr} $value',
-        child: Container(
-          // Room for a two-line label: "Attendance this month" and its Hindi and Gujarati do not fit one line on a phone.
-          height: 92,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.panel), border: Border.all(color: c.line)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(label.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
               Text(
                 value,
-                maxLines: 1,
+                maxLines: value.length > 9 ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
-                style: (value.length > 9 ? context.type.t : context.type.h2).copyWith(color: tone ?? c.ink, fontFeatures: const [FontFeature.tabularFigures()]),
+                style: (value.length > 9 ? context.type.ts : context.type.h3).copyWith(color: tone ?? c.ink, fontFeatures: const [FontFeature.tabularFigures()]),
               ),
+              const SizedBox(height: 2),
+              Text(label.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
             ],
           ),
         ),
@@ -125,25 +123,32 @@ class _Figures extends StatelessWidget {
 
     final four = items.take(4).toList();
     if (four.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(top: 16),
-      height: four.length > 2 ? 192 : 92,
-      child: AnimatedSwitcher(
-        duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-        child: Column(
-          key: ValueKey(id),
-          children: [
-            for (var i = 0; i < four.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 8),
-              Row(
-                children: [
-                  // An odd last figure takes the whole row rather than leave half of it empty.
-                  Expanded(child: tile(four[i])),
-                  if (i + 1 < four.length) ...[const SizedBox(width: 8), Expanded(child: tile(four[i + 1]))],
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: EduCard(
+        child: AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
+          child: Column(
+            key: ValueKey(id),
+            children: [
+              for (var i = 0; i < four.length; i += 2) ...[
+                if (i > 0) const Hr(),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 76),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // An odd last figure takes the whole row rather than leave half of it empty.
+                        Expanded(child: cell(four[i])),
+                        if (i + 1 < four.length) ...[VerticalDivider(width: 1, thickness: 1, color: c.line), Expanded(child: cell(four[i + 1]))],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -151,7 +156,7 @@ class _Figures extends StatelessWidget {
 }
 
 /// The figures' room while they load, so nothing under them moves; none when there is nothing to come.
-Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 208 : 0);
+Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 169 : 0);
 
 /// The child shown: attendance this month, homework still to do, fees due and their class teacher, from Home's load.
 class ChildFigures extends StatelessWidget {
@@ -173,7 +178,7 @@ class ChildFigures extends StatelessWidget {
       final teacher = data.teacherNames[data.schoolClass.classTeacherId] ?? '';
       return _Figures(id: data.student.id, items: [
         if (SchoolConfig.has('attendance'))
-          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
+          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : context.app.okText, () => Get.toNamed<void>(AppRoutes.attendance)),
         if (SchoolConfig.has('homework')) ('profile.fig_homework', '$homework', null, () => Get.toNamed<void>(AppRoutes.homework)),
         // Fees are the family's: a student is never shown them (the server refuses them too).
         if (SchoolConfig.has('fees') && Get.find<AuthService>().role == UserRole.parent)
@@ -198,7 +203,7 @@ class TeacherFigures extends StatelessWidget {
       return _Figures(id: t.teacher!.id, items: [
         ('profile.fig_classes', '${t.classes.length}', null, () => ShellController.showTab('classes')),
         ('profile.fig_lessons', '$lessons', null, SchoolConfig.has('timetable') ? openTimetable : null),
-        if (SchoolConfig.has('homework'))
+        if (mayOpen(AppRoutes.teacherGrade))
           ('profile.fig_to_grade', '${t.waitingTotal}', t.waitingTotal > 0 ? context.app.lateText : null, () => Get.toNamed<void>(AppRoutes.teacherGrade)),
         if (t.own != null) ('profile.fig_own_class', classLabel(t.own!), null, () => ShellController.showTab('classes')),
       ]);
@@ -217,6 +222,7 @@ class AccountCard extends StatelessWidget {
     final c = context.app;
     final user = Get.find<AuthService>().user.value;
     final theme = Get.find<ThemeService>();
+    final rule = signInRule();
     Widget group(String title, List<Widget> rows) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -231,16 +237,19 @@ class AccountCard extends StatelessWidget {
       children: [
         group('profile.account', [
           LinkRow(
-            icon: PhosphorIconsRegular.at,
-            label: 'account.phone_email',
-            detail: (user?.phone.isNotEmpty ?? false) ? user!.phone : user?.email,
+            icon: rule.by == 'phone' ? PhosphorIconsRegular.phone : PhosphorIconsRegular.at,
+            label: contactLabel(rule),
+            detail: rule.by == 'email' || (user?.phone.isEmpty ?? true) ? user?.email : user!.phone,
             onTap: () => unawaited(showContactChange()),
           ),
-          // The person's role signs in with a password or a PIN (console: The app → How each role signs in): change that one.
-          if (user != null && !AppConfig.signInFor(user.role.name).pin)
+          // The person's role signs in with a password or a PIN (console: The app → How each role signs in): change that one, or
+          // ask the school where it hands them out.
+          if (rule.given)
+            LinkRow(icon: PhosphorIconsRegular.password, label: rule.pin ? 'ask.pin' : 'ask.password', onTap: () => unawaited(showAskSchool()))
+          else if (user != null && !rule.pin)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'auth.change_password', onTap: () => unawaited(showChangePassword())),
           LinkRow(icon: PhosphorIconsRegular.bell, label: 'menu.notifications', onTap: () => Get.toNamed<void>(AppRoutes.notifications)),
-          if (user != null && AppConfig.signInFor(user.role.name).pin)
+          if (user != null && rule.pin && !rule.given)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'pin.change', onTap: () => Get.toNamed<void>(AppRoutes.setPin)),
           LinkRow(icon: PhosphorIconsRegular.devices, label: 'account.devices', onTap: () => unawaited(showDevices())),
           LinkRow(icon: PhosphorIconsRegular.shieldCheck, label: 'privacy.title', onTap: () => unawaited(showPrivacy())),

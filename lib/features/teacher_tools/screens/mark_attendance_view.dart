@@ -16,6 +16,7 @@ import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/clock.dart';
 
 /// The avatar colours of the RollCall board: a spectrum colour per name, steady between visits.
@@ -46,11 +47,11 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
       ];
       return PageFrame(
         leading: const BackGlass(close: true),
-        actions: [if (n > 0) Chip2('teacher.all_present'.tr, onTap: controller.allPresent)],
+        actions: [if (n > 0 && !controller.done) Chip2('teacher.all_present'.tr, onTap: controller.allPresent)],
         topPadding: MediaQuery.paddingOf(context).top + 60,
         onRefresh: controller.load,
         edgeBar: true,
-        bottomBar: n == 0
+        bottomBar: n == 0 || controller.done
             ? null
             : Semantics(
                 liveRegion: true,
@@ -108,13 +109,16 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'teacher.attendance_hint'.trp({
-                    'first': SchoolConfig.markOf(controller.here)?.name ?? '',
-                    'marks': [for (final m in controller.steps) m.name].join(' → '),
-                  }),
-                  style: context.type.s,
-                ),
+                if (controller.done)
+                  const _Saved()
+                else
+                  Text(
+                    'teacher.attendance_hint'.trp({
+                      'first': SchoolConfig.markOf(controller.here)?.name ?? '',
+                      'marks': [for (final m in controller.steps) m.name].join(' → '),
+                    }),
+                    style: context.type.s,
+                  ),
                 const SizedBox(height: 8),
                 for (final (i, s) in controller.students.indexed)
                   _Kid(
@@ -122,7 +126,7 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
                     first: i == 0,
                     mark: controller.markOf(s.id),
                     onLeave: controller.onLeave.contains(s.id),
-                    onTap: () => controller.cycle(s.id),
+                    onTap: controller.fixed.contains(s.id) ? null : () => controller.cycle(s.id),
                   ),
               ],
             ),
@@ -130,6 +134,35 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
         ],
       );
     });
+  }
+}
+
+/// A roll that is saved: said at the top of the names, with who puts a mistake right.
+class _Saved extends StatelessWidget {
+  const _Saved();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.okSoft, borderRadius: BorderRadius.circular(AppRadius.panel)),
+      child: Row(
+        children: [
+          Icon(PhosphorIconsFill.checkCircle, size: 24, color: c.okText),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('teacher.attendance_saved'.tr, style: context.type.ts.copyWith(color: c.okText)),
+                Text('teacher.saved_body'.tr, style: context.type.s.copyWith(color: c.okText)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -159,7 +192,9 @@ class _Kid extends StatelessWidget {
 
   /// The office approved leave for the day: said under the name, whatever the school's mark for it is.
   final bool onLeave;
-  final VoidCallback onTap;
+
+  /// Null for a mark that is saved for good.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +208,7 @@ class _Kid extends StatelessWidget {
     };
     final av = c.spectrumFor(_avatar[student.name.hashCode.abs() % _avatar.length]);
     return Pressable(
-      label: '${student.name}, $label. ${'teacher.tap_to_change'.tr}',
+      label: onTap == null ? '${student.name}, $label' : '${student.name}, $label. ${'teacher.tap_to_change'.tr}',
       excludeSemantics: true,
       onTap: onTap,
       child: Container(

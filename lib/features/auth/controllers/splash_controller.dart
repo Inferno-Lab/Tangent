@@ -37,7 +37,8 @@ class SplashController extends GetxController {
     if (auth.isLoggedIn) {
       // A role the school moved to PINs: one signed in before it sets their PIN once, then goes on as usual.
       final user = auth.user.value;
-      final pinFirst = user != null && AppConfig.signInFor(user.role.name).pin && !user.hasPin;
+      final rule = user == null ? null : AppConfig.signInFor(user.role.name);
+      final pinFirst = rule != null && rule.pin && !rule.given && !user!.hasPin;
       unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
       return;
     }

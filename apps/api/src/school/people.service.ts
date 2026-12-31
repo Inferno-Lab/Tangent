@@ -4,7 +4,7 @@ import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKi
 import {
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
   type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, admissionStages, middleStages, papersMissing, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, seatPlaces, schoolZone, type AdmissionSlotPut, type AdmissionSlotRow, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type ApplyResult, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
-import { hashPassword, randomToken } from '@tangent/security';
+import { hashPassword, readablePassword } from '@tangent/security';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -12,9 +12,6 @@ import { StudentsService } from './students.service.js';
 import { FilesService } from './files.service.js';
 import { PaymentsService } from './payments.service.js';
 import { AuditService, Messenger, SettingsService, daySql } from './support.js';
-
-/** A first password a person can read out and type: they choose their own after signing in. */
-export const tempPassword = () => `${randomToken(6).replace(/[^a-zA-Z0-9]/g, 'k').slice(0, 8)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 type User = { id: string; name: string; permissions?: readonly string[] };
 /** The person acting, with what their role lets them do. */
@@ -141,12 +138,13 @@ export class PeopleService {
     const custom = await this.settings.custom(t, 'staff', body.custom ?? {}, true);
     await this.checkManager(t, null, body.managerId);
     const id = newId('usr');
-    const temp = tempPassword();
+    // Where the school hands out passwords itself, nothing is sent: theirs is made on the Staff page (SignInsService).
+    const given = await this.settings.givesSecrets(t), temp = readablePassword();
     const known = body.subjectIds.length ? (await t.pool.query<{ id: string }>('select id from subjects where id = any($1)', [body.subjectIds])).rows.map((s) => s.id) : [];
     const client = await t.pool.connect();
     try {
       await client.query('begin');
-      await client.query("insert into users (id, kind, name, email, phone, password_hash, invited_at) values ($1,'staff',$2,$3,$4,$5,now())", [id, body.name, body.email, this.settings.phone(t, body.phone), await hashPassword(temp)]);
+      await client.query("insert into users (id, kind, name, email, phone, password_hash, invited_at) values ($1,'staff',$2,$3,$4,$5,$6)", [id, body.name, body.email, this.settings.phone(t, body.phone), given ? null : await hashPassword(temp), given ? null : new Date()]);
       await client.query('insert into staff (user_id, designation, department, joined_on, custom, manager_id, looks_after, machine_id, max_periods_per_week) values ($1,$2,$3,$8,$4,$5,$6,$7,$9)',
         [id, body.designation, body.department ?? null, JSON.stringify(custom), body.managerId ?? null, body.looksAfter, body.machineId || null,
           body.joinedOn === undefined ? schoolToday() : body.joinedOn, body.maxPeriods ?? (await this.settings.value<number>(t, 'timetable.weeklyLimit', 30))]);
@@ -161,7 +159,7 @@ export class PeopleService {
     } finally {
       client.release();
     }
-    await this.messenger.inviteStaff(t, [{ name: body.name, phone: body.phone, email: body.email, password: temp }]);
+    if (!given) await this.messenger.inviteStaff(t, [{ name: body.name, phone: body.phone, email: body.email, password: temp }]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.added', entity: 'staff', entityId: id, detail: { name: body.name, role: role.name } });
     return (await this.staff(t, { id }))[0]!;
   }
@@ -239,9 +237,10 @@ export class PeopleService {
       "select name, email, phone, status, last_login_at from users where id = $1 and kind = 'staff'", [id])).rows[0];
     if (!p) throw notFound('That person');
     if (p.status !== 'active') throw new ApiError('validation', 'Switch them on first.');
+    if (await this.settings.givesSecrets(t)) throw new ApiError('conflict', tx('Your school gives out passwords and PINs itself: make theirs on the Staff page.'));
     if (p.last_login_at) throw new ApiError('validation', tx('{name} has signed in already. If they forgot their password, they reset it from the sign-in page.', { name: p.name }));
     if (!p.email && !p.phone) throw new ApiError('validation', 'Add their email or phone first: there is nowhere to send the invite.');
-    const temp = tempPassword();
+    const temp = readablePassword();
     await t.pool.query('update users set password_hash = $2, invited_at = now() where id = $1', [id, await hashPassword(temp)]);
     await this.messenger.inviteStaff(t, [{ ...p, password: temp }]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'staff.invited', entity: 'staff', entityId: id, detail: { name: p.name } });
@@ -688,7 +687,7 @@ export class PeopleService {
    */
   private async above(t: TenantCtx, user: Actor, perms: readonly string[]): Promise<boolean> { return (await this.reach(t, user))(perms); }
 
-  private async reach(t: TenantCtx, user: Actor): Promise<(perms: readonly string[]) => boolean> {
+  async reach(t: TenantCtx, user: Actor): Promise<(perms: readonly string[]) => boolean> {
     if (await holdsKeys(t, user.id)) return () => false;
     const cfg = await this.settings.effective(t);
     return (perms) => beyond(user, perms.filter((p) => SENSITIVE.has(p) && permissionAvailable(p, cfg)));

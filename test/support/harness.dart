@@ -155,10 +155,15 @@ Future<T> put<T>(WidgetTester tester, T Function() make) async => (await tester.
 /// Whether anyone of this school signs in to the app as [role] (a preschool's children do not).
 bool inApp(UserRole role) => _live[role.name] != null;
 
+/// Whether the test school has this member of staff ([admin], [signIn]).
+bool hasStaff(String by) => _live[by] != null;
+
 /// Signs [role] in with the session app-sessions.mjs made, loads the school's setup as the app does, and returns who it is.
 /// Call it inside [real] in a widget test.
-Future<AppUser> signIn(UserRole role) async {
-  final session = Map<String, dynamic>.from(_live[role.name] as Map);
+/// Signs in as the school's [role], or as another member of staff ([by], as in [admin]): every one of them but the bus crew is
+/// a teacher to the app, whatever their job.
+Future<AppUser> signIn(UserRole role, {String? by}) async {
+  final session = Map<String, dynamic>.from(_live[by ?? role.name] as Map);
   final remote = Get.find<RemoteDataSource>();
   await remote.client.saveTokens({'accessToken': session['accessToken']});
   final user = AppUser.fromJson(Map<String, dynamic>.from(await remote.get('/me') as Map));

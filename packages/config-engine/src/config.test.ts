@@ -75,6 +75,11 @@ describe('resolveConfig', () => {
     expect(cfg.app.roles).toEqual(['parent', 'driver']);
     expect(cfg.app.layout.parent).toEqual({ dock: ['home', 'fees'], home: [], quick: ['payFees'] });
     expect(cfg.app.layout.driver.dock).toEqual([]);
+    // Three tabs and More at most, whatever was saved: the fourth stands in only where the school lacks one before it.
+    const four = { ...values, 'app.layout': { ...values['app.layout'], parent: { dock: ['home', 'academics', 'chat', 'fees'], home: [], quick: [] } } };
+    const dock = (modules: string[]) => resolveConfig({ settings: { ...settings, values: four }, entitlement: entitlement(modules) }).app.layout.parent.dock;
+    expect(dock(['fees', 'homework', 'people', 'chat'])).toEqual(['home', 'academics', 'chat']);
+    expect(dock(['fees', 'homework', 'people'])).toEqual(['home', 'academics', 'fees']);
   });
   it('words: the school’s own, with the usual English ending when only one is given', () => {
     const cfg = resolveConfig({ settings: { ...settings, values: { ...settings.values, 'vocab.words': { en: { student: { one: 'Child', many: 'Children' }, class: { one: 'Form' } } } } }, entitlement: entitlement(['people']) });

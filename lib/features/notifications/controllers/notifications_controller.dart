@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 import 'package:tangent/core/services/live_stream.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
@@ -91,7 +92,7 @@ class NotificationsController extends GetxController with Loadable, LiveListen {
 
   /// Opens what a notification is about and marks it read (a read is quiet: it does not reload every screen).
   void open(AppNotification n) {
-    unawaited(Get.toNamed<void>(n.route));
+    openIfMine(n.route);
     if (n.read) return;
     _markRead((x) => x.id == n.id);
     unawaited(Get.find<NotificationRepository>().markRead(n.id).catchError((Object _) {}));

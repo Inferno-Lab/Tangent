@@ -36,6 +36,7 @@ export function LoginRoute() {
           session.setAccess(slug, t.accessToken);
           return t.user.name;
         },
+        askSchool: b?.signIn.teacher.given ? [b.phone, b.email].filter(Boolean).join(' · ') : undefined,
         resetStart: (identifier) => client.api.resetStart(identifier),
         resetFinish: async (challengeId, code, password) => { await client.api.resetFinish({ challengeId, code, password }); },
         enter: () => void navigate({ to: '/' }),

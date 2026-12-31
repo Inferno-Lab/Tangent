@@ -47,6 +47,35 @@ describe('a school that marks only present and absent', () => {
     expect((await call(parent, 'GET', `/v1/f/students/${child}/attendance`)).json.at(-1)).toMatchObject({ date: day, status: 'absent', label: 'Leave approved' });
     expect((await call(teacher, 'POST', '/v1/f/attendance', { ...marks, [child]: 'late' })).status).toBe(400);
   });
+  it('keeps a saved roll as it is: the same roll sent again is taken, a change is the approver’s, unless the school says otherwise', async () => {
+    const read = async (as: string) => (await call(as, 'GET', `/v1/f/attendance/roll?classId=${cls}&date=${day}`)).json;
+    const roll = await read(teacher);
+    expect(roll).toMatchObject({ submitted: true, mayChange: false });
+    const marks = Object.fromEntries(roll.marks.map((m: any) => [m.studentId, m.status]));
+    const other = Object.keys(marks).find((id) => id !== child)!;
+    const turned = { ...marks, [other]: marks[other] === 'P' ? 'absent' : 'P' };
+    expect((await call(teacher, 'POST', '/v1/f/attendance', marks)).status).toBeLessThan(300);
+    const refused = await call(teacher, 'POST', '/v1/f/attendance', turned);
+    expect(refused.status).toBe(423);
+    expect(refused.text).toContain('already saved');
+    // Left out is a change too.
+    expect((await call(teacher, 'PUT', '/v1/attendance/day', { classId: cls, date: day, marks: [{ studentId: other, status: marks[other] }] })).status).toBe(423);
+    const day2 = (await call(admin, 'GET', `/v1/attendance/day?classId=${cls}&date=${day}`)).json;
+    expect(day2.mayChange).toBe(true);
+    expect((await call(admin, 'PUT', '/v1/attendance/day', { classId: cls, date: day, marks: Object.entries(turned).map(([studentId, status]) => ({ studentId, status })) })).status).toBe(200);
+    // The vice-principal takes no roll, but approves requests: they correct a saved one and cannot start one.
+    const vice = await h.login(h.people.vicePrincipal.email);
+    const back = (marksOf: Record<string, unknown>) => ({ classId: cls, date: day, marks: Object.entries(marksOf).map(([studentId, status]) => ({ studentId, status })) });
+    expect((await call(vice, 'PUT', '/v1/attendance/day', back(turned))).status).toBe(200);
+    const office = await h.login(h.people.office.email);
+    expect((await call(office, 'PUT', '/v1/attendance/day', back(marks))).status).toBe(403);
+    const [free] = await h.schoolSql<{ id: string; student: string }>("select c.id, min(s.id) student from classes c join students s on s.class_id = c.id and s.status = 'active' where not exists (select 1 from attendance_sessions x where x.class_id = c.id and x.date = $1) group by c.id limit 1", [day]);
+    if (free) expect((await call(vice, 'PUT', '/v1/attendance/day', { classId: free.id, date: day, marks: [{ studentId: free.student, status: 'absent' }] })).status).toBe(403);
+    await h.setSettings({ 'attendance.changeSaved': 'taker' });
+    expect((await read(teacher)).mayChange).toBe(true);
+    expect((await call(teacher, 'POST', '/v1/f/attendance', marks)).status).toBeLessThan(300);
+    await h.setSettings({ 'attendance.changeSaved': 'approver' });
+  });
   it('reports only the marks it uses', async () => {
     const r = (await call(admin, 'GET', `/v1/reports/attendance-class?from=${day}&to=${day}`)).json;
     expect(r.columns.map((c: any) => c.key)).toEqual(['class', 'students', 'days', 'present', 'absent']);

@@ -319,7 +319,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                 {m.students.map((s) => (
                   <div className="mkr" key={s.studentId} style={{ '--n': ex.subjects.length } as React.CSSProperties}>
                     <span className="rn num">{s.rollNo || '–'}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><Avatar name={s.name} size={26} /><b data-tip={s.name} style={{ font: '700 13px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b></span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}><Avatar name={s.name} id={s.studentId} size={26} /><b data-tip={s.name} style={{ font: '700 13px var(--fb)', overflowWrap: 'anywhere' }}>{s.name}</b></span>
                     {ex.subjects.map((sub) => { if (s.skips.includes(sub.subjectId)) return <span key={sub.subjectId} className="mkc" data-tip={t('admin.exams_page.does_not_take', { name: s.name, subject: sub.name })} style={{ color: 'var(--ink3)' }}>–</span>;
                       const c = cell(s.studentId, sub.subjectId);
                       // A subject someone else enters (exams.marksBy) shows its marks without the controls.
@@ -370,7 +370,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
                     {results.data.rows.map((r) => (
                       <div className="grd rw" key={r.studentId} style={{ '--cols': '44px minmax(0,1.6fr) 90px 70px 60px' } as React.CSSProperties}>
                         <b className="num" style={{ font: '700 14px var(--fb)', color: r.rank <= 3 ? 'var(--brand)' : 'var(--ink3)' }}>#{r.rank}</b>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar name={r.name} size={28} /><b data-tip={r.name} style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.name}</b></span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Avatar name={r.name} id={r.studentId} size={28} /><b data-tip={r.name} style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.name}</b></span>
                         <span className="num" style={{ font: '600 13px var(--fb)' }}>{r.total} / {r.max}</span>
                         <b className="num" style={{ font: '700 14px var(--fb)' }}>{r.pct}%</b>
                         <span className={`chip ${r.pct >= pass ? 'g' : 'c'}`}>{r.grade}</span>

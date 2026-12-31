@@ -4,6 +4,7 @@ import { useToast, EmptyState, EmptyNote, AuditDetail, Icon, Select, useMore, t 
 import { useApp } from '../../app/context';
 import { Card, Page } from '../../app/Page';
 import { auditLabel, fmtDate, fmtNumber, initials, schoolToday, addDays, type AuditRow } from '@tangent/contracts';
+import { Face } from '../../app/kit';
 
 /** Who changed what at the school, newest first: by day, each change with its person, what it was and when. */
 export function AuditPage() {
@@ -45,7 +46,7 @@ export function AuditPage() {
             <div key={r.id}>
               {(i === 0 || dayOf(shown[i - 1]!) !== dayOf(r)) && <div className="lbl" style={{ padding: '16px 0 6px' }}>{heading(r)}</div>}
               <div className="audr">
-                <span className="av" aria-hidden="true">{initials(r.actor)}</span>
+                <span className="av" aria-hidden="true">{initials(r.actor)}<Face id={r.actorId} /></span>
                 <span style={{ minWidth: 0 }}>
                   <b>{auditLabel(r.action)}</b>
                   <AuditDetail actor={r.actor} detail={r.detail} />

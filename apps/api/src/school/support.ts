@@ -3,7 +3,7 @@ import { ListInUse, StaleSettings, newId, recordSettingsVersion, writeSettings }
 import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
-import { inOwnWords, ownWords, type Vocabulary, signInSteps, taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type AppSignInRule, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
+import { inOwnWords, ownWords, type Vocabulary, signInSteps, taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type SignInRuleNow, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
 import { approvalText, keep } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
@@ -23,10 +23,10 @@ export class AuditService {
   }
 
   async list(t: TenantCtx, limit = 300): Promise<AuditRow[]> {
-    const { rows } = await t.pool.query<{ id: string; at: Date; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
+    const { rows } = await t.pool.query<{ id: string; at: Date; actor_id: string; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
       // Only what the school's own people did: Tangent's set-up, console changes and its jobs have no user of this school.
-      "select a.id, a.at, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
-    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
+      "select a.id, a.at, a.actor_id, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
+    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actorId: r.actor_id, actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
   }
 }
 
@@ -273,8 +273,15 @@ export class SettingsService {
   }
 
   /** How each role signs in to the app (app.signIn), as the console set it: the sign-in, the app's sign-in page and the invites read this one. */
-  async signInRules(t: TenantCtx): Promise<Record<AppRoleKey, AppSignInRule>> {
-    return AppSignIn.safeParse(await this.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN;
+  async signInRules(t: TenantCtx): Promise<Record<AppRoleKey, SignInRuleNow>> {
+    const rules = AppSignIn.safeParse(await this.value<unknown>(t, 'app.signIn', undefined)).data ?? DEFAULT_APP_SIGN_IN;
+    if (!(await this.givesSecrets(t))) return rules;
+    return Object.fromEntries(Object.entries(rules).map(([role, r]) => [role, { ...r, codeAfter: false, codeInstead: false, given: true }])) as Record<AppRoleKey, SignInRuleNow>;
+  }
+
+  /** Whether the school makes and hands out everyone's password and PIN itself: no code is sent and nobody changes their own. */
+  givesSecrets(t: TenantCtx): Promise<boolean> {
+    return this.value<boolean>(t, 'security.schoolGivesSecrets', false);
   }
 
   /**

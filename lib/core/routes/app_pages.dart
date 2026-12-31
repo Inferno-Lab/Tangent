@@ -38,7 +38,6 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/middlewares.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
-import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/attendance/screens/attendance_view.dart';
 import 'package:tangent/features/auth/screens/login_view.dart';
 import 'package:tangent/features/auth/screens/onboarding_view.dart';
@@ -71,6 +70,7 @@ import 'package:tangent/features/profile/screens/profile_view.dart';
 import 'package:tangent/features/settings/screens/design_system_view.dart';
 import 'package:tangent/features/settings/screens/settings_view.dart';
 import 'package:tangent/features/shell/screens/shell_view.dart';
+import 'package:tangent/features/teacher_tools/screens/teacher_classes_view.dart';
 import 'package:tangent/features/teacher_tools/screens/teacher_tools_view.dart';
 import 'package:tangent/features/timetable/screens/timetable_view.dart';
 import 'package:tangent/features/transport/screens/transport_view.dart';
@@ -165,18 +165,20 @@ class AppPages {
     GetPage(name: AppRoutes.about, page: () => const AboutView(), middlewares: [AuthMiddleware()], transition: Transition.cupertino),
     GetPage(name: AppRoutes.help, page: () => const HelpView(), middlewares: [AuthMiddleware(signedOut: true)], transition: Transition.cupertino),
     GetPage(name: AppRoutes.designSystem, page: () => const DesignSystemView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
-    _teacher(AppRoutes.teacherAttendance, const MarkAttendanceView(), MarkAttendanceBinding()),
-    _teacher(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkBinding()),
-    _teacher(AppRoutes.teacherGrade, const GradingView(), GradingBinding()),
-    _teacher(AppRoutes.teacherMarks, const MarksEntryView(), MarksEntryBinding()),
-    _teacher(AppRoutes.teacherReport, const ReportAreasView(), ReportAreasBinding()),
-    _teacher(AppRoutes.teacherNotice, const PostNoticeView(), PostNoticeBinding()),
-    _teacher(AppRoutes.teacherTopics, const TopicWeekView(), TopicWeekBinding()),
-    _teacher(AppRoutes.teacherDaily, const ClassDailyView(), ClassDailyBinding()),
-    _teacher(AppRoutes.teacherProgress, const ClassProgressView(), ClassProgressBinding()),
-    _teacher(AppRoutes.teacherHealth, const ClassHealthView(), ClassHealthBinding()),
-    _teacher(AppRoutes.teacherDaycare, const ClassDaycareView(), ClassDaycareBinding()),
-    _teacher(AppRoutes.teacherHandover, const HandoverView(), HandoverBinding()),
+    // The classes are a tab, and a page where the console left them out of the dock; the shell already holds what they show.
+    GetPage(name: AppRoutes.teacherClasses, page: () => const TeacherClassesView(), middlewares: [AuthMiddleware()], customTransition: const _Settle(), transitionDuration: AppMotion.t3),
+    _page(AppRoutes.teacherAttendance, const MarkAttendanceView(), MarkAttendanceBinding()),
+    _page(AppRoutes.teacherAssign, const AssignHomeworkView(), AssignHomeworkBinding()),
+    _page(AppRoutes.teacherGrade, const GradingView(), GradingBinding()),
+    _page(AppRoutes.teacherMarks, const MarksEntryView(), MarksEntryBinding()),
+    _page(AppRoutes.teacherReport, const ReportAreasView(), ReportAreasBinding()),
+    _page(AppRoutes.teacherNotice, const PostNoticeView(), PostNoticeBinding()),
+    _page(AppRoutes.teacherTopics, const TopicWeekView(), TopicWeekBinding()),
+    _page(AppRoutes.teacherDaily, const ClassDailyView(), ClassDailyBinding()),
+    _page(AppRoutes.teacherProgress, const ClassProgressView(), ClassProgressBinding()),
+    _page(AppRoutes.teacherHealth, const ClassHealthView(), ClassHealthBinding()),
+    _page(AppRoutes.teacherDaycare, const ClassDaycareView(), ClassDaycareBinding()),
+    _page(AppRoutes.teacherHandover, const HandoverView(), HandoverBinding()),
   ];
 
   static GetPage<dynamic> _page(String name, Widget page, Bindings binding) {
@@ -185,20 +187,6 @@ class AppPages {
       page: () => page,
       binding: binding,
       middlewares: [AuthMiddleware()],
-      customTransition: const _Settle(),
-      transitionDuration: AppMotion.t3,
-    );
-  }
-
-  static GetPage<dynamic> _teacher(String name, Widget page, Bindings binding) {
-    return GetPage(
-      name: name,
-      page: () => page,
-      binding: binding,
-      middlewares: [
-        AuthMiddleware(),
-        RoleMiddleware([UserRole.teacher]),
-      ],
       customTransition: const _Settle(),
       transitionDuration: AppMotion.t3,
     );

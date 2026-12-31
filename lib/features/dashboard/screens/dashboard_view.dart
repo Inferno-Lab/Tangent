@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -314,7 +313,7 @@ class _PeriodStripState extends State<PeriodStrip> {
 }
 
 /// The whole timetable: its dock tab where the console put one there, else its page.
-void openTimetable() => SchoolConfig.dock.contains('timetable') ? ShellController.showTab('timetable') : unawaited(Get.toNamed<void>(AppRoutes.timetable));
+void openTimetable() => ShellController.showTab('timetable');
 
 class _ProfileCapsule extends StatelessWidget {
   const _ProfileCapsule({required this.data});
@@ -339,7 +338,7 @@ class _ProfileCapsule extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Avatar(name, size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
+            Avatar(name, photo: data?.student.avatarUrl ?? user?.avatarUrl ?? '', size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
             const SizedBox(width: 8),
             Column(
               mainAxisSize: MainAxisSize.min,

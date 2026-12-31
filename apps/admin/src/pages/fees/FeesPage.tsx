@@ -4,7 +4,7 @@ import { fmtMoneyShort, fmtMoney, type StudentDetail } from '@tangent/contracts'
 import { EmptyNote, Dialog, EmptyState, Icon, Roll, Select, rollDigits, t, busyFor } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
-import { StudentPick, paidOnEarlierBills } from '../../app/kit';
+import { Face, StudentPick, paidOnEarlierBills } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { CollectFeeDialog } from './CollectFee';
 import { FeeStructure } from './FeeStructure';
@@ -130,7 +130,7 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
                   {rows.map((r) => (
                     <div key={r.id} className="trow" role="button" tabIndex={0} style={{ '--cols': 'minmax(0,1.6fr) 70px minmax(0,1.2fr) 110px 110px', cursor: 'pointer' } as React.CSSProperties}
                       onClick={() => app.go(`/students?open=${r.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') app.go(`/students?open=${r.id}`); }} aria-label={t('admin.fees_page.open', { name: r.name })}>
-                      <span className="fx" style={{ gap: 12, minWidth: 0 }}><span className="av sm">{r.initials}</span><b className="cut">{r.name}</b></span>
+                      <span className="fx" style={{ gap: 12, minWidth: 0 }}><span className="av sm">{r.initials}<Face id={r.id} /></span><b className="cut">{r.name}</b></span>
                       <span>{r.className}</span>
                       <span className="t2 cut">{r.guardianName}</span>
                       <b className="num r">{fmtMoney(r.amountDue)}</b>

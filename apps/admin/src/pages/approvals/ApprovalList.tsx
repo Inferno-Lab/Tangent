@@ -55,7 +55,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
     <div className="card" style={{ padding: 0 }}>
       {rows.map((r) => (
         <div key={r.id} id={`apr-${r.id}`} className="exr" style={{ alignItems: 'flex-start', padding: '16px 20px' }}>
-          <Avatar name={r.requesterName || r.title} size={36} />
+          <Avatar name={r.requesterName || r.title} id={r.requesterId} size={36} />
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <b style={{ font: '700 15px var(--fb)', display: 'block', overflowWrap: 'anywhere' }}>{r.title}</b>
             <small style={{ display: 'block' }}>{r.subtitle}</small>

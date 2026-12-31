@@ -7,6 +7,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -55,7 +56,9 @@ typedef MoreGroup = ({String name, String colour, List<MoreTile> tiles});
 class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
-  static bool _open(String module, [String? tab]) => SchoolConfig.has(module) && !SchoolConfig.dock.contains(tab ?? module);
+  /// A page's tile, where this person may open it and the dock does not already have it as [tab].
+  static MoreTile? _page(String route, IconData icon, String title, {String? tab, int count = 0, String? line}) =>
+      mayOpen(route) && !SchoolConfig.dock.contains(tab) ? MoreTile(icon, title.tr, () => unawaited(Get.toNamed<void>(route)), count: count, line: line) : null;
 
   @override
   Widget build(BuildContext context) {
@@ -111,10 +114,8 @@ class MoreView extends GetView<MoreController> {
 
   /// A member of staff's day (checking in and out, and their leave), service book and payslips, as far as the school keeps them.
   Widget? _day(BuildContext context) {
-    final days = SchoolConfig.has('staffAttendance');
-    final book = SchoolConfig.hasFeature('people.serviceBook');
-    final pay = SchoolConfig.hasFeature('payroll.appSlips');
-    if (!days && !book && !pay) return null;
+    final days = mayOpen(AppRoutes.staffMe);
+    if (!days && !mayOpen(AppRoutes.serviceBook) && !mayOpen(AppRoutes.payslips)) return null;
     final time = Get.isRegistered<StaffTimeController>() ? Get.find<StaffTimeController>() : null;
     final d = time?.day.value;
     final balance = d?.balances.where((b) => b.available != null).firstOrNull;
@@ -153,15 +154,9 @@ class MoreView extends GetView<MoreController> {
           const SizedBox(height: 8),
         ],
         _Cells(colour: 'teal', tiles: [
-          if (book) MoreTile(PhosphorIconsRegular.bookOpenText, 'more.service_book'.tr, () => go(AppRoutes.serviceBook)),
-          if (pay) MoreTile(AppIcons.payroll, 'more.payslips'.tr, () => go(AppRoutes.payslips)),
-          if (days)
-            MoreTile(
-              PhosphorIconsRegular.calendarX,
-              'more.your_leave'.tr,
-              () => go(AppRoutes.staffMe),
-              line: balance == null ? null : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name}),
-            ),
+          ?_page(AppRoutes.serviceBook, PhosphorIconsRegular.bookOpenText, 'more.service_book'),
+          ?_page(AppRoutes.payslips, AppIcons.payroll, 'more.payslips'),
+          ?_page(AppRoutes.staffMe, PhosphorIconsRegular.calendarX, 'more.your_leave', line: balance == null ? null : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name})),
         ]),
       ],
     );
@@ -195,7 +190,7 @@ class MoreView extends GetView<MoreController> {
         ('menu.notices', [
           for (final n in s.notices)
             _Line(
-              leading: _DateTile(n.date),
+              leading: DateLeaf(n.date),
               title: n.title,
               line: n.author,
               q: q,
@@ -217,7 +212,7 @@ class MoreView extends GetView<MoreController> {
         ('search.scope_events', [
           for (final e in s.events)
             _Line(
-              leading: _DateTile(e.date),
+              leading: DateLeaf(e.date),
               title: e.title,
               line: [day(e.date), if (e.venue.isNotEmpty) e.venue].join(' · '),
               q: q,
@@ -242,7 +237,7 @@ class MoreView extends GetView<MoreController> {
         ('nav.chat', [
           for (final t in threads)
             _Line(
-              leading: Avatar(t.title, size: 44, background: c.spectrumFor('cyan').soft, foreground: c.spectrumFor('cyan').ink),
+              leading: Avatar(t.title, photo: t.avatarUrl, size: 44, background: c.spectrumFor('cyan').soft, foreground: c.spectrumFor('cyan').ink),
               title: t.title,
               line: chat.previews[t.id]?.text ?? t.subtitle,
               q: q,
@@ -250,7 +245,7 @@ class MoreView extends GetView<MoreController> {
             ),
           for (final p in people)
             _Line(
-              leading: Avatar(p.name, size: 44, background: c.subjectFor(p.subject).soft, foreground: c.subjectFor(p.subject).ink),
+              leading: Avatar(p.name, photo: p.avatarUrl, size: 44, background: c.subjectFor(p.subject).soft, foreground: c.subjectFor(p.subject).ink),
               title: p.name,
               line: subjectName(p.subject),
               q: q,
@@ -275,10 +270,8 @@ class MoreView extends GetView<MoreController> {
     final auth = Get.find<AuthService>();
     final role = auth.role;
     final teacher = role == UserRole.teacher;
-    final parent = role == UserRole.parent;
-    final family = parent || role == UserRole.student;
+    final family = role == UserRole.parent || role == UserRole.student;
     final g = controller.glance.glance.value;
-    void go(String route) => unawaited(Get.toNamed<void>(route));
     String date(DateTime d) => DateFormat('EEE d MMM').format(d);
     // The lesson on now, else the next one today.
     String lesson(Iterable<(PeriodSlot, String)> periods) {
@@ -293,43 +286,38 @@ class MoreView extends GetView<MoreController> {
     final home = family && Get.isRegistered<DashboardController>() ? Get.find<DashboardController>().snapshot : null;
     final staff = teacher && Get.isRegistered<TeacherHomeController>() ? Get.find<TeacherHomeController>() : null;
     final cls = staff?.own ?? staff?.classes.firstOrNull;
-    final notices = _open('notices') ? MoreTile(AppIcons.notices, 'menu.notices'.tr, () => go(AppRoutes.notices), count: g.newNotices, line: g.latestNotice?.title ?? 'more.notices_line'.tr) : null;
-    final events = _open('events') ? MoreTile(
-      AppIcons.events, 'menu.events'.tr, () => go(AppRoutes.events),
-      line: g.nextEvent == null ? 'more.events_line'.tr : '${g.nextEvent!.title}, ${date(g.nextEvent!.date)}',
-    ) : null;
-    final gallery = _open('gallery') ? MoreTile(AppIcons.gallery, 'menu.gallery'.tr, () => go(AppRoutes.gallery)) : null;
-    final library = _open('library') ? MoreTile(AppIcons.library, 'menu.library'.tr, () => go(AppRoutes.library)) : null;
-    final forms = SchoolConfig.hasFeature('school.forms') ? MoreTile(AppIcons.forms, 'menu.forms'.tr, () => go(AppRoutes.forms), count: g.formsWaiting) : null;
+    final chat = _page(AppRoutes.chat, AppIcons.messages, 'nav.chat', tab: 'chat', count: Get.find<ChatListController>().unread.value);
+    final notices = _page(AppRoutes.notices, AppIcons.notices, 'menu.notices', tab: 'notices', count: g.newNotices, line: g.latestNotice?.title ?? 'more.notices_line'.tr);
+    final events = _page(AppRoutes.events, AppIcons.events, 'menu.events', tab: 'events',
+      line: g.nextEvent == null ? 'more.events_line'.tr : '${g.nextEvent!.title}, ${date(g.nextEvent!.date)}');
+    final gallery = _page(AppRoutes.gallery, AppIcons.gallery, 'menu.gallery', tab: 'gallery');
+    final library = _page(AppRoutes.library, AppIcons.library, 'menu.library', tab: 'library');
+    final forms = _page(AppRoutes.forms, AppIcons.forms, 'menu.forms', count: g.formsWaiting);
 
-    List<MoreTile> day(String place) => [for (final p in dayPages().where((p) => p.place == place)) MoreTile(p.icon, p.title.tr, () => go(p.route))];
+    List<MoreTile> day(String place) => [for (final p in dayPages().where((p) => p.place == place)) ?_page(p.route, p.icon, p.title)];
 
     List<MoreGroup> kept(List<MoreGroup> all) => all.where((x) => x.tiles.isNotEmpty).toList();
 
     if (teacher) {
       return kept([
         (name: 'more.teaching', colour: 'blue', tiles: [
-          if (_open('timetable')) MoreTile(
-              AppIcons.timetable, 'quick.timetable'.tr, () => go(AppRoutes.timetable),
-              line: lesson([for (final p in staff?.today ?? const <TeacherPeriod>[]) if (p.schoolClass != null) (p.slot, classLabel(p.schoolClass!))]),
-            ),
-          if (SchoolConfig.has('exams') && cls != null)
-            MoreTile(AppIcons.exams, 'more.marks'.tr, () => go(AppRoutes.teacherMarks.replaceFirst(':classId', cls.id)), line: 'more.marks_line'.tr),
+          ?_page(AppRoutes.teacherClasses, AppIcons.classes, 'teacher.classes', tab: 'classes', line: staff == null || staff.classes.isEmpty ? null : 'teacher.n_classes'.trn(staff.classes.length)),
+          ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable',
+              line: lesson([for (final p in staff?.today ?? const <TeacherPeriod>[]) if (p.schoolClass != null) (p.slot, classLabel(p.schoolClass!))])),
+          ?_page(AppRoutes.teacherGrade, PhosphorIconsRegular.pencilSimple, 'teacher.qa_grade', count: staff?.waitingTotal ?? 0),
+          if (cls != null) ?_page(AppRoutes.teacherMarks.replaceFirst(':classId', cls.id), AppIcons.exams, 'more.marks', line: 'more.marks_line'.tr),
           // The report beside the marks is the class teacher's to write: their own class only.
-          if (SchoolConfig.hasFeature('exams.reportCards') && staff?.own != null)
-            MoreTile(AppIcons.reportCard, 'more.report'.tr, () => go(AppRoutes.teacherReport.replaceFirst(':classId', staff!.own!.id))),
-          if (_open('diary')) MoreTile(
-              AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.teacherDiary),
-              line: cls == null ? null : 'more.diary_write'.trp({'class': classLabel(cls)}),
-            ),
-          if (SchoolConfig.has('ptm')) MoreTile(AppIcons.meetings, 'menu.meetings'.tr, () => go(AppRoutes.teacherMeetings)),
+          if (staff?.own case final own?) ?_page(AppRoutes.teacherReport.replaceFirst(':classId', own.id), AppIcons.reportCard, 'more.report'),
+          ?_page(AppRoutes.teacherDiary, AppIcons.diary, 'menu.diary', line: cls == null ? null : 'more.diary_write'.trp({'class': classLabel(cls)})),
+          ?_page(AppRoutes.teacherMeetings, AppIcons.meetings, 'menu.meetings'),
           ...day('classes'),
-          if (cls != null) MoreTile(AppIcons.students, 'more.students'.tr, () => go(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id))),
+          if (cls != null) ?_page(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id), AppIcons.students, 'more.students'),
         ]),
         (name: 'more.around_school', colour: 'violet', tiles: [
           ?notices,
           ?events,
-          if (SchoolConfig.hasFeature('visitors.invites')) MoreTile(AppIcons.visitors, 'more.invite'.tr, () => go(AppRoutes.inviteVisitor)),
+          ?chat,
+          ?_page(AppRoutes.inviteVisitor, AppIcons.visitors, 'more.invite'),
           ?gallery,
           ?library,
           ?forms,
@@ -337,43 +325,36 @@ class MoreView extends GetView<MoreController> {
       ]);
     }
 
-    if (!family) return const [];
+    if (!family) return kept([(name: 'more.around_school', colour: 'violet', tiles: [?chat])]);
 
     final due = home?.due.where((x) => x.kind == DueKind.homework).length ?? 0;
     return kept([
       (name: 'more.learning', colour: 'blue', tiles: [
-        if (_open('timetable')) MoreTile(
-            AppIcons.timetable, 'quick.timetable'.tr, () => go(AppRoutes.timetable),
-            line: lesson([for (final p in home?.periods ?? const <PeriodSlot>[]) (p, subjectName(p.subject))]),
-          ),
-        if (_open('homework')) MoreTile(AppIcons.homework, 'quick.homework'.tr, () => go(AppRoutes.homework), count: due, line: due == 0 ? 'more.homework_none'.tr : 'more.homework_due'.trn(due)),
-        if (SchoolConfig.has('exams') && !SchoolConfig.dock.contains('academics')) MoreTile(AppIcons.exams, 'results.title'.tr, () => go(AppRoutes.results), line: home?.nextExam == null ? 'more.results_line'.tr : 'more.next_exam'.trp({'name': home!.nextExam!.name})),
-        if (SchoolConfig.has('attendance') && !SchoolConfig.dock.contains('academics'))
-          MoreTile(AppIcons.attendance, 'more.attendance'.tr, () => go(AppRoutes.attendance)),
-        if (_open('diary')) MoreTile(AppIcons.diary, 'menu.diary'.tr, () => go(AppRoutes.diary)),
+        ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable',
+            line: lesson([for (final p in home?.periods ?? const <PeriodSlot>[]) (p, subjectName(p.subject))])),
+        ?_page(AppRoutes.homework, AppIcons.homework, 'quick.homework', tab: 'homework', count: due, line: due == 0 ? 'more.homework_none'.tr : 'more.homework_due'.trn(due)),
+        ?_page(AppRoutes.results, AppIcons.exams, 'results.title', tab: 'academics', line: home?.nextExam == null ? 'more.results_line'.tr : 'more.next_exam'.trp({'name': home!.nextExam!.name})),
+        ?_page(AppRoutes.attendance, AppIcons.attendance, 'more.attendance', tab: 'academics'),
+        ?_page(AppRoutes.diary, AppIcons.diary, 'menu.diary', tab: 'diary'),
         ...day('learning'),
-        if (parent && SchoolConfig.hasFeature('school.options')) MoreTile(AppIcons.options, 'options.title'.tr, () => go(AppRoutes.options)),
+        ?_page(AppRoutes.options, AppIcons.options, 'options.title'),
       ]),
       (name: 'more.coming_going', colour: 'amber', tiles: [
-        if (_open('transport')) MoreTile(
-            AppIcons.transport, 'more.bus'.tr, () => go(AppRoutes.transport),
-            line: g.bus == null ? 'more.bus_none'.tr : g.bus!.routeName,
-          ),
-        if (parent && SchoolConfig.leavesOrCollects) MoreTile(PhosphorIconsRegular.doorOpen, 'more.pickup_short'.tr, () => go(AppRoutes.gatePass)),
-        if (SchoolConfig.hasFeature('attendance.leave')) MoreTile(PhosphorIconsRegular.calendarX, 'menu.leave'.tr, () => go(AppRoutes.leave)),
+        ?_page(AppRoutes.transport, AppIcons.transport, 'more.bus', tab: 'transport', line: g.bus == null ? 'more.bus_none'.tr : g.bus!.routeName),
+        if (SchoolConfig.leavesOrCollects) ?_page(AppRoutes.gatePass, PhosphorIconsRegular.doorOpen, 'more.pickup_short'),
+        ?_page(AppRoutes.leave, PhosphorIconsRegular.calendarX, 'menu.leave'),
       ]),
       (name: 'more.school_life', colour: 'violet', tiles: [
         ?notices,
         ?events,
-        if (SchoolConfig.has('ptm')) MoreTile(AppIcons.meetings, 'menu.meetings'.tr, () => go(AppRoutes.meetings)),
+        ?chat,
+        ?_page(AppRoutes.fees, AppIcons.fees, 'nav.fees', tab: 'fees'),
+        ?_page(AppRoutes.meetings, AppIcons.meetings, 'menu.meetings'),
         ...day('school'),
-        if (parent) ?forms,
+        ?forms,
         ?gallery,
         ?library,
-        if (parent && SchoolConfig.has('certificates'))
-          MoreTile(AppIcons.certificates, 'menu.certificates'.tr, () => go(AppRoutes.certificates), count: g.certificatesOpen),
-        if (parent && _open('fees')) MoreTile(AppIcons.fees, 'nav.fees'.tr, () => go(AppRoutes.fees)),
-        if (_open('chat')) MoreTile(AppIcons.messages, 'nav.chat'.tr, () => go(AppRoutes.chat)),
+        ?_page(AppRoutes.certificates, AppIcons.certificates, 'menu.certificates', count: g.certificatesOpen),
       ]),
     ]);
   }

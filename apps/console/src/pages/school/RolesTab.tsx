@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef } from '@tangent/contracts';
+import { KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, permissionAvailable, type RoleDef, type SignInGiven } from '@tangent/contracts';
 import { AreaField, Checkbox, Dialog, EmptyCard, Field, Select, useShake, Icon, useMore, EmptyNote, t as tr, busyFor, Skeleton, FormError, problem } from '@tangent/web-ui';
 import { url } from '../../app/base';
 import { useApp } from '../../app/context';
@@ -51,6 +51,14 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
     mutationFn: (userId: string) => app.api.config.resetStaffAuthenticator(schoolId, userId),
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['actions'] }); say(r.status === 'pending_approval' ? tr('console.roles_tab.sent_for_a_second_person') : r.status === 'done' ? tr('console.roles_tab.authenticator_reset') : r.summary, r.status === 'failed' ? 'bad' : 'ok'); },
     onError: (e) => say((e as Error).message, 'bad'),
+  });
+
+  const [given, setGiven] = useState<SignInGiven | null>(null);
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null);
+  const give = useMutation({
+    mutationFn: (userId: string) => app.api.config.giveStaffPassword(schoolId, userId),
+    onSuccess: (r) => { setAsking(null); setGiven(r); },
+    onError: (e) => { setAsking(null); say((e as Error).message, 'bad'); },
   });
 
   const people = (q.data?.staff ?? []).filter((s) => !find.trim() || `${s.name} ${s.designation}`.toLowerCase().includes(find.trim().toLowerCase()));
@@ -124,6 +132,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
           <div key={s.id} className="kv stk">
             <span style={{ minWidth: 0 }}>{s.name}<small style={{ display: 'block', color: 'var(--ink3)' }}>{s.designation}</small></span>
             <b style={{ minWidth: 200, maxWidth: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {can && q.data?.values['security.schoolGivesSecrets'] === true && <button type="button" className="btn sm" onClick={() => setAsking(s)}>{tr('console.roles_tab.new_password')}</button>}
               {can && <button type="button" className="btn sm" disabled={busyFor(renew, s.id)} onClick={() => renew.mutate(s.id)} data-tip={tr('console.roles_tab.lost_phone_tip')}>{tr('console.roles_tab.new_authenticator')}</button>}
               {s.roleIds.length > 1
                 ? <span className="tgrow" style={{ gap: 6, justifyContent: 'flex-end' }} data-tip={tr('console.roles_tab.several_roles')}>{s.roleIds.map((r) => <span key={r} className="chip v">{roles.find((x) => x.id === r)?.name ?? r}</span>)}</span>
@@ -134,6 +143,27 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
         ))}
         {morePeople}
       </div>
+      {asking && (
+        <Dialog title={tr('console.roles_tab.new_password_for', { name: asking.name })} onClose={() => setAsking(null)} width={480}>
+          <p style={{ marginTop: 0 }}>{tr('console.roles_tab.new_password_body')}</p>
+          <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn" onClick={() => setAsking(null)}>{tr('console.roles_tab.cancel')}</button>
+            <button className="btn pri" disabled={give.isPending} onClick={() => give.mutate(asking.id)}>{tr('console.roles_tab.make_password')}</button>
+          </div>
+        </Dialog>
+      )}
+      {given && (
+        <Dialog title={given.name} tag={{ text: tr('console.roles_tab.shown_once'), tone: 'a' }} onClose={() => setGiven(null)} width={480}>
+          <p className="help" style={{ marginTop: 0 }}>{tr('console.roles_tab.shown_once_body')}</p>
+          <div className="kv"><span>{tr('console.roles_tab.signs_in_with')}</span><b>{given.signsInWith}</b></div>
+          <div className="kv"><span>{tr('console.roles_tab.password')}</span><b>{given.password}</b></div>
+          {given.pin && <div className="kv"><span>{tr('console.roles_tab.app_pin')}</span><b>{given.pin}</b></div>}
+          <div className="tgrow" style={{ justifyContent: 'flex-end', marginTop: 20 }}>
+            <button className="btn" onClick={() => void navigator.clipboard.writeText([given.signsInWith, given.password, given.pin].filter(Boolean).join('\n')).then(() => say(tr('console.roles_tab.copied')))}>{tr('console.roles_tab.copy')}</button>
+            <button className="btn pri" onClick={() => setGiven(null)}>{tr('console.roles_tab.done')}</button>
+          </div>
+        </Dialog>
+      )}
       {moving && (
         <Dialog title={tr('console.roles_tab.put_in', { name: moving.name, p1: roles.find((r) => r.id === moving.roleId)?.name ?? tr('console.roles_tab.this_role_2') })} tag={{ text: tr('console.roles_tab.takes_effect_within_a_minute'), tone: 'v' }} onClose={() => setMoving(null)} width={460}>
           <p style={{ marginTop: 0 }}>{tr('console.roles_tab.what_they_can_open_and')}</p>

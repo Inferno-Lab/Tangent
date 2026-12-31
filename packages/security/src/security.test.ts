@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { JWT_ISSUER, hashPassword, jwtKey, newTotpSecret, passwordNeedsRehash, randomCode, rememberPreviousSealKey, seal, sealedWith, signJwt, totp, unseal, verifyJwt, verifyPassword, verifyTotp } from './index.js';
+import { JWT_ISSUER, hashPassword, jwtKey, newTotpSecret, passwordNeedsRehash, randomCode, readablePassword, rememberPreviousSealKey, seal, sealedWith, signJwt, totp, unseal, verifyJwt, verifyPassword, verifyTotp } from './index.js';
 
 describe('security', () => {
   it('hashes and verifies passwords, and flags an older cost for a rewrite', async () => {
@@ -57,6 +57,8 @@ describe('security', () => {
   });
   it('makes numeric codes of the right length', () => {
     for (let i = 0; i < 50; i++) expect(randomCode(6)).toMatch(/^\d{6}$/);
+    for (let i = 0; i < 50; i++) expect(readablePassword()).toMatch(/^([a-hjkmnp-z2-9]{4}-){2}[a-hjkmnp-z2-9]{4}$/);
+    expect(readablePassword(30).length).toBeGreaterThanOrEqual(30);
   });
 });
 

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
-import 'package:tangent/core/theme/app_colors.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/formatters.dart';
@@ -21,7 +21,7 @@ import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/dashboard/screens/dashboard_view.dart' show todayLine;
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show HomeHeading, QuickTiles;
 import 'package:tangent/features/teacher_tools/widgets/day_ribbon.dart';
-import 'package:tangent/features/dashboard/widgets/home_cards.dart' show SchoolLinks;
+import 'package:tangent/features/teacher_tools/widgets/ground_pill.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/school_life/screens/staff_time_view.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -102,7 +102,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Avatar(t.name, size: 36, background: c.subjectFor(t.subject).fill, foreground: c.subjectFor(t.subject).on),
+                                  Avatar(t.name, photo: t.avatarUrl, size: 36, background: c.subjectFor(t.subject).fill, foreground: c.subjectFor(t.subject).on),
                                   const SizedBox(width: 10),
                                   Flexible(
                                     child: Column(
@@ -236,13 +236,13 @@ class _NowLesson extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Pill(
+              if (mayOpen(_attendanceRoute(cls.id))) GroundPill(
                 label: 'teacher.take_roll_call'.tr,
                 ground: ink,
                 ink: ground,
                 onTap: () => Get.toNamed<void>(_attendanceRoute(cls.id)),
               ),
-              _Pill(
+              GroundPill(
                 label: 'teacher.class_list'.tr,
                 ground: ink.withValues(alpha: .16),
                 ink: ink,
@@ -256,28 +256,6 @@ class _NowLesson extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.ground, required this.ink, required this.onTap});
-
-  final String label;
-  final Color ground;
-  final Color ink;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-    onTap: onTap,
-    label: label,
-    child: Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: ground, borderRadius: BorderRadius.circular(AppRadius.pill)),
-      child: Center(widthFactor: 1, child: Text(label, style: AppText.chip(color: ink, height: 1))),
-    ),
-  );
-}
-
-/// The quick buttons as one row of pills that scrolls sideways, "More" last (it opens Around school).
 class _Body extends StatelessWidget {
   const _Body({required this.controller, required this.teacher});
 
@@ -291,7 +269,7 @@ class _Body extends StatelessWidget {
     final focus = now?.schoolClass ?? next?.schoolClass ?? controller.own ?? controller.classes.firstOrNull;
     final ownTaken = controller.own == null ? null : controller.taken(controller.own!.id);
     final tasks = <Widget>[
-      if (controller.waitingTotal > 0)
+      if (controller.waitingTotal > 0 && mayOpen(AppRoutes.teacherGrade))
         _Task(
           big: '${controller.waitingTotal}',
           title: 'teacher.to_grade'.tr,
@@ -299,7 +277,8 @@ class _Body extends StatelessWidget {
           onTap: () => Get.toNamed<void>(AppRoutes.teacherGrade),
         ),
       for (final cls in controller.classes)
-        if ((controller.students[cls.id]?.length ?? 0) > (controller.entered[cls.id] ?? 0) &&
+        if (mayOpen(_marksRoute(cls.id)) &&
+            (controller.students[cls.id]?.length ?? 0) > (controller.entered[cls.id] ?? 0) &&
             (controller.entered[cls.id] ?? 0) > 0)
           _Task(
             big: '${(controller.students[cls.id]?.length ?? 0) - (controller.entered[cls.id] ?? 0)}',
@@ -331,7 +310,7 @@ class _Body extends StatelessWidget {
         ],
         // Today's check-in, where the school keeps staff attendance and puts it on staff's Home (console: The app).
         if (SchoolConfig.has('staffAttendance') && SchoolConfig.home.contains('checkIn')) ...[
-          const Rise(index: 1, child: CheckInCard(onHome: true)),
+          const Rise(index: 1, child: CheckInCard()),
           const SizedBox(height: 16),
         ],
         // The console's quick buttons for staff (The app → Quick buttons); the server keeps only those of modules the
@@ -340,18 +319,23 @@ class _Body extends StatelessWidget {
           index: 2,
           child: Obx(() {
             final cls = controller.own ?? focus;
-            final buttons = <String, (IconData, String, VoidCallback?, String)>{
-              'markAttendance': (PhosphorIconsBold.check, 'teacher.qa_attendance', cls == null ? null : () => Get.toNamed<void>(_attendanceRoute(cls.id)), 'green'),
-              'assignHomework': (PhosphorIconsRegular.fileText, 'teacher.qa_assign', () => Get.toNamed<void>(AppRoutes.teacherAssign, arguments: {'classId': focus?.id}), 'blue'),
-              'grade': (PhosphorIconsRegular.pencilSimple, 'teacher.qa_grade', () => Get.toNamed<void>(AppRoutes.teacherGrade), 'violet'),
-              'enterMarks': (PhosphorIconsRegular.exam, 'teacher.qa_marks', cls == null ? null : () => Get.toNamed<void>(_marksRoute(cls.id)), 'indigo'),
-              'postNotice': (PhosphorIconsRegular.megaphone, 'teacher.qa_notice', () => Get.toNamed<void>(AppRoutes.teacherNotice), 'orange'),
-              'staffLeave': (PhosphorIconsRegular.calendarPlus, 'teacher.qa_leave', () => Get.toNamed<void>(AppRoutes.staffMe), 'teal'),
-              'writeDiary': (PhosphorIconsRegular.notebook, 'teacher.qa_diary', () => Get.toNamed<void>(AppRoutes.teacherDiary), 'amber'),
-              'mySlots': (PhosphorIconsRegular.calendarDots, 'teacher.qa_slots', () => Get.toNamed<void>(AppRoutes.teacherMeetings), 'cyan'),
-              'inviteVisitor': (PhosphorIconsRegular.userPlus, 'teacher.qa_visitor', () => Get.toNamed<void>(AppRoutes.inviteVisitor), 'pink'),
-              'payslips': (PhosphorIconsRegular.moneyWavy, 'teacher.qa_payslips', () => Get.toNamed<void>(AppRoutes.payslips), 'teal'),
-              for (final p in dayPages()) p.key: (p.icon, p.title, () => Get.toNamed<void>(p.route), p.colour),
+            (IconData, String, VoidCallback?, String)? to(String route, IconData icon, String name, String colour, {Object? arguments}) =>
+                mayOpen(route) ? (icon, name, () => Get.toNamed<void>(route, arguments: arguments), colour) : null;
+            // Roll call and marks need a class; without one the button waits, greyed.
+            (IconData, String, VoidCallback?, String)? ofClass(String Function(String) route, IconData icon, String name, String colour) =>
+                mayOpen(route('')) ? (icon, name, cls == null ? null : () => Get.toNamed<void>(route(cls.id)), colour) : null;
+            final buttons = <String, (IconData, String, VoidCallback?, String)?>{
+              'markAttendance': ofClass(_attendanceRoute, PhosphorIconsBold.check, 'teacher.qa_attendance', 'green'),
+              'assignHomework': to(AppRoutes.teacherAssign, PhosphorIconsRegular.fileText, 'teacher.qa_assign', 'blue', arguments: {'classId': focus?.id}),
+              'grade': to(AppRoutes.teacherGrade, PhosphorIconsRegular.pencilSimple, 'teacher.qa_grade', 'violet'),
+              'enterMarks': ofClass(_marksRoute, PhosphorIconsRegular.exam, 'teacher.qa_marks', 'indigo'),
+              'postNotice': to(AppRoutes.teacherNotice, PhosphorIconsRegular.megaphone, 'teacher.qa_notice', 'orange'),
+              'staffLeave': to(AppRoutes.staffMe, PhosphorIconsRegular.calendarPlus, 'teacher.qa_leave', 'teal'),
+              'writeDiary': to(AppRoutes.teacherDiary, PhosphorIconsRegular.notebook, 'teacher.qa_diary', 'amber'),
+              'mySlots': to(AppRoutes.teacherMeetings, PhosphorIconsRegular.calendarDots, 'teacher.qa_slots', 'cyan'),
+              'inviteVisitor': to(AppRoutes.inviteVisitor, PhosphorIconsRegular.userPlus, 'teacher.qa_visitor', 'pink'),
+              'payslips': to(AppRoutes.payslips, PhosphorIconsRegular.moneyWavy, 'teacher.qa_payslips', 'teal'),
+              for (final p in dayPages()) p.key: to(p.route, p.icon, p.title, p.colour),
             };
             return QuickTiles(
               items: [
@@ -559,229 +543,3 @@ class _RequestsSheet extends StatelessWidget {
     ),
   );
 }
-
-class TeacherClassesView extends GetView<TeacherHomeController> {
-  const TeacherClassesView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      controller.state.value;
-      final classes = [...controller.classes]
-        ..sort((a, b) {
-          if (a.id == controller.own?.id) return -1;
-          if (b.id == controller.own?.id) return 1;
-          return _firstPeriod(a).compareTo(_firstPeriod(b));
-        });
-      final total = controller.students.values.fold<int>(0, (s, l) => s + l.length);
-      return PageFrame(
-        dockPage: true,
-        topPadding: MediaQuery.paddingOf(context).top + 14,
-        onRefresh: controller.load,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: PageTitle(
-                  'teacher.classes',
-                  subtitle: controller.classes.isEmpty
-                      ? null
-                      : 'teacher.classes_sub'.trp({
-                          // Each count reads in its own singular or plural ("1 class · 28 students").
-                          'classes': 'teacher.n_classes'.trn(controller.classes.length),
-                          'students': 'teacher.n_students'.trn(total),
-                          'day': DateFormat('EEEE').format(Clock.now()),
-                        }),
-                ),
-              ),
-              GlassIconButton(
-                icon: PhosphorIconsRegular.magnifyingGlass,
-                label: 'teacher.search_students'.tr,
-                onTap: () => Get.toNamed<void>(AppRoutes.search, arguments: {'scope': 'people'}),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ViewStateView(
-            skeleton: const SkeletonCards(),
-            state: controller.state.value,
-            onRetry: controller.load,
-            errorKey: controller.errorMessage.value,
-            emptyArt: EmptyArt.teacher,
-            emptyTitle: 'teacher.no_classes',
-            emptyBody: 'teacher.no_classes_body',
-            child: Column(
-              children: [
-                for (final (i, cls) in classes.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
-                  Rise(
-                    index: i,
-                    child: _ClassCard(cls: cls, controller: controller),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          // A class teacher's other work: the diary, meeting slots, visitors.
-          const SchoolLinks('classes', title: 'teacher.class_work'),
-        ],
-      );
-    });
-  }
-
-  int _firstPeriod(SchoolClass c) {
-    final p = controller.today.where((p) => p.schoolClass?.id == c.id).firstOrNull;
-    return p == null ? 9999 : minutesOf(p.slot.start);
-  }
-}
-
-class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.cls, required this.controller});
-
-  final SchoolClass cls;
-  final TeacherHomeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.app;
-    final mine = cls.id == controller.own?.id;
-    final rolls = controller.rolls.contains(cls.id);
-    final subject = controller.teacher?.subject ?? '';
-    final periods = controller.today.where((p) => p.schoolClass?.id == cls.id).toList();
-    final now = nowMinutes();
-    final live = periods.where((p) => minutesOf(p.slot.start) <= now && minutesOf(p.slot.end) > now).firstOrNull;
-    final upcoming = periods.where((p) => minutesOf(p.slot.start) > now).firstOrNull;
-    final done = periods.isNotEmpty && periods.every((p) => minutesOf(p.slot.end) <= now) ? periods.last : null;
-    final room = periods.firstOrNull?.slot.room.isNotEmpty ?? false ? periods.first.slot.room : cls.room;
-    final count = controller.students[cls.id]?.length ?? cls.studentIds.length;
-    final String when;
-    if (live != null) {
-      when = 'teacher.now_until'.trp({'time': clockOf(minutesOf(live.slot.end))});
-    } else if (upcoming != null) {
-      when = mine
-          ? 'teacher.subject_at'.trp({
-              'subject': subjectName(subject),
-              'time': clockOf(minutesOf(upcoming.slot.start)),
-            })
-          : clockOf(minutesOf(upcoming.slot.start));
-    } else if (done != null) {
-      when = 'teacher.done_at'.trp({'time': clockOf(minutesOf(done.slot.end))});
-    } else {
-      // Without a timetable no lesson was missed: there is nothing to say.
-      when = SchoolConfig.has('timetable') ? 'teacher.not_today'.tr : '';
-    }
-    final taken = controller.taken(cls.id);
-    final pigment = AppColors.classColour(cls.id);
-    final (Color tile, Color tileOn) = mine
-        ? (context.app.brand, context.app.onBrand)
-        : live != null
-        ? (pigment.fill, pigment.on)
-        : (c.paper2, c.ink);
-    final actions = [
-      if (rolls) ('teacher.attendance', () => Get.toNamed<void>(_attendanceRoute(cls.id))),
-      if (SchoolConfig.has('exams')) ('teacher.marks', () => Get.toNamed<void>(_marksRoute(cls.id))),
-      if (SchoolConfig.has('homework')) ('teacher.homework', () => Get.toNamed<void>(AppRoutes.teacherAssign, arguments: {'classId': cls.id})),
-      ('teacher.roster', () => Get.toNamed<void>(AppRoutes.teacherRoster.replaceFirst(':classId', cls.id))),
-    ];
-    return EduCard(
-      ring: mine ? context.app.brand : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(16)),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  // A whole name ("Playgroup") shrinks to the tile on one line, as "8 A" fits it.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      classLabel(cls).replaceAll(' ', ''),
-                      style: AppText.h2(color: tileOn, height: 1),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (mine)
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                'teacher.class_n'.trp({'class': classLabel(cls)}),
-                                style: context.type.t,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Stamp('teacher.your_class'.tr, color: c.mariText, size: 9.5),
-                          ],
-                        )
-                      else
-                        Text(
-                          tidySeparators('${'teacher.class_n'.trp({'class': classLabel(cls)})} · ${subjectName(subject)}'),
-                          style: context.type.t,
-                        ),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (count > 0) 'teacher.n_students'.trn(count),
-                          if (room.isNotEmpty) roomLabel(room),
-                          if (when.isNotEmpty) when,
-                        ].join(' · '),
-                        style: context.type.cap,
-                      ),
-                      // A closed day has no roll to take.
-                      if (rolls && (taken != null || !isClosedDay(Clock.now()))) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          taken == null
-                              ? 'teacher.attendance_not_taken'.tr
-                              : 'teacher.attendance_done'.trp({'n': '${taken.$1}'}),
-                          style: AppText.capB(color: taken == null ? (c.dark ? AppColors.blackboard.mariText : AppColors.late) : AppColors.ok),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (live != null) Padding(padding: const EdgeInsets.only(left: 8), child: PulseDot(AppColors.ok)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(92, 0, 16, 16),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final a in actions)
-                  Pressable(
-                    onTap: a.$2,
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(12)),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(a.$1.tr, style: AppText.capB(color: c.ink2, height: 1)),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-

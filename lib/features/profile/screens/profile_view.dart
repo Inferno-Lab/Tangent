@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:intl/intl.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -23,6 +22,7 @@ import 'package:tangent/features/dashboard/widgets/parent_home.dart' show childC
 import 'package:tangent/features/profile/controllers/profile_controller.dart';
 import 'package:tangent/features/profile/widgets/correction_sheet.dart';
 import 'package:tangent/features/profile/widgets/id_card.dart';
+import 'package:tangent/features/profile/widgets/photo_button.dart';
 import 'package:tangent/features/profile/widgets/profile_sections.dart';
 import 'package:tangent/features/settings/screens/settings_view.dart' show signOut;
 
@@ -98,7 +98,8 @@ class ProfileView extends GetView<ProfileController> {
         kind: 'profile.kind_student'.tr,
         name: student.name,
         line: [if (controller.schoolClass != null) classLine(controller.schoolClass!.label), 'fees.roll'.trp({'n': student.rollNo})].join(' · '),
-        fields: [('profile.id_number'.tr, id), ('profile.blood'.tr, student.bloodGroup), ('profile.year'.tr, year)],
+        fields: [('profile.id_number'.tr, id), ('profile.blood'.tr, student.bloodGroup), ('profile.house'.tr, student.house)],
+        year: year,
         code: controller.pickupCode ?? id,
         codeTitle: controller.pickupCode == null ? 'profile.id_number'.tr : 'profile.pickup_code'.tr,
         back: [
@@ -107,28 +108,43 @@ class ProfileView extends GetView<ProfileController> {
           if (student.house.isNotEmpty) ('profile.house'.tr, student.house),
           if ((controller.schoolClass?.medium ?? '').isNotEmpty) ('profile.medium'.tr, controller.schoolClass!.medium),
         ],
-        photo: role == UserRole.student ? user?.avatarUrl : null,
+        photo: student.avatarUrl,
+        camera: role == UserRole.parent ? PhotoButton(controller: controller, child: true) : null,
       );
     }
     final t = teacher!;
+    final own = controller.teaching.firstWhereOrNull((c) => c.classTeacherId == t.id);
+    final since = ('profile.since'.tr, t.joinedOn == null ? '' : DateFormat.yMMM().format(t.joinedOn!));
     return IdBadge(
       accent: AppColors.subject(t.subject).fill,
       school: AppConfig.schoolName,
       kind: 'profile.kind_staff'.tr,
       name: t.name,
-      // A driver, or a teacher with no subject of their own, is named by their job, not as "@subject teacher" with none.
+      // Someone with no subject of their own is named by their job at the school, not as "@subject teacher" with none.
       line: t.subject.isNotEmpty
           ? 'profile.teacher_of'.trp({'subject': subjectName(t.subject)})
+          : t.designation.isNotEmpty
+          ? t.designation
           : (role == UserRole.driver ? 'transport.driver' : 'profile.teacher').tr,
       // Staff have no number of their own at the school: the card never shows the account's internal ID as one.
-      fields: [if (t.subject.isNotEmpty) ('profile.subject'.tr, subjectName(t.subject)), ('profile.year'.tr, year)],
+      fields: [
+        if (role == UserRole.driver) ...[('profile.bus'.tr, t.vehicle), ('profile.route'.tr, t.route)],
+        if (own != null) ('profile.fig_own_class'.tr, own.label) else if (controller.teaching.isNotEmpty) ('profile.fig_classes'.tr, '${controller.teaching.length}'),
+        since,
+        ('profile.phone'.tr, t.phone),
+      ],
+      year: year,
       code: '',
       codeTitle: '',
       back: [
-        if (controller.teaching.isNotEmpty) ('profile.classes'.tr, controller.teaching.map((c) => c.label).join(', ')),
-        if (t.phone.isNotEmpty) ('profile.phone'.tr, t.phone),
+        ('profile.phone'.tr, t.phone),
+        ('profile.email'.tr, t.email),
+        ('profile.classes'.tr, controller.teaching.map((c) => c.label).join(', ')),
+        ('profile.route'.tr, t.route),
+        ('profile.bus'.tr, t.vehicle),
+        since,
       ],
-      photo: user?.avatarUrl,
+      photo: t.avatarUrl,
     );
   }
 }
@@ -156,9 +172,6 @@ class _Header extends StatelessWidget {
       UserRole.driver => 'transport.driver'.tr,
       _ => controller.schoolClass == null ? '' : classLine(controller.schoolClass!.label),
     };
-    final photo = u.avatarUrl;
-    final local = photo.isNotEmpty && !photo.startsWith('http');
-    final canPhoto = role == UserRole.teacher || role == UserRole.student;
     return Row(
       children: [
         SizedBox(
@@ -167,25 +180,8 @@ class _Header extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              if (local)
-                ClipOval(child: Image.file(File(photo), width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (_, _, _) => Avatar(u.name, size: 60)))
-              else
-                Avatar(u.name, size: 60, background: role == UserRole.teacher && teacher != null ? AppColors.subject(teacher.subject).fill : c.brand, foreground: c.onBrand),
-              if (canPhoto)
-                PositionedDirectional(
-                  end: -2,
-                  bottom: -2,
-                  child: Pressable(
-                    onTap: () => unawaited(controller.editPhoto()),
-                    label: 'profile.new_photo'.tr,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(color: c.brand, shape: BoxShape.circle, border: Border.all(color: c.chalk, width: 3)),
-                      child: Icon(PhosphorIconsBold.camera, size: 14, color: c.onBrand),
-                    ),
-                  ),
-                ),
+              Avatar(u.name, photo: u.avatarUrl, size: 60, background: role == UserRole.teacher && teacher != null ? AppColors.subject(teacher.subject).fill : c.brand, foreground: c.onBrand),
+              PositionedDirectional(end: -2, bottom: -2, child: PhotoButton(controller: controller)),
             ],
           ),
         ),

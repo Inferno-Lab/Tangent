@@ -153,6 +153,28 @@ describe('a school’s records and its staff’s authenticators', () => {
   });
 });
 
+describe('a password Tangent hands to a school’s staff', () => {
+  it('is made only where the school hands out passwords, and is written down without being kept', async () => {
+    const [who] = (await h.c('GET', `/console/v1/schools/${id}/config`, { token: t })).json.staff as { id: string; name: string }[];
+    const make = (user = who!.id) => h.c('POST', `/console/v1/schools/${id}/staff/${user}/password`, { token: t });
+    expect((await make()).status).toBe(409);
+    const cfg = (await h.c('GET', `/console/v1/schools/${id}/config`, { token: t })).json;
+    const asked = await h.c('PATCH', `/console/v1/schools/${id}/config`, { token: t, body: { expectedVersion: cfg.version, changes: { 'security.schoolGivesSecrets': true } } });
+    // Turning it on ends the codes, so a second person at Tangent agrees first.
+    expect(asked.json, asked.text).toMatchObject({ pending: true });
+    expect((await make()).status).toBe(409);
+    expect((await approve(asked.json.actionId)).json.status).toBe('done');
+    const made = await make();
+    expect(made.status, made.text).toBe(200);
+    expect(made.json).toMatchObject({ id: who!.id, name: who!.name });
+    expect(made.json.password).toMatch(/^[a-z0-9]{4}(-[a-z0-9]{4})+$/);
+    expect((await make('nobody')).status).toBe(404);
+    const log = JSON.stringify((await h.c('GET', '/console/v1/audit', { token: t })).json);
+    expect(log).toContain('staff.password_given');
+    expect(log).not.toContain(made.json.password);
+  });
+});
+
 describe('my sign-ins', () => {
   it('lists where I am signed in and ends another one, never this one', async () => {
     const other = await h.signIn();

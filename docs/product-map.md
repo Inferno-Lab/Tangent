@@ -211,7 +211,7 @@ Also data, not code (rule 9): **role templates** moved from code to the blueprin
 
 ## 6. The app (students, parents and teachers)
 
-The app has no menu of its own to argue about. For each of its four roles (student, parent, teacher, driver) the console chooses, under The app: whether the role may use the app at all, its bottom tabs, its home cards and its quick buttons; each choice belongs to a module. The settings are `app.roles`, `app.signIn` and `app.layout`. **D7**
+The app has no menu of its own to argue about. For each of its four roles (student, parent, teacher, driver) the console chooses, under The app: whether the role may use the app at all, its bottom tabs (up to three in order of importance; More is always the fourth and holds the rest), its home cards and its quick buttons; each choice belongs to a module. The settings are `app.roles`, `app.signIn` and `app.layout`. **D7**
 
 ## 7. What every module declares
 

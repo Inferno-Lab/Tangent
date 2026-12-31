@@ -233,12 +233,12 @@ class _Slip extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.ok, width: 3),
+                        border: Border.all(color: c.okText, width: 3),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         'fees.paid_stamp'.tr,
-                        style: AppText.h2(color: AppColors.ok, height: 1),
+                        style: AppText.h2(color: c.okText, height: 1),
                       ),
                     ),
                   ),

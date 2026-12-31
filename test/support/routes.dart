@@ -3,9 +3,8 @@
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
-import 'package:tangent/core/routes/middlewares.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
-import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
@@ -43,6 +42,11 @@ const familyRoutes = [
 ];
 
 const teacherRoutes = [
+  AppRoutes.teacherClasses,
+  AppRoutes.timetable,
+  AppRoutes.chat,
+  AppRoutes.library,
+  AppRoutes.forms,
   AppRoutes.teacherAssign,
   AppRoutes.teacherGrade,
   AppRoutes.teacherNotice,
@@ -69,21 +73,16 @@ const driverRoutes = [AppRoutes.profile, AppRoutes.notifications, AppRoutes.sear
 /// The routes [role] is offered from its tabs, and the pages of a young child's day this school and role have.
 List<String> routesFor(UserRole role) => [
   for (final r in switch (role) { UserRole.teacher => teacherRoutes, UserRole.student => studentRoutes, UserRole.driver => driverRoutes, _ => familyRoutes })
-    if (_runs(r)) r,
+    if (mayOpen(r)) r,
   for (final p in dayPages()) p.route,
 ];
-
-bool _runs(String route) {
-  final module = moduleOfRoute(route);
-  return module == null || SchoolConfig.has(module) || SchoolConfig.hasFeature(module);
-}
 
 /// The detail screens of the person's own records, as the app opens them.
 Future<List<String>> detailRoutes(UserRole role) async {
   if (role == UserRole.teacher) {
     final me = Get.find<AuthService>().user.value!;
     final classes = await Get.find<DirectoryRepository>().classesForTeacher(me.id);
-    return [for (final c in classes.take(1)) ...['/teacher/attendance/${c.id}', if (SchoolConfig.has('exams')) '/teacher/marks/${c.id}']];
+    return [for (final c in classes.take(1)) for (final r in ['/teacher/attendance/${c.id}', '/teacher/marks/${c.id}', '/teacher/class/${c.id}']) if (mayOpen(r)) r];
   }
   if (role == UserRole.driver) return [];
   final me = Get.find<AuthService>().user.value!;

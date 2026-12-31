@@ -3,7 +3,7 @@ import { closeModules } from '@tangent/config-engine';
 import type { DeployTarget, RoleTemplate, SchoolType, StepKey, WizardPayload } from '@tangent/contracts';
 import { migrate, pg } from '@tangent/db';
 import { seedSchool } from '@tangent/db/seed';
-import { hashPassword, randomToken, seal, unseal } from '@tangent/security';
+import { hashPassword, randomToken, seal, unseal, readablePassword } from '@tangent/security';
 import { schoolSite, type Registry } from '@tangent/tenancy';
 import type { Db, reg } from '../core.js';
 import type { Env } from '../env.js';
@@ -193,10 +193,6 @@ const domain: Driver = {
   },
 };
 
-function tempPassword(): string {
-  return `${randomToken(9).replace(/[^a-zA-Z0-9]/g, 'k').slice(0, 10)}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
-
 const admin: Driver = {
   describe: (c) => `Push the plan and send ${c.payload.admin.name} an invite at ${c.payload.admin.email}`,
   run: async (c) => {
@@ -209,7 +205,7 @@ const admin: Driver = {
     const school = await c.reload();
     const pool = new pg.Pool({ connectionString: unseal(school.dbUrlSealed!, c.env.SECRETS_KEY), max: 2 });
     try {
-      const password = tempPassword();
+      const password = readablePassword();
       await pool.query('update users set password_hash = $2, invited_at = now() where lower(email) = lower($1)', [p.admin.email, await hashPassword(password)]);
       const url = adminUrlFor(c.env, school);
       const text = `Welcome to ${p.basics.shortName} on Tangent. Sign in at ${url} with ${p.admin.email} and the temporary password ${password}. Change it after you sign in.`;

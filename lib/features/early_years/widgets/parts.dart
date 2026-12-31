@@ -192,7 +192,7 @@ class ChildRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Face(name, photo: photo),
+          Avatar(name, photo: photo),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -221,22 +221,6 @@ class ChildRow extends StatelessWidget {
     );
     return onTap == null ? row : Pressable(label: name, onTap: onTap, child: row);
   }
-}
-
-/// A person's photo, or their letters where there is none.
-class Face extends StatelessWidget {
-  const Face(this.name, {this.photo = '', this.size = 40, super.key});
-
-  final String name;
-  final String photo;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => photo.isEmpty
-      ? Avatar(name, size: size)
-      : ClipOval(
-          child: CachedNetworkImage(imageUrl: photo, width: size, height: size, fit: BoxFit.cover, errorWidget: (_, _, _) => Avatar(name, size: size)),
-        );
 }
 
 /// Rows of one card, a hairline between them.

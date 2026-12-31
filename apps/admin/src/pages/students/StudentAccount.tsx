@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { firstName, type StudentDetail } from '@tangent/contracts';
 import { Field, PhoneField, t, listOf, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { GiveSignIns, useGivesSecrets } from '../../app/GiveSignIns';
 import { problem, stamp, useCountry, useSchoolConfig } from '../../app/kit';
 
 /**
@@ -15,6 +16,8 @@ export function StudentAccount({ s, say }: { s: StudentDetail; say: (m: string) 
   const cfg = useSchoolConfig();
   const country = useCountry();
   const [open, setOpen] = useState(false);
+  const gives = useGivesSecrets();
+  const [giving, setGiving] = useState(false);
   const [f, setF] = useState({ phone: '', email: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const send = useMutation({
@@ -31,6 +34,8 @@ export function StudentAccount({ s, say }: { s: StudentDetail; say: (m: string) 
       {a ? (
         <div className="kv"><span>{t('admin.student_account.signs_in_with', { how: listOf([a.phone, a.email].filter((x): x is string => !!x), true) })}</span><b>{a.lastSignIn ? t('admin.student_account.last_in', { stamp: stamp(a.lastSignIn) }) : t('admin.student_account.not_signed_in_yet')}</b></div>
       ) : <p className="help" style={{ margin: 0 }}>{firstName(s.name)} {t('admin.student_account.has_no_account_of_their')}</p>}
+      {canWrite && gives && a && !open && <button className="btn sm" style={{ marginTop: 8, marginInlineEnd: 8 }} onClick={() => setGiving(true)}>{t('admin.give.new_one')}</button>}
+      {giving && <GiveSignIns who="student" only={s.id} title={s.name} onClose={() => setGiving(false)} />}
       {canWrite && !open && <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>{a ? t('admin.student_account.change_how_they_sign_in') : t('admin.student_account.give_them_the_app')}</button>}
       {open && (
         <div className="stack" style={{ marginTop: 8 }}>

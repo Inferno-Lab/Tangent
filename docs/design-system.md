@@ -12,7 +12,7 @@ Source of truth in code: `lib/core/theme/` (`app_colors.dart`, `app_typography.d
 
 Hybrid, like the admin and the console (owner's call, 14 Nov 2026): Tangent Hue's layouts, parts, icons and empty
 scenes, worn in the old **Chalk & Glass** look. Every screen sits on the chalk ground (no coloured header band); the
-dock floats as a paper pill with an ink tab that slides; type is Bricolage Grotesque at its normal width. The neutrals never take the
+dock floats as a paper bar with an ink tab that slides; type is Bricolage Grotesque at its normal width. The neutrals never take the
 school's tint (`APP_NEUTRALS` in `packages/contracts/src/hue.ts`): chalk, paper and ink from the old app, an ink
 **deep** for the dock and headline cards, and marigold **bright** for the one thing that matters now (the period on
 now, the chosen tab, the Pay button). Actions are the school's **brand**; state is ok, warn, bad and info; subjects take
@@ -51,7 +51,9 @@ danger, plain), fields 52.
   page scrolls under it. Floating top buttons are `GlassIconButton`.
 - Bottom bars: a floating `Glass` pill, or the board's deep action bar flush with the edge (`edgeBar: true`, as
   `TeacherActionBar`).
-- The tab bar is a floating paper pill whose chosen tab is an ink pill that slides (`dock.dart`).
+- The tab bar is a floating paper bar with 24px corners whose chosen tab is an ink key that slides (`dock.dart`): four tabs at most, More
+  last. The account is a smaller button of the same shape beside it, never one of the tabs.
+- Home's shortcuts (`QuickTiles`) are low keys in their own colours that share the width of their row, so a row never ends in a gap.
 - `CellArt` (the SignIn board's cells) is the brand art for sign-in and the first-run welcome.
 - The splash is the school's own: its logo (its letters without one), name, tagline and “Powered by Tangent” on the ground the console chose (The app →
   Splash screen background). `splash_view.dart` draws it and the console's `SplashPreview.tsx` shows the same: change both.

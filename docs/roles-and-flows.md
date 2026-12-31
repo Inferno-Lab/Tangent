@@ -25,7 +25,8 @@ levels, not jobs.
    work reaches is one rule, `classScope` in `apps/api/src/school/support.ts`: every class with `classes.all`, else the classes
    they are class teacher of, teach, cover, or look after (the staff record's "Looks after", for a coordinator). Where a
    module needs a narrower reach (the daily roll call is the class teacher's), it is the module's **setting**
-   (`attendance.rollBy`, `diary.writers`), with a sensible default, never a hard rule.
+   (`attendance.rollBy`, `diary.writers`), with a sensible default, never a hard rule. A saved roll is corrected by whoever
+   approves requests, unless the school lets those who take it change it (`attendance.changeSaved`).
 4. **A request goes to the person the school's steps name.** Every kind of request (`WORKFLOW_PROCESSES`) goes through steps
    that name who takes each: anyone allowed, a role, one person, the child's class teacher, or the asker's line manager, with
    days to answer and what happens after (remind, escalate, approve). A starting step for a role

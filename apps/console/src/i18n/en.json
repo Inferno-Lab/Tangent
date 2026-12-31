@@ -1241,7 +1241,7 @@
  "console.roles_tab.careful": "careful",
  "console.roles_tab.change_role": "Change role",
  "console.roles_tab.configuration_the_app": "Configuration → The app",
- "console.roles_tab.copy": "{name} (copy)",
+ "console.roles_tab.copy": "Copy",
  "console.roles_tab.couldn_t_load": "Couldn’t load",
  "console.roles_tab.delete_role": "Delete role",
  "console.roles_tab.find_a_person": "Find a person",
@@ -2701,5 +2701,16 @@
  "console.wizard_page.own_price": "Price for this school, per student a year (optional)",
  "console.wizard_page.own_price_hint": "Empty: the plan’s price. You can change it later on the school’s Plan tab.",
  "console.price_card.currency": "Currency",
- "console.price_card.currency_help": "Empty: {list}, as the price list."
+ "console.price_card.currency_help": "Empty: {list}, as the price list.",
+ "console.roles_tab.new_password": "New password",
+ "console.roles_tab.new_password_for": "A new password for {name}",
+ "console.roles_tab.new_password_body": "Their old password stops working and they are signed out everywhere. The new one is shown once: hand it to them yourself. It is written in this school’s activity log and in the console’s.",
+ "console.roles_tab.make_password": "Make the password",
+ "console.roles_tab.shown_once": "Shown once",
+ "console.roles_tab.shown_once_body": "Nobody can read it again after you close this. They sign in to the school’s admin with it.",
+ "console.roles_tab.signs_in_with": "Signs in with",
+ "console.roles_tab.password": "Password",
+ "console.roles_tab.app_pin": "PIN for the app",
+ "console.roles_tab.copied": "Copied",
+ "console.roles_tab.done": "Done"
 }

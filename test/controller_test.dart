@@ -221,7 +221,13 @@ void main() {
     // Only exceptions are kept; "all present" clears them.
     expect(attendance.marks[studentId], isNull);
     expect(attendance.count('present'), attendance.students.length);
-    await real(tester, attendance.submit);
+    // A roll is saved once, so the teacher reads its figures back first.
+    final saved = attendance.submit();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    if (attendance.savedOnce) await tester.tap(find.text('teacher.save_roll'.tr));
+    await settle(tester);
+    await saved;
 
     // The exams officer has put the term's next exam in, with the teacher's subject.
     final subject = (await real(tester, () => Get.find<DirectoryRepository>().teacher(me!.id)))!.subject;

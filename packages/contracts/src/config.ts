@@ -97,12 +97,17 @@ export const APP_ROLE_KEYS = ['parent', 'student', 'teacher', 'driver'] as const
 /** How homework comes in from the app: photos of the work, or an answer written in it. */
 export const HAND_IN_WITH = ['photo', 'text'] as const;
 export type AppRoleKey = (typeof APP_ROLE_KEYS)[number];
-const APP_LAYOUT = z.object({ dock: z.array(z.string()).max(4), home: z.array(z.string()).max(12), quick: z.array(z.string()).max(6) });
+/**
+ * The tabs a role has in the app's bottom bar beside More, which is always the last: four in all. A layout may name one more,
+ * in order of importance: it stands in where the school does not have one before it.
+ */
+export const APP_DOCK_TABS = 3;
+const APP_LAYOUT = z.object({ dock: z.array(z.string()).max(APP_DOCK_TABS + 1), home: z.array(z.string()).max(12), quick: z.array(z.string()).max(6) });
 export type AppLayout = z.infer<typeof APP_LAYOUT>;
 export const DEFAULT_APP_LAYOUT: Record<AppRoleKey, AppLayout> = {
-  parent: { dock: ['home', 'academics', 'fees', 'chat'], home: ['dayRibbon', 'dueStack', 'attendance', 'nextExam', 'homework', 'notices', 'events'], quick: ['payFees', 'applyLeave', 'messageTeacher', 'timetable'] },
+  parent: { dock: ['home', 'academics', 'chat', 'fees'], home: ['dayRibbon', 'dueStack', 'attendance', 'nextExam', 'homework', 'notices', 'events'], quick: ['payFees', 'applyLeave', 'messageTeacher', 'timetable'] },
   student: { dock: ['home', 'homework', 'timetable', 'chat'], home: ['dayRibbon', 'homework', 'nextExam', 'notices', 'events'], quick: ['homework', 'timetable', 'events'] },
-  teacher: { dock: ['home', 'classes', 'timetable', 'chat'], home: ['checkIn', 'dayRibbon', 'notices', 'events'], quick: ['markAttendance', 'assignHomework', 'grade', 'postNotice'] },
+  teacher: { dock: ['home', 'classes', 'chat', 'timetable'], home: ['checkIn', 'dayRibbon', 'notices', 'events'], quick: ['markAttendance', 'assignHomework', 'grade', 'postNotice'] },
   driver: { dock: ['home', 'trips', 'chat'], home: ['checkIn'], quick: [] },
 };
 
@@ -120,6 +125,8 @@ export const AppSignInRule = z.object({
   codeInstead: z.boolean().default(false),
 });
 export type AppSignInRule = z.infer<typeof AppSignInRule>;
+/** A role's rule as it applies now: `given` when the school hands out the passwords and PINs itself (security.schoolGivesSecrets), so no code is ever sent. */
+export type SignInRuleNow = AppSignInRule & { given?: boolean };
 export const DEFAULT_SIGN_IN_RULE: AppSignInRule = { with: 'both', secret: 'password', codeAfter: false, codeInstead: false };
 export const DEFAULT_APP_SIGN_IN: Record<AppRoleKey, AppSignInRule> = Object.fromEntries(APP_ROLE_KEYS.map((r) => [r, DEFAULT_SIGN_IN_RULE])) as Record<AppRoleKey, AppSignInRule>;
 // One choice for the whole app ('password' or 'pin') was saved before each role had its own: it reads as that for every role.
@@ -138,10 +145,11 @@ export const signInTakes = (rule: AppSignInRule, identifier: string, has: { emai
  * How a role signs in, said to the person (the letters home, the invite): the identifier the rule takes, how the first
  * password or PIN is set, and a code after or instead, as the console set them. `phoneEnd`: the last digits of their phone.
  */
-export function signInSteps(rule: AppSignInRule, phoneEnd = ''): string {
+export function signInSteps(rule: SignInRuleNow, phoneEnd = ''): string {
   const id = rule.with === 'email' ? tx('Sign in with the email the school has for you.')
     : rule.with === 'phone' ? (phoneEnd ? tx('Sign in with your phone number ending {phoneEnd}.', { phoneEnd }) : tx('Sign in with the phone number the school has for you.'))
     : phoneEnd ? tx('Sign in with your phone number ending {phoneEnd} or the email the school has for you.', { phoneEnd }) : tx('Sign in with the phone number or email the school has for you.');
+  if (rule.given) return [id, rule.secret === 'pin' ? tx('The school gives you your 6-digit PIN.') : tx('The school gives you your password.')].join(' ');
   return [id,
     rule.secret === 'pin' ? tx('The first time, tap “Set your PIN” and type the code we send you.') : tx('The first time, tap “Set your password” and type the code we send you.'),
     rule.codeAfter && tx('Each time you sign in, we also send you a code to type.'),
@@ -299,6 +307,8 @@ export const SchoolSettingsSchema = z.object({
   'timetable.shortDays': z.array(z.object({ day: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), lessons: z.number().int().min(0).max(20) })).max(7).default([]),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
   'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
+  // A mark already saved: changed only by someone who approves requests, or again by whoever takes the roll.
+  'attendance.changeSaved': z.enum(['approver', 'taker']).default('approver'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
   // With two registers: when the afternoon one starts (the app marks whichever it is now).
   'attendance.pmFrom': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('12:00'),
@@ -339,6 +349,8 @@ export const SchoolSettingsSchema = z.object({
   'security.twoFactor': z.boolean().default(true),
   /** Staff who can change settings, people or refunds confirm sign-in with an authenticator app, not a text to their phone. */
   'security.staffAuthenticator': z.boolean().default(true),
+  /** The office makes everyone's password or PIN and hands it over: no code is ever sent, so no text messages are needed to sign in. */
+  'security.schoolGivesSecrets': z.boolean().default(false),
   'security.passwordMinLength': z.number().int().min(8).max(64).default(8),
   'security.webSessionDays': z.number().int().min(1).max(30).default(7),
   'security.appSessionDays': z.number().int().min(1).max(90).default(30),
@@ -726,7 +738,7 @@ export interface SchoolBrand {
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
   /** How each role signs in to the app (app.signIn), and the roles that use the app (app.roles), so the sign-in page asks right. */
-  signIn: Record<AppRoleKey, AppSignInRule>;
+  signIn: Record<AppRoleKey, SignInRuleNow>;
   roles: AppRoleKey[];
   /** The sign-in page always asks who is signing in (app.askRole), not only where the roles sign in differently. */
   askRole: boolean;

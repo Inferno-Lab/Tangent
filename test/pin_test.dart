@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
 import 'package:tangent/features/auth/controllers/pin_controller.dart';
 import 'package:tangent/features/auth/screens/login_view.dart';
+import 'package:tangent/features/auth/widgets/account_sheets.dart';
 
 import 'support/harness.dart';
 
@@ -78,6 +80,38 @@ void main() {
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Use a one-time code'), findsNothing);
     expect(find.textContaining('Set your password', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('where the school gives out passwords and PINs, no code is offered: the page says to ask the school', (tester) async {
+    await bootApp();
+    AppConfig.appRoles = const ['parent'];
+    AppConfig.signIn = const {'parent': SignInRule(by: 'phone', pin: true, given: true)};
+    final login = Get.put(LoginController());
+    await tester.pumpWidget(testApp(home: const LoginView()));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining('Ask the school for yours', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Set your PIN', findRichText: true), findsNothing);
+    unawaited(login.forgot());
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Ask the school'), findsOneWidget);
+    expect(find.text('Send code'), findsNothing);
+    Get.back<void>();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
+  testWidgets('a person changes only what their role signs in with', (tester) async {
+    await bootApp();
+    await tester.pumpWidget(testApp(home: const SizedBox()));
+    for (final (by, title, other) in [('phone', 'Phone number', 'New email'), ('email', 'Email', 'New phone number')]) {
+      AppConfig.signIn = {'': SignInRule(by: by), 'parent': SignInRule(by: by)};
+      unawaited(showContactChange());
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(title), findsWidgets, reason: by);
+      expect(find.text(other), findsNothing, reason: by);
+      Get.back<void>();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
   });
 
   testWidgets('the console can have the page always ask who is signing in, but never with one role', (tester) async {

@@ -2,14 +2,13 @@ import { Body, Controller, Get, Header, HttpCode, Inject, Injectable, Param, Pos
 import type { FastifyReply } from 'fastify';
 import { FamilyInvite, IMPORT_KINDS, fillCertificate, placeholdersIn, signInSteps, UploadCreate, importKind, ownText, tx, type Activation, type ImportBatchRow, type LetterRow, type UploadRow } from '@tangent/contracts';
 import { exportAll, listBatches, newId, ownKind, readTable, templateXlsx } from '@tangent/db';
-import { hashPassword } from '@tangent/security';
-import { ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
+import { hashPassword, readablePassword } from '@tangent/security';
+import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Core, CurrentUser, Require } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ENV, type Env } from '../env.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
-import { tempPassword } from './people.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 import { studentValues } from './student-values.js';
 
@@ -20,6 +19,21 @@ const ClassQ = z.object({ classId: z.string().max(60).optional() });
 const FAMILIES = `select distinct c.id class_id, g.id guardian_id, u.id user_id, u.invited_at, u.last_login_at, u.consented_at
   from students s join classes c on c.id = s.class_id join student_guardians sg on sg.student_id = s.id and sg.is_primary
   join guardians g on g.id = sg.guardian_id left join users u on u.id = g.user_id where s.status = 'active'`;
+
+/** A login for each of these parents without one: the one their phone already has (a teacher who is also a parent), or a new one. */
+export async function familyLogins(t: TenantCtx, guardians: { id: string; name: string; phone: string; existing: string | null }[]): Promise<void> {
+  const made = new Map<string, string>();
+  for (const g of guardians) {
+    let id = g.existing ?? made.get(g.phone);
+    if (!id) {
+      id = newId('usr');
+      made.set(g.phone, id);
+      // No email: it may belong to another login, and families sign in by phone.
+      await t.pool.query("insert into users (id, kind, name, phone) values ($1, 'guardian', $2, $3)", [id, g.name, g.phone]);
+    }
+    await t.pool.query('update guardians set user_id = $2 where id = $1', [g.id, id]);
+  }
+}
 
 /**
  * Moving in, from the school's side: the files it sends Tangent's team, and go-live (inviting staff, inviting families
@@ -70,17 +84,7 @@ export class MovingInService {
       `select distinct g.id, g.name, g.phone, (select u.id from users u where u.phone = g.phone limit 1) existing
        from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id
        where s.status = 'active' and g.user_id is null and g.phone is not null and ($1::text is null or s.class_id = $1)`, [classId ?? null]);
-    const made = new Map<string, string>();
-    for (const g of loose.rows) {
-      let id = g.existing ?? made.get(g.phone);
-      if (!id) {
-        id = newId('usr');
-        made.set(g.phone, id);
-        // No email: it may belong to another login, and families sign in by phone.
-        await t.pool.query("insert into users (id, kind, name, phone) values ($1, 'guardian', $2, $3)", [id, g.name, g.phone]);
-      }
-      await t.pool.query('update guardians set user_id = $2 where id = $1', [g.id, id]);
-    }
+    await familyLogins(t, loose.rows);
     const { rows } = await t.pool.query<{ user_id: string; phone: string; student: string }>(
       `select distinct on (u.id) u.id user_id, g.phone, s.name student from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages
        join guardians g on g.id = sg.guardian_id join users u on u.id = g.user_id
@@ -98,6 +102,7 @@ export class MovingInService {
 
   /** Staff brought in by Migration have no password yet: each gets a first one by email now, the day the school goes live. */
   async inviteStaff(t: TenantCtx, user: Who, remind = false): Promise<{ sent: number; skipped: string[] }> {
+    if (await this.settings.givesSecrets(t)) throw new ApiError('conflict', tx('Your school gives out passwords and PINs itself: make theirs on the Staff page.'));
     // An invite (or, to remind, a new first password for someone who never signed in) needs an email or a phone to reach them.
     const all = (await t.pool.query<{ id: string; name: string; email: string | null; phone: string | null }>(
       remind ? "select id, name, email, phone from users where kind = 'staff' and status = 'active' and invited_at is not null and last_login_at is null"
@@ -105,7 +110,7 @@ export class MovingInService {
     const rows = all.filter((r) => r.email || r.phone);
     const skipped = all.filter((r) => !r.email && !r.phone).map((r) => r.name);
     for (const r of rows) {
-      const temp = tempPassword();
+      const temp = readablePassword();
       await t.pool.query('update users set password_hash = $2, invited_at = now() where id = $1', [r.id, await hashPassword(temp)]);
       await this.messenger.inviteStaff(t, [{ ...r, password: temp }]);
     }

@@ -24,6 +24,7 @@ import 'package:tangent/features/notices/screens/notices_view.dart';
 import 'package:tangent/features/more/screens/more_view.dart';
 import 'package:tangent/features/school_life/screens/diary_view.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
+import 'package:tangent/features/teacher_tools/screens/teacher_classes_view.dart';
 import 'package:tangent/features/teacher_tools/screens/teacher_home_view.dart';
 import 'package:tangent/features/timetable/screens/timetable_view.dart';
 import 'package:tangent/features/transport/screens/transport_view.dart';
@@ -52,12 +53,13 @@ class _ShellViewState extends State<ShellView> {
       final unread = chat.unread.value;
       final tabs = _tabsFor(controller.isTeacher, driver: controller.isDriver);
       // Each role gets the tabs Tangent set for it at this school (console → The app → What each role sees), More always last:
-      // every page the dock leaves out, settings and help. The person's account is the round button beside the dock.
+      // every page the dock leaves out, settings and help. The person's account is the button beside the dock.
       final keys = [...SchoolConfig.dock.where((k) => k != 'more' && tabs.containsKey(k)), 'more'];
       controller.tabs = keys;
       final items = [
         for (final k in keys)
-          if (k == 'chat')
+          // Unread messages show where they are read: on Chat, or on More where the dock has no Chat.
+          if (k == (keys.contains('chat') ? 'chat' : 'more'))
             DockItem(icon: tabs[k]!.$1.icon, activeIcon: tabs[k]!.$1.activeIcon, label: tabs[k]!.$1.label, badge: unread)
           else
             tabs[k]!.$1,
@@ -104,7 +106,7 @@ class _ShellViewState extends State<ShellView> {
                               child: Row(
                                 children: [
                                   Expanded(child: GlassDock(items: items, index: index, onChanged: controller.go)),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 10),
                                   const GlassAccountButton(onTap: _account),
                                 ],
                               ),
@@ -128,7 +130,7 @@ class _ShellViewState extends State<ShellView> {
                         children: [
                           GlassRail(items: items, index: index, onChanged: controller.go),
                           const SizedBox(height: 12),
-                          const GlassAccountButton(onTap: _account, size: 76),
+                          const GlassAccountButton(onTap: _account, size: 64, named: false),
                         ],
                       ),
                     ),

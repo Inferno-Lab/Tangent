@@ -48,7 +48,8 @@ const _height = int.fromEnvironment('SHOOT_H', defaultValue: 844);
 const _lang = String.fromEnvironment('SHOOT_LANG', defaultValue: 'en');
 // SHOOT_SCROLL=true: each screen again, scrolled, to see that nothing runs under the status bar.
 const _scroll = bool.fromEnvironment('SHOOT_SCROLL');
-// SHOOT_AT=14:10: the time of day the screens are shot at, today (a lesson on now looks different from the evening).
+// SHOOT_AT=14:10: the time of day the screens are shot at, today (a lesson on now looks different from the evening), or a day too
+// (2026-12-22T14:10) when today is a holiday; the server keeps its own day.
 const _at = String.fromEnvironment('SHOOT_AT');
 // SHOOT_TABS=true: only the tabs, with More searching (the screens a redesign of a tab reaches).
 const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
@@ -228,9 +229,8 @@ void main() {
     tester.view.padding = const FakeViewPadding(top: 47 * 1.5);
     addTearDown(tester.view.reset);
     if (_at.isNotEmpty) {
-      final [h, m] = _at.split(':').map(int.parse).toList();
-      final d = DateTime.now();
-      Clock.source = () => DateTime(d.year, d.month, d.day, h, m);
+      final at = DateTime.parse(_at.contains('T') ? _at : '${DateTime.now().toIso8601String().split('T').first}T$_at');
+      Clock.source = () => at;
       addTearDown(() => Clock.source = DateTime.now);
     }
     if (!guest) await real(tester, () => signIn(role));
@@ -304,9 +304,13 @@ void main() {
       if (shell.tabs.contains('fees')) {
         shell.go(shell.tabs.indexOf('fees'));
         await _settle(tester);
+        await tester.ensureVisible(find.textContaining('fees.paid'.tr).first);
+        await tester.pump();
         await tester.tap(find.textContaining('fees.paid'.tr).first);
         await _settle(tester);
         await _save(tester, '${_roleName}_fees_paid');
+        await tester.ensureVisible(find.textContaining('fees.to_pay'.tr).first);
+        await tester.pump();
         await tester.tap(find.textContaining('fees.to_pay'.tr).first);
         await _settle(tester);
         final auth = Get.find<AuthService>();
@@ -325,7 +329,7 @@ void main() {
       return;
     }
     var i = 0;
-    for (final route in [if (!_dayOnly) ...(role == UserRole.teacher ? teacherRoutes : role == UserRole.driver ? driverRoutes : familyRoutes), for (final p in dayPages()) p.route]) {
+    for (final route in [if (!_dayOnly) ...routesFor(role) else for (final p in dayPages()) p.route]) {
       Get.toNamed<void>(route)?.ignore();
       await _settle(tester);
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';

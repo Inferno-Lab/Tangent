@@ -181,7 +181,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     allOn: allOnPage ? 'on' : '', allSel: allOnPage ? 'true' : sel.size ? 'mixed' : 'false',
     toggleAll: () => setSel((s) => { const n = new Set(s); if (allOnPage) rows.forEach((r) => n.delete(r.id)); else rows.forEach((r) => n.add(r.id)); return n; }),
     rows: rows.map((r) => { const t = tintFor(r.name);
-      return { n: r.name, ini: r.initials, bg: t.bg, fg: t.fg, adm: r.admissionNo, house: houseName(r.house), cls: r.className, roll: r.rollNo, g: r.guardianName,
+      return { id: r.id, n: r.name, ini: r.initials, bg: t.bg, fg: t.fg, adm: r.admissionNo, house: houseName(r.house), cls: r.className, roll: r.rollNo, g: r.guardianName,
         att: r.attendancePct, tk: r.attendance10.map((a, k) => ({ k, c: tickClass(a) })),
         fcls: r.feeStatus === 'paid' ? 'paid' : r.feeStatus === 'due' ? 'due' : 'over', fic: r.feeStatus === 'paid' ? IC_OK : r.feeStatus === 'due' ? IC_CLK : IC_AL, fees: has.fees ? fmtFee(r) : '–', pp: '',
         sel: sel.has(r.id) ? 'sel' : '', cbOn: sel.has(r.id) ? 'on' : '', checked: sel.has(r.id) ? 'true' : 'false',
@@ -210,7 +210,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
       if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: '–', exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };
       const t = tintFor(s.name);
       const p = s.roll24.filter((x) => x === 'present').length, l = s.roll24.filter((x) => x === 'late').length, a = s.roll24.filter((x) => x === 'absent' || x === 'leave').length;
-      return { n: s.name, local: s.nameLocal, ini: s.initials, bg: t.bg, fg: t.fg, adm: s.admissionNo, roll: s.rollNo, cls: s.className, house: houseName(s.house) || null, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: has.fees ? fmtFee(s) : '', att: s.facts.attendancePct === null ? '–' : `${s.facts.attendancePct}%`,
+      return { id: s.id, n: s.name, local: s.nameLocal, ini: s.initials, bg: t.bg, fg: t.fg, adm: s.admissionNo, roll: s.rollNo, cls: s.className, house: houseName(s.house) || null, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: has.fees ? fmtFee(s) : '', att: s.facts.attendancePct === null ? '–' : `${s.facts.attendancePct}%`,
         exam: s.facts.exam ? `${s.facts.exam.grade} · ${s.facts.exam.pct}%` : '–', examName: s.facts.exam?.name ?? tr('admin.students_page.latest_test'),
         homework: s.facts.homework.total ? tr('admin.students_page.of_2', { onTime: s.facts.homework.onTime, total: s.facts.homework.total }) : '–', library: s.facts.libraryOut,
         show: { att: has.attendance, exam: mods.includes('exams'), hw: mods.includes('homework'), lib: mods.includes('library') },
@@ -231,7 +231,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     // A certificate for this student, asked for on the Certificates page.
     certificate: mods.includes('certificates') && app.user.permissions.includes('certificates.read') && openId ? () => app.go(`/certificates?ask=${openId}`) : null,
     edit: () => setDialog({ kind: 'edit' }), editGuardians: () => setDialog({ kind: 'guardians' }), leave: () => setDialog({ kind: 'leave' }), away: () => setDialog({ kind: 'away' }),
-    guardians: (detail.data?.guardians ?? []).map((g) => ({ n: g.name, ini: g.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), primary: g.isPrimary,
+    guardians: (detail.data?.guardians ?? []).map((g) => ({ id: g.id, n: g.name, ini: g.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), primary: g.isPrimary,
       line: [listLabel(rels, g.relation, currentLanguage()), g.isPrimary ? tr('admin.students_page.contacted_first') : '', g.canCollect ? tr('admin.students_page.may_collect_from_school') : tr('admin.students_page.may_not_collect'), g.getsMessages ? tr('admin.students_page.gets_messages') : '', g.getsBills && has.fees ? tr('admin.students_page.gets_bills') : '', g.hasApp ? tr('admin.students_page.uses_the_app') : ''].filter(Boolean).join(' · '),
       phone: g.isPrimary ? rev ?? g.phone : g.phone })),
     dialog: (

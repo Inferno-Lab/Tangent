@@ -36,6 +36,15 @@ class DirectoryRepository {
         ),
   ];
 
+  /// Puts a new photo in place: a member of staff's or a parent's own ([kind]) at once.
+  Future<void> setPhoto(String kind, String userId, String path) => _remote.client.upload(kind: kind, ownerId: userId, path: path);
+
+  /// Sends a new photo of a student, from them or a parent; the office looks at it before the school uses it.
+  Future<void> proposePhoto(String studentId, String path) async {
+    final id = await _remote.client.upload(kind: 'student_photo', ownerId: 'pending:$studentId', path: path);
+    await _remote.post('/students/$studentId/photo', {'fileId': id});
+  }
+
   Future<Student> student(String id) async =>
       Student.fromJson(Map<String, dynamic>.from(await _remote.get('/students/$id') as Map));
 

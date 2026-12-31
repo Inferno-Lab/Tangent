@@ -142,6 +142,43 @@ describe('files on a real provider', () => {
     await disconnect('scanning');
   });
 
+  it('keeps each person’s own photo and shows it wherever they appear, a child’s after the office has looked', async () => {
+    const me = async (token: string) => (await call(token, 'GET', '/v1/f/me')).json;
+    const faces = async (token: string, ...ids: string[]) => (await call(token, 'GET', `/v1/files/faces?ids=${ids.join(',')}`)).json as Record<string, string>;
+    const mum = await me(parent);
+    expect(mum.avatarUrl).toBe('');
+    const first = await upload(parent, 'guardian_photo', mum.id);
+    const second = await upload(parent, 'guardian_photo', mum.id);
+    expect(second.done.json.status).toBe('clean');
+    // One photo a person: the new one takes the old one's place.
+    expect((await h.schoolSql('select deleted_at from files where id = $1', [first.id]))[0].deleted_at).not.toBeNull();
+    expect((await me(parent)).avatarUrl).toContain(second.id);
+    const [g] = await h.schoolSql<{ id: string }>('select id from guardians where user_id = $1', [mum.id]);
+    expect(Object.keys(await faces(admin, mum.id, g!.id)).sort()).toEqual([mum.id, g!.id].sort());
+    // Nobody sets someone else's, and a family cannot look people up.
+    const teacher = await h.login(h.people.classTeacher.email);
+    const t = await me(teacher);
+    expect((await start(parent, 'guardian_photo', t.id)).status).toBe(403);
+    expect((await start(parent, 'staff_photo', mum.id)).status).toBe(403);
+    expect((await call(parent, 'GET', `/v1/files/faces?ids=${t.id}`)).status).toBe(403);
+    // A teacher's own needs no permission over staff.
+    expect((await upload(teacher, 'staff_photo', t.id)).done.json.status).toBe('clean');
+    expect((await call(parent, 'GET', `/v1/f/teachers/${t.id}`)).json.avatarUrl).not.toBe('');
+    // The child's: sent by the parent, used once approved.
+    const child = mum.childIds[0] as string;
+    const { id } = await upload(parent, 'student_photo', `pending:${child}`);
+    expect((await call(parent, 'POST', `/v1/f/students/${child}/photo`, { fileId: id })).json.status).toBe('pending');
+    expect(await faces(admin, child)).toEqual({});
+    // The office looks at photos families send (DEFAULT_WORKFLOWS).
+    const office = await h.login(h.people.office.email);
+    const asked = (await call(office, 'GET', '/v1/approvals')).json.find((r: any) => r.kind === 'photo');
+    expect(asked).toMatchObject({ requesterId: mum.id, files: [{ id }] });
+    expect((await call(office, 'GET', `/v1/files/${id}/url`)).status).toBe(200);
+    expect((await call(office, 'POST', `/v1/approvals/${asked.id}/decision`, { decision: 'approve' })).status).toBeLessThan(300);
+    expect((await faces(admin, child))[child]).toContain(id);
+    expect((await call(parent, 'GET', `/v1/f/students/${child}`)).json.avatarUrl).toContain(id);
+  });
+
   it('has room in the database for every kind of file the API takes', async () => {
     const [c] = await h.schoolSql<{ def: string }>("select pg_get_constraintdef(oid) def from pg_constraint where conname = 'files_kind_check'");
     for (const kind of FILE_KINDS) expect(c!.def).toContain(`'${kind}'`);

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, pieceOn, type AppRole } from '@tangent/config-engine';
-import { BASE_REGISTERS, ownText, packRows, type ReportDef, docKeys, shownFields, type CustomValues, admissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, PROCESS_NEEDS, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, packChoices, schoolCountry, type RowField, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
+import { APP_DOCK_TABS, BASE_REGISTERS, ownText, packRows, type ReportDef, docKeys, shownFields, type CustomValues, admissionStages, CERTIFICATE_PLACEHOLDERS, DEFAULT_CERTIFICATE_TYPES, DEFAULT_LEAVE_TYPES, DEFAULT_TRIP_SESSIONS, tripWay, TimetableCycle, type CertificateType, type LeaveType, listLabel, readPlace, type LateRule, type LibraryMember, type LibraryTypeRule, type TripSession, type AdmissionStage, rawOf, tx, VOCAB_CONCEPTS, languageLabel, wordsFor, type VocabConcept, type Vocabulary, type Word, ATTENDANCE_MARKS, CATEGORY_TONES, CATEGORY_TONE_LABELS, DEFAULT_BRAND, MARK_MEANING_LABELS, MESSAGE_EVENTS, PAYMENT_KINDS, PAYMENT_KIND_LABELS, type AppLayout, type AttendanceMarkDef, type Category, type ListItem, ADDRESS_PARTS, ADDRESS_PART_LABELS, SCHEME_KINDS, SCHEME_KIND_LABELS, BLOCK_KINDS, BLOCK_KIND_LABELS, DEFAULT_TEMPLATES, DOC_KINDS, DOC_KIND_LABELS, DOC_PLACEHOLDERS, PAGE_SIZES, type Block, type DocKind, type DocTemplate, type DocTemplates, type GradeBand, type GradingScheme, type AddressFormat, CUSTOM_ENTITIES, FIELD_KINDS, defaultSteps, PROCESS_LABELS, STEP_ACTORS, STEP_ACTOR_LABELS, STEP_TIMEOUTS, STEP_TIMEOUT_LABELS, WORKFLOW_PROCESSES, PROCESS_NEEDS, type StepDef, type WorkflowProcess, type WorkflowsSetting, type CustomEntity, type CustomFieldsSetting, type FieldDef, type FieldKind, type PaymentMethod, type SettingMeta, SETTINGS_META, fmtNumber, TAX_NUMBERS, packChoices, schoolCountry, type RowField, formatExample, AppSignIn, DEFAULT_APP_SIGN_IN, type AppSignInRule } from '@tangent/contracts';
 import { Checkbox, DateField, FilePick, NumberField, Switch, TimeField } from './fields';
 import { ColourField } from './ColourPicker';
 import { AreaField, ErrorLine, Field, PhoneField, SelectField } from './forms';
@@ -555,9 +555,12 @@ function LogoPick({ sign, has, url, picked, disabled, onPick }: { sign: boolean;
 function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<AppRole, AppLayout>; has: { modules: readonly string[]; features: readonly string[] }; disabled: boolean; onChange: (v: unknown) => void }) {
   const [role, setRole] = useState<AppRole>('parent');
   const cur = value[role] ?? { dock: [], home: [], quick: [] };
-  const slots = [['dock', tr('ui.settings.bottom_tabs'), 4], ['home', tr('ui.settings.home_cards'), 12], ['quick', tr('ui.settings.quick_buttons'), 6]] as const;
+  const slots = [['dock', tr('ui.settings.bottom_tabs'), APP_DOCK_TABS], ['home', tr('ui.settings.home_cards'), 12], ['quick', tr('ui.settings.quick_buttons'), 6]] as const;
+  const offers = (slot: keyof AppLayout) => APP_CATALOG[slot].filter((c) => c.roles.includes(role) && pieceOn(c, has));
+  // What the app shows of the choice: the first ones the school has, never more than fit.
+  const chosen = (slot: keyof AppLayout, max: number) => cur[slot].filter((k) => offers(slot).some((o) => o.key === k)).slice(0, max);
   const set = (slot: keyof AppLayout, key: string, max: number) => {
-    const list = cur[slot];
+    const list = chosen(slot, max);
     const next = list.includes(key) ? list.filter((x) => x !== key) : list.length >= max ? list : [...list, key];
     onChange({ ...value, [role]: { ...cur, [slot]: next } });
   };
@@ -565,12 +568,12 @@ function AppLayoutEditor({ value, has, disabled, onChange }: { value: Record<App
     <div>
       <div style={{ maxWidth: 260 }}><Select value={role} onChange={(r) => setRole(r as AppRole)} aria-label={tr('ui.settings.role')} options={APP_ROLES.map((r) => ({ value: r, label: APP_ROLE_LABELS[r] }))} /></div>
       {slots.map(([slot, title, max]) => {
-        const offered = APP_CATALOG[slot].filter((c) => c.roles.includes(role) && pieceOn(c, has));
+        const offered = offers(slot), picked = chosen(slot, max);
         return (
           <div key={slot} style={{ marginTop: 10 }}>
-            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: cur[slot].length, max })}{slot === 'dock' ? tr('ui.settings.profile_is_always_last') : ''}</div>
+            <div className="help" style={{ margin: '0 0 4px' }}><b>{title}</b> · {tr('ui.settings.n_of_max', { n: picked.length, max })}{slot === 'dock' ? tr('ui.settings.more_is_always_last') : ''}</div>
             <div className="tgrow">{offered.length ? offered.map((o) => {
-              const at = cur[slot].indexOf(o.key);
+              const at = picked.indexOf(o.key);
               return <button key={o.key} type="button" className={`chip ${at >= 0 ? 'v' : ''}`} aria-pressed={at >= 0} disabled={disabled} onClick={() => set(slot, o.key, max)}>{at >= 0 ? `${at + 1}. ` : ''}{o.label}</button>;
             }) : <span className="help" style={{ margin: 0 }}>{tr('ui.settings.the_school_s_modules_offer')}</span>}</div>
           </div>

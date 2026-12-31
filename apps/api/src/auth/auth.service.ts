@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@tangent/db';
-import { toE164, initials, signInTakes, type AppSignInRule, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, textLang, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
+import { toE164, initials, signInTakes, type SignInRuleNow, type AppRoleKey, type ClientKind, type LoginChallenge, type LoginRequest, type LoginResponse, type Permission, type SessionUser, type TokenPair, textLang, tx, type ContactFinish, type ContactStart, type SessionRow, deviceOf } from '@tangent/contracts';
 import { hashPassword, maskEmail, maskPhone, newTotpSecret, passwordNeedsRehash, randomCode, randomToken, seal, sha256, signJwt, totpUri, unseal, verifyPassword, verifyTotp, constantTimeEqual } from '@tangent/security';
 import qrcode from 'qrcode-generator';
 import { ENV, type Env } from '../env.js';
@@ -17,7 +17,7 @@ const ACCESS_SECONDS = 15 * 60;
 // principal's email cannot keep them locked out, and guessing from many addresses still stops.
 const DEVICE_TRIES = 5;
 // Wrong PINs before the PIN stops working (it is set again after a one-time code): six digits are fewer than a password's.
-const PIN_TRIES = 10;
+export const PIN_TRIES = 10;
 const ACCOUNT_LOCK_AFTER = 30;
 const LOCK_MINUTES = 15;
 const deviceFails = new Limiter(DEVICE_TRIES, LOCK_MINUTES * 60_000);
@@ -119,7 +119,7 @@ export class AuthService {
     const device = `${t.info.slug}|${user?.id ?? body.identifier.trim().toLowerCase()}|${ip}`;
     const lockedFor = user?.locked_until && user.locked_until > new Date() ? Math.ceil((user.locked_until.getTime() - Date.now()) / 1000) : 0;
     const wait = Math.max(deviceFails.wait(device), lockedFor);
-    if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
+    if (wait) throw await this.tooMany(t, wait);
     dummyHash ??= hashPassword('not-a-real-password');
     const from = `${t.info.slug}|${ip}`;
     if (body.pin) return this.loginPin(t, body, user, device, from, userAgent, reply);
@@ -149,15 +149,26 @@ export class AuthService {
     return this.secondStep(t, user, userAgent, client, reply, rule);
   }
 
+  private async tooMany(t: TenantCtx, wait: number): Promise<ApiError> {
+    const p0 = Math.ceil(wait / 60);
+    return new ApiError('locked', (await this.settings.givesSecrets(t)) ? tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or ask the school for a new one.', { p0 })
+      : tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0 }), { retryAfter: wait });
+  }
+
+  /** Where the school hands out passwords and PINs, a person changes neither, nor the phone or email they sign in with: no code can prove it is them. */
+  private async mayChangeOwn(t: TenantCtx): Promise<void> {
+    if (await this.settings.givesSecrets(t)) throw new ApiError('forbidden', tx('Your school gives out passwords and PINs and keeps the phone numbers and emails. Ask the school office to change yours.'));
+  }
+
   /**
    * How this person signs in to the app: their role's rule (app.signIn). Refuses a role the school does not use the app for.
    * A rule saved before each role had its own reads as that rule for every role.
    */
-  private async appRule(t: TenantCtx, user: { id: string; kind: string }): Promise<AppSignInRule> {
+  private async appRule(t: TenantCtx, user: { id: string; kind: string }): Promise<SignInRuleNow> {
     return this.ruleOf(t, await this.mayUseApp(t, user));
   }
 
-  private async ruleOf(t: TenantCtx, role: AppRoleKey): Promise<AppSignInRule> {
+  private async ruleOf(t: TenantCtx, role: AppRoleKey): Promise<SignInRuleNow> {
     return (await this.settings.signInRules(t))[role];
   }
 
@@ -166,10 +177,10 @@ export class AuthService {
    * app reaches what the admin does, so it must not be an easier way in (security.staffAuthenticator turns that off). Then, in
    * the app, the role's rule: a code after (codeAfter) or straight in; on the web, the school's sign-in code (security.twoFactor).
    */
-  private async secondStep(t: TenantCtx, user: UserRow & { kind: string }, userAgent: string | undefined, client: ClientKind, reply?: FastifyReply, rule?: AppSignInRule | null): Promise<LoginResponse> {
+  private async secondStep(t: TenantCtx, user: UserRow & { kind: string }, userAgent: string | undefined, client: ClientKind, reply?: FastifyReply, rule?: SignInRuleNow | null): Promise<LoginResponse> {
     const app = await this.authenticatorStep(t, user);
     if (app) return { step: 'otp', challenge: app };
-    const code = rule ? rule.codeAfter : (await this.settings.doc(t)).values['security.twoFactor'] !== false;
+    const code = rule ? rule.codeAfter : !(await this.settings.givesSecrets(t)) && (await this.settings.doc(t)).values['security.twoFactor'] !== false;
     if (!code) return { step: 'done', tokens: await this.issue(t, user.id, userAgent, client, reply) };
     return { step: 'otp', challenge: await this.sendCode(t, user, 'sign_in') };
   }
@@ -185,6 +196,7 @@ export class AuthService {
     if (rule && !signInTakes(rule, body.identifier, user!)) throw wrong(from, body.identifier, 'identifier', 'pin');
     if (rule && rule.secret !== 'pin') throw wrong(from, body.identifier, 'pin', 'pin');
     if (user && rule && (!user.pin_hash || user.pin_failed >= PIN_TRIES)) {
+      if (rule.given) throw new ApiError('validation', tx('Ask the school office for your PIN.'), { fields: { pin: user.pin_hash ? tx('Too many wrong tries. Ask the school office for a new PIN.') : tx('Ask the school office for your PIN.') } });
       throw new ApiError('conflict', tx('Set up your PIN: we send a code to your phone or email, then you choose your PIN.'), { fields: { pin: tx('Set up your PIN.') } });
     }
     dummyHash ??= hashPassword('not-a-real-password');
@@ -204,6 +216,7 @@ export class AuthService {
    * (a forgotten PIN: they signed in with a one-time code to set a new one).
    */
   async setPin(t: TenantCtx, user: { id: string; sid: string }, pin: string, current?: string): Promise<void> {
+    await this.mayChangeOwn(t);
     const row = (await t.pool.query<{ pin_hash: string | null; pin_failed: number; fresh: boolean }>(
       "select u.pin_hash, u.pin_failed, coalesce((select s.created_at > now() - interval '15 minutes' from sessions s where s.id = $2), false) fresh from users u where u.id = $1", [user.id, user.sid])).rows[0];
     if (!row) throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
@@ -291,6 +304,7 @@ export class AuthService {
 
   /** "Forgot it?": a code to the person's phone or email lets them choose a new password. */
   async resetStart(t: TenantCtx, identifier: string): Promise<LoginChallenge> {
+    await this.mayChangeOwn(t);
     const user = await this.findUser(t, identifier);
     if (!user || user.status !== 'active') return this.decoy(identifier);
     return this.sendCode(t, user, 'reset');
@@ -298,6 +312,7 @@ export class AuthService {
 
   /** A signed-in person changes their password: the current one first; every other device is signed out, this one stays. */
   async changePassword(t: TenantCtx, user: { id: string; sid: string }, current: string, next: string): Promise<void> {
+    await this.mayChangeOwn(t);
     const u = (await t.pool.query<{ password_hash: string | null }>('select password_hash from users where id = $1', [user.id])).rows[0];
     if (!u?.password_hash || !(await verifyPassword(current, u.password_hash))) throw new ApiError('validation', 'That is not your current password.', { fields: { current: 'Not your current password.' } });
     const min = Number((await this.settings.doc(t)).values['security.passwordMinLength'] ?? 8);
@@ -312,7 +327,7 @@ export class AuthService {
   async confirmPassword(t: TenantCtx, userId: string, password: string | undefined): Promise<void> {
     const key = `confirm|${t.info.slug}|${userId}`;
     const wait = deviceFails.wait(key);
-    if (wait) throw new ApiError('locked', tx('Too many wrong attempts. Try again in {p0, plural, one {# minute} other {# minutes}}, or reset your password.', { p0: Math.ceil(wait / 60) }), { retryAfter: wait });
+    if (wait) throw await this.tooMany(t, wait);
     if (!password) throw new ApiError('validation', tx('Enter your password to approve your own request.'), { fields: { password: tx('Enter your password.') } });
     const u = (await t.pool.query<{ password_hash: string | null }>('select password_hash from users where id = $1', [userId])).rows[0];
     if (u?.password_hash && (await verifyPassword(password, u.password_hash))) return;
@@ -332,6 +347,7 @@ export class AuthService {
 
   /** A forgotten (or first) password, or app PIN, set with the code sent to the person. */
   async resetFinish(t: TenantCtx, challengeId: string, code: string, secret: { password?: string; pin?: string }): Promise<void> {
+    await this.mayChangeOwn(t);
     const min = Number((await this.settings.doc(t)).values['security.passwordMinLength'] ?? 8);
     if (secret.password !== undefined && secret.password.length < min) throw new ApiError('validation', tx('Use at least {min} characters.', { min }), { fields: { password: tx('At least {min} characters.', { min }) } });
     const userId = await this.useCode(t, challengeId, code, 'reset');
@@ -419,8 +435,12 @@ export class AuthService {
 
   /** A new phone number or email for one's own account: free (no one else has it), then confirmed by a code sent to it. */
   async startContact(t: TenantCtx, userId: string, b: ContactStart): Promise<LoginChallenge> {
-    const u = (await t.pool.query<{ id: string; phone: string | null; email: string | null }>("select id, phone, email from users where id = $1 and status = 'active'", [userId])).rows[0];
+    await this.mayChangeOwn(t);
+    const u = (await t.pool.query<{ id: string; kind: string; phone: string | null; email: string | null }>("select id, kind, phone, email from users where id = $1 and status = 'active'", [userId])).rows[0];
     if (!u) throw new ApiError('unauthenticated', 'Your session has ended. Sign in again.');
+    // Someone who only uses the app changes what their role signs in with, and nothing else (the app offers only that).
+    const by = u.kind === 'staff' && (await this.sessionUser(t, u.id)).permissions.includes('web.use') ? 'both' : (await this.ruleOf(t, await this.appRole(t, u))).with;
+    if (by !== 'both' && !b[by]) throw new ApiError('validation', by === 'phone' ? tx('You sign in with your phone number here, so only that can be changed.') : tx('You sign in with your email here, so only that can be changed.'), { fields: { [by === 'phone' ? 'email' : 'phone']: tx('Your school does not use it to sign in.') } });
     const to = b.phone ? this.settings.phone(t, b.phone, 'phone') : b.email!.toLowerCase();
     if (to === (b.phone ? u.phone : u.email?.toLowerCase())) throw new ApiError('validation', tx('That is already yours.'), { fields: { [b.phone ? 'phone' : 'email']: tx('That is already yours.') } });
     const taken = await t.pool.query(b.phone ? 'select 1 from users where phone = $1 and id <> $2' : 'select 1 from users where lower(email) = $1 and id <> $2', [to, userId]);
@@ -430,6 +450,7 @@ export class AuthService {
 
   /** The code from the new address: the account (and, for a parent, the family's record the school messages) takes it. */
   async finishContact(t: TenantCtx, userId: string, b: ContactFinish): Promise<void> {
+    await this.mayChangeOwn(t);
     const who = await this.useCode(t, b.challengeId, b.code, 'contact');
     if (who !== userId) throw new ApiError('unauthenticated', 'That code has expired. Go back and ask for a new one.', { fields: { code: 'That code has expired.' } });
     const c = (await t.pool.query<{ channel: 'sms' | 'email'; target: string }>('select channel, target from otp_challenges where id = $1', [b.challengeId])).rows[0]!;

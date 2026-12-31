@@ -13,7 +13,7 @@ void main() {
   // card asked for by name or picked in a switch.
   bool drawn(String kind, String key) => RegExp(switch (kind) {
     'dock' => "'$key': \\(\\s*(const )?DockItem|dock.contains\\('$key'\\)",
-    'quick' => "'$key': \\(|key: '$key'",
+    'quick' => "'$key': \\w*\\(|key: '$key'",
     _ => "(_show|home\\.contains)\\('$key'|'$key' (\\|\\||=>)|card == '$key'",
   }).hasMatch(dart);
 

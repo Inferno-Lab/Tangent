@@ -121,7 +121,7 @@ class _ChildCapsuleState extends State<ChildCapsule> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Avatar(current.$1.name, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
+                Avatar(current.$1.name, photo: current.$1.avatarUrl, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Column(
@@ -223,7 +223,7 @@ class _SwitcherPopover extends StatelessWidget {
                   for (final k in kids)
                     _Option(
                       selected: k.$1.id == active,
-                      avatar: Avatar(k.$1.name, initials: Avatar.siblingInitials(k.$1.name, family)),
+                      avatar: Avatar(k.$1.name, photo: k.$1.avatarUrl, initials: Avatar.siblingInitials(k.$1.name, family)),
                       title: k.$1.name,
                       subtitle: 'home.child_line'.trp({'class': k.$2.label, 'roll': k.$1.rollNo}),
                       onTap: () async {

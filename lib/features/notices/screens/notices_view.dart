@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/utils/copy.dart';
 import 'package:tangent/core/routes/app_routes.dart';
-import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -19,7 +19,6 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
-import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/notices/controllers/notices_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -63,7 +62,6 @@ class NoticesView extends GetView<NoticesController> {
   @override
   Widget build(BuildContext context) {
     final tab = ModalRoute.of(context)?.settings.name != AppRoutes.notices;
-    final teacher = Get.find<AuthService>().user.value?.role == UserRole.teacher;
     return Obx(() {
       controller.filter.value;
       controller.read.length;
@@ -79,7 +77,7 @@ class NoticesView extends GetView<NoticesController> {
             label: 'notices.search'.tr,
             onTap: () => Get.toNamed<void>(AppRoutes.search, arguments: {'scope': 'notices'}),
           ),
-          if (teacher)
+          if (mayOpen(AppRoutes.teacherNotice))
             GlassIconButton(
               icon: PhosphorIconsRegular.plus,
               label: 'notices.post'.tr,

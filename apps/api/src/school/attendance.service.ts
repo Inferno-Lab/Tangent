@@ -89,7 +89,7 @@ export class AttendanceService implements OnModuleInit {
     const mark = (half: string | null) => (part === 'day' ? away(half) : first('leave') || first('absent') || 'absent');
     const submitted = rows.some((r) => r.submitted), alerts = await healthAlerts(t, this.settings, who, rows.map((r) => r.id));
     return {
-      classId, date, part, parts, submitted,
+      classId, date, part, parts, submitted, mayChange: await this.mayChange(t, who.permissions.includes('approvals.decide')),
       marks: rows.map((r) => {
         const l = leave.get(r.id);
         return { studentId: r.id, name: r.name, rollNo: r.roll_no, status: r.status ?? (l && !submitted ? mark(l.half) : null), onLeave: !!l, alerts: alerts.get(r.id) ?? [] };
@@ -103,6 +103,11 @@ export class AttendanceService implements OnModuleInit {
       `select payload->>'studentId' student_id, payload->>'halfDay' half from approvals where kind = 'leave' and status = 'approved'
        and payload->>'studentId' = any($1) and (payload->>'from')::date <= $2 and (payload->>'to')::date >= $2`, [students, date]);
     return new Map(rows.filter((r) => part === 'day' || !r.half || r.half === part).map((r) => [r.student_id, { half: r.half }]));
+  }
+
+  /** Whether a mark already saved may be changed: always by someone who approves requests, by whoever takes the roll only where the school says so. */
+  private async mayChange(t: TenantCtx, approver: boolean): Promise<boolean> {
+    return approver || (await this.settings.value<string>(t, 'attendance.changeSaved', 'approver')) === 'taker';
   }
 
   private async approves(t: TenantCtx, userId: string): Promise<boolean> {
@@ -144,7 +149,11 @@ export class AttendanceService implements OnModuleInit {
 
   async put(t: TenantCtx, user: { id: string; name: string; permissions: readonly string[] }, body: AttendanceDayPut): Promise<AttendanceDay> {
     await mayTeach(t, user, body.classId);
-    await this.mayTakeRoll(t, user, body.classId);
+    const approver = await this.approves(t, user.id);
+    const marker = user.permissions.includes('attendance.mark'), takes = marker && (await this.rollsOf(t, user, [body.classId])).length > 0;
+    // Someone who approves requests corrects a saved roll without being one of those who take it.
+    if (!marker && !approver) throw forbidden(tx('You are not allowed to mark attendance.'));
+    if (!takes && !approver) await this.mayTakeRoll(t, user, body.classId);
     await this.markable(t, user.id, body.date);
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const unused = body.marks.find((m) => !markMeaning(used, m.status));
@@ -158,8 +167,14 @@ export class AttendanceService implements OnModuleInit {
     if (bad) throw new ApiError('validation', 'One of those students is not in this class.');
     const { part } = await this.partOf(t, body.part, body.date);
     // What each student was marked before this save: families hear only about a mark that changed to absent or late.
-    const before = new Map((await t.pool.query<{ student_id: string; status: string }>(
-      'select m.student_id, m.status from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date = $2 and x.part = $3', [body.classId, body.date, part])).rows.map((r) => [r.student_id, r.status]));
+    const saved = (await t.pool.query<{ student_id: string; status: string; code: string | null }>(
+      'select m.student_id, m.status, m.code from attendance_marks m join attendance_sessions x on x.id = m.session_id where x.class_id = $1 and x.date = $2 and x.part = $3', [body.classId, body.date, part])).rows;
+    if (!takes && !saved.length) throw forbidden(tx('This roll has not been taken yet. The class’s teacher takes it.'));
+    const before = new Map(saved.map((r) => [r.student_id, r.status]));
+    // A mark already saved stays as it is; the same roll sent again (a phone that lost the answer) and a child not marked yet are taken.
+    const sent = new Map(marks.map((m) => [m.studentId, m]));
+    const altered = saved.some((r) => { const m = sent.get(r.student_id); return m ? m.meaning !== r.status || (m.code ?? null) !== r.code : ids.has(r.student_id); });
+    if (altered && !(await this.mayChange(t, approver))) throw savedRoll();
     const client = await t.pool.connect();
     // The register is (class, date, part); its id is an ordinary one, like an imported register's (a built id doubled every mark's key).
     let sid = newId('ses');
@@ -224,6 +239,7 @@ export class AttendanceService implements OnModuleInit {
         'select pm.period, pm.student_id, pm.status, u.name marked_by from period_marks pm left join users u on u.id = pm.marked_by where pm.class_id = $1 and pm.date = $2', [classId, date]),
       this.approves(t, user.id),
     ]);
+    const change = await this.mayChange(t, boss);
     return {
       classId, date,
       students: day.marks.map((m) => ({ studentId: m.studentId, name: m.name, rollNo: m.rollNo, day: m.status })),
@@ -231,8 +247,8 @@ export class AttendanceService implements OnModuleInit {
         const mine = marks.rows.filter((m) => m.period === p.period && p.students.includes(m.student_id));
         return {
           slotId: p.id, studentIds: p.students, period: p.period, label: p.label, startsAt: p.starts_at, endsAt: p.ends_at, subject: p.subject, teacherId: p.teacher_id, teacherName: p.teacher_name,
-          // Only someone who marks attendance marks a period: an approver who only reads it is not offered Save.
-          mine: user.permissions.includes('attendance.mark') && (boss || p.teacher_id === user.id), markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
+          // An approver who does not mark attendance corrects a period once it is saved.
+          mine: user.permissions.includes('attendance.mark') ? boss || p.teacher_id === user.id : boss && mine.length > 0, mayChange: change, markedBy: mine[0]?.marked_by ?? null, marks: Object.fromEntries(mine.map((m) => [m.student_id, m.status])),
         };
       }),
     };
@@ -251,6 +267,7 @@ export class AttendanceService implements OnModuleInit {
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const unused = body.marks.find((m) => !usesMark(used, m.status));
     if (unused) throw new ApiError('validation', tx('The school does not use the mark “{p0}”.', { p0: unused.status }));
+    if (!p.mayChange && body.marks.some((m) => p.marks[m.studentId] && p.marks[m.studentId] !== m.status)) throw savedRoll();
     const params: unknown[] = [body.classId, body.date, body.period, user.id];
     const tuples = body.marks.map((m) => { params.push(m.studentId, m.status); return `($1,$2,$3,$${params.length - 1},$${params.length},$4,now())`; });
     await t.pool.query(
@@ -325,6 +342,9 @@ export class AttendanceService implements OnModuleInit {
   }
 
 }
+
+/** Someone changing a roll that is already saved, where the school lets only an approver do that. */
+const savedRoll = () => new ApiError('locked', tx('This roll is already saved. Someone who approves requests at your school can correct it.'));
 
 /** A later run of today's reminder, at the school's own time. */
 function enqueueAt(hubs: HubService, schoolId: string, at: Date): Promise<string | null> {

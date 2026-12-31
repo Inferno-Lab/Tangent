@@ -7,6 +7,7 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, TimetableGenerate, TimetableGenerated, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
   LoginChallenge, LoginRequest, LoginResponse, MessageRequest, NoticeClassReach, NoticeCreate, NoticeRow, Paged, PaymentCreate, SearchHit, SchoolSettingsPatch, SchoolSettingsView, SessionUser, SettingsResponse, ShellData, SlotPatch, StudentCreate, StudentDetail,
   StudentRow, StudentSummary, StudentViews, TeacherLoad, TeacherOption, TimetableView, TokenPair, VerifyRequest,
+  SignInGiven, SignInPerson, SignInsGive, SignInWho,
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
   PromotionInput, PromotionPreview, ReconRow, UpiCheckRow, UpiDecide, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
@@ -265,6 +266,11 @@ export function schoolApi(h: Http) {
       remove: (kind: string, id: string) => h.del<SetupSection[]>(`/v1/setup/${kind}/${encodeURIComponent(id)}`),
       applyFee: (id: string) => h.post<{ created: number }>(`/v1/setup/fee_structures/${id}/apply`),
     },
+    /** Passwords and PINs the school makes itself (security.schoolGivesSecrets). */
+    signIns: {
+      list: (who: SignInWho, classId?: string) => h.get<SignInPerson[]>('/v1/sign-ins', { who, ...(classId ? { classId } : {}) }),
+      give: (b: SignInsGive) => h.post<SignInGiven[]>('/v1/sign-ins', b),
+    },
     movingIn: {
       uploads: () => h.get<UploadRow[]>('/v1/moving-in/uploads'),
       photos: () => h.get<PhotoImportRow[]>('/v1/moving-in/photos'),
@@ -303,6 +309,8 @@ export function schoolApi(h: Http) {
       done: (id: string) => h.post<FileRow>(`/v1/files/${id}/done`),
       thumb: (id: string, data: string) => h.post<FileRow>(`/v1/files/${id}/thumb`, { data }),
       url: (id: string, download = false) => h.get<{ url: string }>(`/v1/files/${id}/url`, download ? { download: '1' } : undefined),
+      /** People's photos by their ids (students, accounts, guardians); one without a photo is left out. */
+      faces: (ids: string[]) => h.get<Record<string, string>>('/v1/files/faces', { ids: ids.join(',') }),
       /** The copy a list shows: '' for a video without a picture. */
       small: (id: string) => h.get<{ url: string }>(`/v1/files/${id}/url`, { small: '1' }),
       list: (kind: FileKind, owner: string) => h.get<FileRow[]>('/v1/files', { kind, owner }),

@@ -402,30 +402,6 @@ class _Square extends StatelessWidget {
   }
 }
 
-/// A notice's or an event's day as a small calendar leaf.
-class _DateTile extends StatelessWidget {
-  const _DateTile(this.date);
-
-  final DateTime date;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.app;
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(color: c.mariSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(DateFormat('EEE').format(date).toUpperCase(), style: context.type.tiny.copyWith(color: c.mariText)),
-          Text('${date.day}', style: context.type.t.copyWith(color: c.mariText, height: 1)),
-        ],
-      ),
-    );
-  }
-}
-
 /// One row: what leads it, its name, its line, the search's words marked in the school's colour, and what ends it.
 class _Line extends StatelessWidget {
   const _Line({required this.leading, required this.title, required this.onTap, this.line = '', this.q = '', this.end});

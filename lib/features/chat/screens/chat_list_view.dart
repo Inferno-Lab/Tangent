@@ -211,6 +211,7 @@ class _ThreadRow extends StatelessWidget {
           children: [
             Avatar(
               thread.title,
+              photo: thread.avatarUrl,
               background: color.fill,
               foreground: color.on,
               ring: thread.online ? color.fill : null,
@@ -285,7 +286,7 @@ class _Suggested extends StatelessWidget {
         width: 64,
         child: Column(
           children: [
-            Avatar(teacher.name, size: 56, background: p.fill, foreground: p.on),
+            Avatar(teacher.name, photo: teacher.avatarUrl, size: 56, background: p.fill, foreground: p.on),
             const SizedBox(height: 6),
             Text(
               tidySeparators('${teacher.name.split(' ').first} · ${subjectName(teacher.subject)}'),
@@ -394,6 +395,8 @@ class ChatThreadView extends GetView<ChatThreadController> {
     final now = Clock.now();
     final hm = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final family = Get.find<AuthService>().user.value?.role != UserRole.teacher;
+    // The server takes a message only from staff whose role may write to families.
+    final writes = family || (Get.find<AuthService>().user.value?.can('messages.write') ?? false);
     final afterHours = family && hours != null && (hm.compareTo(hours.from) < 0 || hm.compareTo(hours.to) >= 0)
         ? 'chat.after_hours'.trp({'from': hours.from, 'to': hours.to})
         : null;
@@ -500,7 +503,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    if (thread != null) Avatar(thread.title, size: 32, background: color.fill, foreground: color.on),
+                    if (thread != null) Avatar(thread.title, photo: thread.avatarUrl, size: 32, background: color.fill, foreground: color.on),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -536,7 +539,14 @@ class ChatThreadView extends GetView<ChatThreadController> {
                 ),
               ),
             ),
-            if (thread != null) ...[
+            if (thread != null && !writes)
+              Positioned(
+                left: gutter,
+                right: gutter,
+                bottom: bottom,
+                child: Text('chat.read_only'.tr, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink2)),
+              ),
+            if (thread != null && writes) ...[
               // A family writing outside the hours teachers answer is told when to expect an answer.
               if (afterHours != null)
                 Positioned(
