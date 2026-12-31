@@ -200,10 +200,27 @@ await flow('admin: the timetable is made for a class, with what it placed and wh
   await expectVisible(p.getByText(/lessons placed\. Publish to tell families and teachers\./), 'the toast');
 });
 
-await flow('admin: roll call can be changed and saved', { storage: staffAs.classTeacher }, async (p) => {
+await flow('admin: a class teacher saves the roll once, then asks for a change', { storage: staffAs.classTeacher }, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
-  await expectVisible(p.getByText('Roll call'), 'the roll call');
-  await p.getByRole('group', { name: /^Attendance for/ }).first().getByRole('button', { name: 'Absent' }).click();
+  const marks = (q) => q.getByRole('group', { name: /^Attendance for/ });
+  await expectVisible(marks(p).first(), 'the roll');
+  // On a school day the roll may still be open; after it, or on a holiday, the page opens on a day already saved.
+  const save = p.getByRole('button', { name: 'Save roll' });
+  if (await save.count()) {
+    await marks(p).first().getByRole('button', { name: 'Absent' }).click();
+    await save.click();
+    await expectVisible(p.getByRole('status'), 'the saved toast');
+    await p.reload({ waitUntil: 'networkidle' });
+  }
+  await expectVisible(p.getByText(/To change a mark, ask someone who approves requests/), 'who to ask for a change');
+  if (await marks(p).first().getByRole('button').first().isEnabled()) throw new Error('the teacher can still change a saved roll');
+});
+
+await flow('admin: a saved roll is corrected by someone who approves requests', { storage: adminStore }, async (p) => {
+  await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
+  const first = p.getByRole('group', { name: /^Attendance for/ }).first();
+  await expectVisible(first, 'the roll');
+  await first.locator('button[aria-pressed="false"]').first().click();
   await expectVisible(p.getByText(/1 change/), 'the unsaved count');
   await p.getByRole('button', { name: 'Save roll' }).click();
   await expectVisible(p.getByRole('status'), 'the saved toast');

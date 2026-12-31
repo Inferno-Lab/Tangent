@@ -63,9 +63,9 @@ export function GiveSignIns({ who, title, classId, only, onClose }: { who: SignI
         <p className="help" role="status" style={{ marginTop: 0 }}>{make.isPending ? t('admin.give.making', { done: made.length, all: Math.max(picked.length, made.length) }) : t('admin.give.shown_once')}</p>
         <div className="lscroll">
           {made.map((g) => (
-            <div key={g.id} className="kv" style={{ alignItems: 'center', gap: 16 }}>
+            <div key={g.id} className="kv stk">
               <span style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--ink)' }}>{g.name}</b><small>{[g.about, g.signsInWith].filter(Boolean).join(' · ')}</small></span>
-              <span style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
+              <span style={{ display: 'grid', gap: 4, justifyItems: 'end', flex: 'none', whiteSpace: 'nowrap' }}>
                 {secret(g).map((x) => <span key={x.label}><small>{x.label}</small> <b style={{ color: 'var(--ink)' }}>{x.value}</b></span>)}
               </span>
             </div>

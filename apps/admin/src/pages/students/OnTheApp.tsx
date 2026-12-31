@@ -43,18 +43,18 @@ export function OnTheApp({ tabs }: { tabs: React.ReactNode }) {
         <EmptyState scene="onapp" onAction={() => app.go('/students?import=1')} onLink={() => app.go('/students?add=1')} />
       ) : (
         <Card title={t('admin.on_the_app.families_on_the_app')} chip={<span className="chip g">{a.families.signedIn} {t('admin.on_the_app.of')}{' '}{a.families.total} {t('admin.on_the_app.signed_in')}</span>}>
-          <p className="help" style={{ marginTop: 0 }}>{t(gives ? 'admin.give.on_the_app' : 'admin.on_the_app.invite_a_class_at_a')}</p>
+          {may && <p className="help" style={{ marginTop: 0 }}>{t(gives ? 'admin.give.on_the_app' : 'admin.on_the_app.invite_a_class_at_a')}</p>}
           <div className="scroll-x lscroll">
             <div style={{ minWidth: 820 }}>
-              <div className="grd th" style={{ '--cols': 'minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}><span>{t('admin.on_the_app.class')}</span><span>{t('admin.on_the_app.families')}</span><span>{t('admin.on_the_app.invited')}</span><span>{t('admin.on_the_app.signed_in_2')}</span><span data-tip={t('admin.on_the_app.agreed_to_the_school_s')}>{t('admin.on_the_app.consented')}</span><span></span></div>
+              <div className="grd th" style={{ '--cols': `minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px ${gives ? 290 : 260}px` } as React.CSSProperties}><span>{t('admin.on_the_app.class')}</span><span>{t('admin.on_the_app.families')}</span><span>{t('admin.on_the_app.invited')}</span><span>{t('admin.on_the_app.signed_in_2')}</span><span data-tip={t('admin.on_the_app.agreed_to_the_school_s')}>{t('admin.on_the_app.consented')}</span><span></span></div>
               {a.classes.map((c) => (
-                <div key={c.classId} className="grd rw" style={{ '--cols': 'minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px 260px' } as React.CSSProperties}>
+                <div key={c.classId} className="grd rw" style={{ '--cols': `minmax(110px,1fr) 80px 80px minmax(0,1.3fr) 90px ${gives ? 290 : 260}px` } as React.CSSProperties}>
                   <b style={{ font: '700 14px var(--fb)' }}>{c.className}</b>
                   <span>{c.families}</span>
                   <span>{c.invited}</span>
                   <span className="us" style={{ gap: 4 }}><div className="bar" style={{ height: 10 }}><i style={{ width: `${pct(c.signedIn, c.families)}%` }}></i></div><small style={{ font: '700 11px var(--fb)', color: 'var(--ink3)' }}>{c.signedIn} {t('admin.on_the_app.of')}{' '}{c.families}</small></span>
                   <span>{c.consented}</span>
-                  <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap', paddingBlock: 10 }}>
                     {may && gives && <button className="btn sm" disabled={!c.families} onClick={() => setGiving({ who: 'family', classId: c.classId, className: c.className })}>{t('admin.give.open')}</button>}
                     {may && gives && students && <button className="btn sm" disabled={!c.students} onClick={() => setGiving({ who: 'student', classId: c.classId, className: c.className })}>{t('admin.give.open_students')}</button>}
                     {may && !gives && c.invited < c.families && <button className="btn sm" disabled={busyFor(invite, c.classId)} onClick={() => invite.mutate({ classId: c.classId, remind: false })}>{t('admin.on_the_app.invite')}</button>}

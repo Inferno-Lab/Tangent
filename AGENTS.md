@@ -32,7 +32,7 @@ node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: e
                                     #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty; --lang hi|gu|mr: the admin in that language;
                                     #   --popups: also opens each page's drawers and dialogs and checks inside them; --deep: every button, and what opens
                                     #   inside those; --as all|librarian,…: as those people, whose forms the principal cannot open)
-node tools/e2e-flows.mjs            # 74 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
+node tools/e2e-flows.mjs            # 75 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
 node tools/e2e-preschool.mjs        # 11 flows of a preschool's office, on Little Lanterns (same rules as e2e-flows)
 SCHOOL=little-lanterns node tools/check-pages.mjs --only admin   # any page or role check, on the preschool instead of Sunrise Valley
 node tools/check-roles.mjs          # the admin as every starting role: each menu opens cleanly, nothing else opens (read-only)

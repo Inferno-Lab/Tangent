@@ -46,7 +46,7 @@ export function AccountPage() {
     <Page title={t('admin.account_page.my_account')} sub={app.user.name} toast={toast}>
       <section className="grid" data-even="">
         <Card span="s6" title={t('admin.account_page.you_at_the_school')}>
-          <div className="tgrow">
+          <div className="tgrow" style={{ marginBottom: 12 }}>
             <Avatar name={app.user.name} id={app.user.id} size={56} />
             <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" disabled={photo.isPending} onPick={(file) => photo.mutate(file)}>{t('admin.account_page.your_photo')}</FilePick>
           </div>
