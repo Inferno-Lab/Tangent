@@ -121,7 +121,6 @@ class GalleryView extends GetView<GalleryController> {
                     emptyTitle: controller.onlyChild.value ? 'gallery.none_with'.own : 'gallery.empty',
                     emptyBody: 'gallery.empty_body',
                     emptyArt: EmptyArt.gallery,
-                    emptyHint: controller.onlyChild.value ? null : 'gallery.empty_hint',
                     emptyActions: [if (controller.canAdd) EmptyAction('gallery.new', icon: PhosphorIconsRegular.plus, primary: true, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet())))],
                     child: const SizedBox.shrink(),
                   ),

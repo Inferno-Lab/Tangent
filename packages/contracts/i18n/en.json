@@ -4575,6 +4575,7 @@
  "There is no import for “{kind}”.": "There is no import for “{kind}”.",
  "There is no live school to run a restore drill on.": "There is no live school to run a restore drill on.",
  "There is no module called {p0}.": "There is no module called {p0}.",
+ "There is no module “{unknown}”.": "There is no module “{unknown}”.",
  "There is no new report to send for this day.": "There is no new report to send for this day.",
  "There is no period {p}.": "There is no period {p}.",
  "There is no permission called {bad}.": "There is no permission called {bad}.",

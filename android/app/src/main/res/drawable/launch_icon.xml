@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ always shows a splash icon, 288 dp across: the same logo at the same size, 132 dp. Said as a share of the icon, since
+     Android lays it out in a smaller box and scales it up: a size in dp comes out 1.8 times too big and is cut to a circle. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/launch_logo" android:inset="27.08%" />

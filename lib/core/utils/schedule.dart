@@ -1,5 +1,6 @@
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/core/utils/status.dart';
 
 /// Minutes since midnight for "HH:mm".
 int minutesOf(String hhmm) {
@@ -50,3 +51,6 @@ final closedDates = <DateTime>{};
 
 /// Whether students have no school on a date: the one test every calendar, roll call and Home status reads.
 bool isClosedDay(DateTime d) => weeklyOffDays.contains(d.weekday) || closedDates.contains(DateTime(d.year, d.month, d.day));
+
+/// The day of a [week]'s timetable taught on [date]; none on a day the school is closed, whatever its weekday has.
+TimetableDay? dayOn(Iterable<TimetableDay> week, DateTime date) => isClosedDay(date) ? null : week.where((d) => d.day == weekdayKey(date)).firstOrNull;

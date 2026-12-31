@@ -17,6 +17,7 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/auth/controllers/login_controller.dart';
+import 'package:tangent/features/auth/screens/splash_view.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -63,15 +64,7 @@ class SignInHead extends StatelessWidget {
                 Row(
                   children: [
                     if (leading != null) ...[leading!, const SizedBox(width: 12)],
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.bright, borderRadius: BorderRadius.circular(AppRadius.md)),
-                      child: SchoolMark.letters.isEmpty
-                          ? Icon(PhosphorIconsRegular.graduationCap, size: 20, color: c.onBright)
-                          : Text(SchoolMark.letters, style: context.type.h3.copyWith(color: c.onBright)),
-                    ),
+                    Hero(tag: SplashView.flight, child: SchoolMark(size: 40, tile: c.bright, onTile: c.onBright)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(AppConfig.schoolName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.t.copyWith(color: c.onDeep)),
@@ -277,10 +270,8 @@ class _PasswordFieldState extends State<_PasswordField> {
           Field(
             controller: widget.controller.pin,
             name: 'pin',
-            hint: 'pin.hint',
             icon: PhosphorIconsRegular.lockSimple,
             obscure: !_shown,
-            help: 'auth.pin_help',
             keyboard: TextInputType.number,
             maxLength: 6,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -307,10 +298,8 @@ class _PasswordFieldState extends State<_PasswordField> {
         Field(
           controller: widget.controller.password,
           name: 'password',
-          hint: 'field.password_example',
           icon: PhosphorIconsRegular.lockSimple,
           obscure: !_shown,
-          help: 'field.password',
           autofillHints: const [AutofillHints.password],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => widget.controller.submit(),
@@ -482,19 +471,6 @@ class _OtpScreenState extends State<_OtpScreen> {
                             onTap: back,
                             child: Text('auth.use_password'.tr, style: AppText.capB(color: c.mariText)),),
                         ],
-                      ),
-                      const SizedBox(height: 24),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(16)),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(PhosphorIconsRegular.shieldCheck, color: AppColors.ok),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text('auth.code_note'.tr, style: context.type.s)),
-                          ],
-                        ),
                       ),
                     ],
                   ),

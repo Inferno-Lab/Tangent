@@ -85,9 +85,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Fees'), findsOneWidget);
-    // The quarters the fee register brought, as the school names them.
-    expect(find.textContaining('Tuition'), findsWidgets);
     await settle(tester);
+    // The next payment, as the school names it (the pay tests add fees to this family and pay them, so none is named here).
+    final next = fees.account!.installments.firstWhere((i) => !i.paid).title;
+    expect(find.text(next), findsWidgets);
   });
 
   testWidgets('settings theme chip switches to AMOLED', (tester) async {

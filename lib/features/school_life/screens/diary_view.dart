@@ -18,10 +18,13 @@ import 'package:tangent/features/early_years/widgets/parts.dart';
 import 'package:tangent/features/school_life/controllers/school_life_controllers.dart';
 
 class _EntryCard extends StatelessWidget {
-  const _EntryCard({required this.e, this.trailing});
+  const _EntryCard({required this.e, this.trailing, this.note});
 
   final DiaryEntry e;
   final Widget? trailing;
+
+  /// What the teacher's list adds after the writer: the day and who has read it.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +37,7 @@ class _EntryCard extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text([e.kindName, if (e.subject != null) e.subject!].join(' · '), style: context.type.capB.copyWith(color: c.mariText), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              ?trailing,
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
             ],
           ),
           const SizedBox(height: 6),
@@ -49,7 +52,7 @@ class _EntryCard extends StatelessWidget {
           ],
           Shots(e.files),
           const SizedBox(height: 6),
-          Text(e.by, style: context.type.cap),
+          Text([if (e.by.isNotEmpty) e.by, ?note].join(' · '), style: context.type.cap),
         ],
       ),
     );
@@ -148,18 +151,14 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
                       padding: const EdgeInsets.only(top: 10),
                       child: _EntryCard(
                         e: e,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('${dayLabel(e.date)} · ${'diary.read_n'.trp({'n': '${e.acks}', 'of': '${e.families}'})}', style: context.type.cap),
-                            if (e.byId == 'me' || e.byId.isEmpty)
-                              Pressable(
+                        note: '${dayLabel(e.date)} · ${'diary.read_n'.trp({'n': '${e.acks}', 'of': '${e.families}'})}',
+                        trailing: e.byId == 'me' || e.byId.isEmpty
+                            ? Pressable(
                                 label: 'diary.remove'.tr,
                                 onTap: () => unawaited(controller.remove(e)),
-                                child: Padding(padding: const EdgeInsets.only(left: 10), child: Icon(PhosphorIconsRegular.trash, size: 18, color: context.app.ink)),
-                              ),
-                          ],
-                        ),
+                                child: Icon(PhosphorIconsRegular.trash, size: 18, color: context.app.ink),
+                              )
+                            : null,
                       ),
                     ),
                   ),

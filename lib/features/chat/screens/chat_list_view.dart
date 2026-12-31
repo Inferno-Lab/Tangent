@@ -85,7 +85,6 @@ class ChatListView extends GetView<ChatListController> {
             emptyTitle: 'chat.empty',
             emptyBody: 'chat.empty_body',
             emptyArt: EmptyArt.chat,
-            emptyHint: 'chat.empty_hint',
             emptyActions: [EmptyAction('common.ask_office', icon: PhosphorIconsRegular.lifebuoy, onTap: () => Get.toNamed<void>(AppRoutes.help))],
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

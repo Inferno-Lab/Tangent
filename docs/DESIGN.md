@@ -147,13 +147,14 @@ One timing scale, on `.nest` in `nest.css`: **`--t1` 180 ms** (press, toggle, a 
 | **Vibrate (errors)** | `nShkA`/`nShkB`: ±9 px horizontal shake over .6 s. Two keyframe names alternate (`shk1`/`shk2` on a wrapper, `useShake().hit()`), so the same error can vibrate again and again. Used for wrong passwords, wrong codes, invalid fields. Shake the card or the field, never the frame. |
 | **Draw** | Chart lines and illustration strokes draw once (dash offset). |
 | **Sign-in** | A panel with floating sample cards, rolling digits, a toast that appears, and a padlock illustration that rocks when a credential is wrong; the form shakes. |
-| **Hover, focus, theme** | Hover is a colour change in `--t1`; the focus ring appears at once; switching light and dark swaps every colour in one frame. The first tooltip waits 350 ms, then moves between neighbours at once; a focused control shows its tip with no wait. |
+| **Hover, focus, theme** | Hover is a colour change in `--t1`; the focus ring appears at once; switching light and dark opens the new theme as a circle from the switch (`setTheme`, 560 ms): dark spreads over the page, light comes back as the dark folds into the switch; in one frame under reduced motion or without view transitions. The first tooltip waits 350 ms, then moves between neighbours at once; a focused control shows its tip with no wait. |
 | **Reduced motion** | `prefers-reduced-motion` (and the `rm` class) makes animations instant and turns transitions off (`transition: none`). Never rely on motion to convey meaning. |
 
 Animate transform and opacity only; never animate layout properties in lists.
 
 ### Scrolling and fitting (rules added 2026-10-18)
 
+- **Nothing moves when a popup opens**: the page's scrollbar keeps its strip (`scrollbar-gutter:stable`), which dims with the scrim. `check-pages.mjs` fails a page that shifts.
 - Every scroll area has a visible, themed bar (thin, neutral grey, a pill) and a plain background; add `.lscroll` to a list that can grow long.
 - A list longer than about 12 rows scrolls inside its card (`max-height: min(66dvh, 680px)`); the page never grows with the data.
 - The menu fits a short window: tighter rows under 900 px high, no context card under 780 px, and the account block stays pinned at the bottom.

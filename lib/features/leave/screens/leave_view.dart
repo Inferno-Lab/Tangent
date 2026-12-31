@@ -83,7 +83,6 @@ class LeaveView extends GetView<LeaveController> {
                     art: EmptyArt.leave,
                     title: 'leave.empty',
                     body: 'leave.empty_body'.own,
-                    hint: 'leave.empty_hint',
                   )
                 else
                   Rise(

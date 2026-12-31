@@ -132,23 +132,29 @@ export const SCHOOL_BOARDS = ['CBSE', 'ICSE', 'State', 'British', 'Cambridge', '
 /** What Tangent keeps about a school beside its own settings: the contact for Tangent, tax number and board. */
 /**
  * What a school is billed under (D13): its currency (empty: Tangent's price list's), how many of it one unit of the price
- * list is worth (fixed in the contract; needed for another currency), and an agreed price per student a year in it.
+ * list is worth (fixed in the contract; needed for another currency), and the prices agreed with this school per student a year,
+ * in that currency: the plan's (null: the price list's) and each added module's (left out: the price list's).
  */
 export const SchoolContract = z.object({
   currency: z.string().trim().toUpperCase().refine((c) => c === '' || isCurrency(c), 'Write a currency code like USD').default(''),
   rate: z.number().positive().max(1_000_000).nullable().default(null),
   perStudentYear: z.number().min(0).max(10_000_000).nullable().default(null),
+  modules: z.record(z.string(), z.number().min(0).max(10_000_000)).default({}),
   /** When the contract ends (renewals), and how many days before it either side must give notice. */
   endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day').nullable().default(null),
   noticeDays: z.number().int().min(0).max(365).default(60),
 });
 export type SchoolContract = z.infer<typeof SchoolContract>;
+/** What a school pays, changed on its own (the school → Plan → Price). */
+export const SchoolPrice = SchoolContract.pick({ currency: true, rate: true, perStudentYear: true, modules: true });
+export type SchoolPrice = z.infer<typeof SchoolPrice>;
 
 export const SchoolDetailsPatch = z.object({
   contact: z.object({ name: z.string().trim().min(2, 'Enter the contact’s name').max(80), phone: z.string().trim().min(8, 'Enter a phone number').max(24), email: z.string().trim().email('Enter a valid email') }),
   taxNumber: z.string().trim().max(20).default(''),
   board: z.enum(SCHOOL_BOARDS),
-  contract: SchoolContract.default({ currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60 }),
+  /** Left out: as it was. Its prices are changed by SchoolPrice. */
+  contract: SchoolContract.pick({ endsOn: true, noticeDays: true }).optional(),
   /** The region (a cell's region) the school's data must stay in; empty: anywhere. */
   residency: z.string().trim().max(40).default(''),
   /** The owner's group of schools, by name: schools of one group see each other in Branches. Empty: none. */
@@ -194,6 +200,8 @@ export const WizardPlan = z.object({
   features: z.record(z.string(), z.boolean()).default({}),
   locks: z.array(z.string()).default([]),
   students: z.number().int().min(1).max(20000).default(500),
+  /** The price agreed with this school per student a year, in the price list's currency; null: the plan's. */
+  perStudentYear: z.number().min(0).max(10_000_000).nullable().default(null),
 });
 
 /** The classes it opens with, each with how many sections (0: not opened). */
@@ -219,7 +227,6 @@ export const WizardBranding = z.object({
 export const WizardPlacement = z.object({
   target: DeployTarget,
   cell: z.string().min(1),
-  addressing: z.enum(['subdomain', 'path']).default('path'),
   customDomain: z.string().trim().max(120).default(''),
 });
 
@@ -900,7 +907,7 @@ const AUDIT_WORDS: Record<string, string> = {
   'plan.changed': 'Changed a plan', 'plan.removed': 'Removed a plan', 'policy.changed': 'Changed the rules for risky changes', 'provision.retried': 'Retried a set-up step',
   'provision.step_skipped': 'Skipped a set-up step', 'release.created': 'Created a release', 'release.done': 'Finished a release', 'release.halted': 'A release stopped by itself',
   'release.rolled_back': 'Marked a release rolled back', 'release.started': 'Started a release',
-  'school.created': 'Created the school', 'school.details': 'Changed the school’s details', 'school.logo': 'Changed the logo',
+  'school.created': 'Created the school', 'school.details': 'Changed the school’s details', 'school.price': 'Changed what the school pays', 'school.logo': 'Changed the logo',
   'school.went_live': 'Took the school live', 'staff.role_set': 'Put a person into a role', 'support.ended': 'Ended a support session', 'support.started': 'Started a support session',
   'team.added': 'Added a team member', 'team.changed': 'Changed a team member', 'team.invited': 'Invited a team member', 'team.removed': 'Removed a team member', 'theme.changed': 'Changed the console colours',
   'request.done': 'Answered a request: done', 'request.declined': 'Answered a request: declined',

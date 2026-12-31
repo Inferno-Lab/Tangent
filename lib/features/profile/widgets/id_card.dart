@@ -210,12 +210,7 @@ class _IdBadgeState extends State<IdBadge> with TickerProviderStateMixin {
       children: [
         Row(
           children: [
-            Container(
-              width: 24 * k,
-              height: 24 * k,
-              decoration: BoxDecoration(color: on.withValues(alpha: .16), borderRadius: BorderRadius.circular(AppRadius.xs)),
-              child: Center(child: Text(w.school.isEmpty ? '' : w.school.characters.first.toUpperCase(), style: AppText.tiny(color: on))),
-            ),
+            SchoolMark(size: 24 * k, tile: on.withValues(alpha: .16), onTile: on),
             const SizedBox(width: 8),
             Expanded(child: Text(w.school, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.chip(color: on))),
             const SizedBox(width: 8),

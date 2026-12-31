@@ -84,15 +84,17 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv, up
     reply.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()');
   });
   const listed = env.CORS_ORIGINS === '*' ? true : env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
-  await fastify.register(cors as never, {
-    origin: listed,
-    credentials: env.CORS_ORIGINS !== '*',
+  const shared = {
     // The plugin's own default is reading and POST only.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['content-type', 'authorization', 'x-school', CSRF_HEADER],
     exposedHeaders: ['content-disposition', 'retry-after'],
     maxAge: 86400,
-  });
+  };
+  // The test storage is a bucket to a school's page, which may be at an address of its own (schoolSite): its signed link is the
+  // whole permission, and no cookie goes with it.
+  await fastify.register(cors as never, () => (req: { url: string }, done: (e: null, o: object) => void) => done(null,
+    req.url.startsWith('/hooks/sandbox-storage/') ? { ...shared, origin: true, credentials: false } : { ...shared, origin: listed, credentials: env.CORS_ORIGINS !== '*' }));
   await fastify.register(rateLimit as never, {
     global: true,
     // Local runs load every page at four widths from one machine; the limit guards real servers.

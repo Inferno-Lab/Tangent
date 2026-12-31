@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Injectable, Param, Patch, Query } from '@nestjs/common';
 import { POOLS } from './tokens.js';
-import { PRICE_CURRENCY, activeModules, closeModules } from '@tangent/config-engine';
-import { SchoolDetailsPatch, formatProblem, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
+import { PRICE_CURRENCY, activeModules, closeModules, moduleByKey } from '@tangent/config-engine';
+import { SchoolDetailsPatch, SchoolPrice, formatProblem, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { notFound, ApiError, ZodPipe } from '@tangent/nest-kit';
 import type { PoolManager } from '@tangent/tenancy';
@@ -33,7 +33,7 @@ export class Schools {
     return {
       id: r.id, slug: r.slug, name: r.name, shortName: r.shortName, color: r.color, logoText: r.logoText, status: r.status as SchoolStatus, plan: r.plan, cell: r.cell, target: r.target as DeployTarget,
       region: r.region, country: r.country, schoolType: r.schoolType, versions: { api: r.apiVersion, admin: r.adminVersion, app: r.appVersion }, configVersion: r.configVersion, students: r.studentsCount, health: r.health as SchoolRow['health'],
-      healthMs: r.healthMs, onboarding: { done: r.onboardingDone, total: r.onboardingTotal }, lastIncident: r.lastIncident, adminUrl: adminUrlFor(this.env, r.webAddress || r.slug, r.addressing, r.customDomain), createdAt: r.createdAt.toISOString(), wentLiveAt: r.wentLiveAt?.toISOString() ?? null,
+      healthMs: r.healthMs, onboarding: { done: r.onboardingDone, total: r.onboardingTotal }, lastIncident: r.lastIncident, adminUrl: adminUrlFor(this.env, r), createdAt: r.createdAt.toISOString(), wentLiveAt: r.wentLiveAt?.toISOString() ?? null,
     };
   }
 
@@ -72,7 +72,7 @@ export class Schools {
     const ent = r.entitlement;
     return {
       ...this.row(r),
-      webAddress: r.webAddress, contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, group: await this.group(r.id), entitlement: {
+      webAddress: r.webAddress, contact: r.contact, taxNumber: r.taxNumber, board: r.board, contract: { currency: '', rate: null, perStudentYear: null, modules: {}, endsOn: null, noticeDays: 60, ...(r.contract as object) }, residency: r.residency, group: await this.group(r.id), entitlement: {
         plan: r.plan, modules: closeModules(ent.modules), active: activeModules(ent), features: ent.features ?? {}, dates: ent.dates ?? {}, trialUntil: ent.trialUntil ?? null,
         limits: ent.limits, locks: ent.locks, version: ent.version,
       },
@@ -102,10 +102,6 @@ export class Schools {
 
   async setDetails(user: string, id: string, b: SchoolDetailsPatch): Promise<void> {
     const r = await this.raw(id);
-    // Another currency needs the rate it is billed at: the price list is in one currency.
-    if (b.contract.currency && b.contract.currency !== PRICE_CURRENCY && !b.contract.rate && b.contract.perStudentYear === null) {
-      throw new ApiError('validation', tx('Billing in {currency} needs the rate from {list}, or a price per student.', { currency: b.contract.currency, list: PRICE_CURRENCY }), { fields: { rate: tx('Give the rate.') } });
-    }
     // The contact's phone and email, and the tax number, have the shapes of the school's country.
     const country = String((r as { country?: string }).country ?? '');
     const shapes = Object.entries({ phone: formatProblem('phone', b.contact.phone, country), email: formatProblem('email', b.contact.email, country), taxNumber: formatProblem('taxNumber', b.taxNumber, country) })
@@ -120,11 +116,24 @@ export class Schools {
     }
     // A new end date (or notice) starts the renewal reminders again.
     const was = r.contract as { endsOn?: string | null; noticeDays?: number };
-    const renewalMoved = (was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays;
-    await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = $5, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end, web_address = $8 where id = $1',
-      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract), b.residency, renewalMoved, web]);
+    const renewalMoved = !!b.contract && ((was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays);
+    await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = contract || $5::jsonb, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end, web_address = $8 where id = $1',
+      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract ?? {}), b.residency, renewalMoved, web]);
     await this.setGroup(r.id, b.group);
     await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency, group: b.group, webAddress: web });
+  }
+
+  /** What this school pays. The next invoice made uses it; invoices already made stay as they are. */
+  async setPrice(user: string, id: string, b: SchoolPrice): Promise<void> {
+    const r = await this.raw(id);
+    // Another currency needs the rate it is billed at: the price list is in one currency.
+    if (b.currency && b.currency !== PRICE_CURRENCY && !b.rate && b.perStudentYear === null) {
+      throw new ApiError('validation', tx('Billing in {currency} needs the rate from {list}, or a price per student.', { currency: b.currency, list: PRICE_CURRENCY }), { fields: { rate: tx('Give the rate.') } });
+    }
+    const unknown = Object.keys(b.modules).find((k) => !moduleByKey(k));
+    if (unknown) throw new ApiError('validation', `There is no module “${unknown}”.`);
+    await this.db.pool.query('update schools set contract = contract || $2::jsonb where id = $1', [r.id, JSON.stringify(b)]);
+    await this.db.audit(user, 'school.price', 'school', r.id, { ...b });
   }
 
   async setChecklist(user: string, id: string, key: string, state: string): Promise<void> {
@@ -193,6 +202,12 @@ export class SchoolsController {
   @Patch(':id/details') @Needs('schools.write')
   async details(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(SchoolDetailsPatch)) body: SchoolDetailsPatch): Promise<{ ok: true }> {
     await this.schools.setDetails(me.email, id, body);
+    return { ok: true };
+  }
+
+  @Patch(':id/price') @Needs('billing.write')
+  async price(@Me() me: ConsoleUser, @Param('id') id: string, @Body(new ZodPipe(SchoolPrice)) body: SchoolPrice): Promise<{ ok: true }> {
+    await this.schools.setPrice(me.email, id, body);
     return { ok: true };
   }
 

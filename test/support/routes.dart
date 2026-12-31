@@ -1,4 +1,5 @@
-// The routes each app role can reach, for the tests that open them all (screens_smoke_test.dart, tool/crawl_test.dart).
+// The routes each app role can reach, for the tests that open them all (screens_smoke_test.dart, tool/crawl_test.dart) and the
+// screenshots (tool/shoot_test.dart): one list, so a page that is shot is tested too.
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
@@ -18,6 +19,7 @@ const familyRoutes = [
   AppRoutes.homework,
   AppRoutes.timetable,
   AppRoutes.results,
+  AppRoutes.examTimetable,
   AppRoutes.fees,
   AppRoutes.notices,
   AppRoutes.events,
@@ -26,8 +28,14 @@ const familyRoutes = [
   AppRoutes.gallery,
   AppRoutes.leave,
   AppRoutes.leaveApply,
+  AppRoutes.diary,
+  AppRoutes.meetings,
+  AppRoutes.gatePass,
+  AppRoutes.certificates,
+  AppRoutes.options,
   AppRoutes.notifications,
   AppRoutes.search,
+  AppRoutes.profile,
   AppRoutes.settings,
   AppRoutes.about,
   AppRoutes.help,
@@ -38,15 +46,25 @@ const teacherRoutes = [
   AppRoutes.teacherAssign,
   AppRoutes.teacherGrade,
   AppRoutes.teacherNotice,
+  AppRoutes.staffMe,
+  AppRoutes.serviceBook,
+  AppRoutes.payslips,
+  AppRoutes.teacherDiary,
+  AppRoutes.teacherMeetings,
+  AppRoutes.inviteVisitor,
   AppRoutes.notifications,
   AppRoutes.search,
+  AppRoutes.profile,
+  AppRoutes.events,
+  AppRoutes.gallery,
+  AppRoutes.settings,
 ];
 
-/// A student reads the family's screens, apart from what their family does for them (fees, asking for leave).
-final studentRoutes = [for (final r in familyRoutes) if (r != AppRoutes.fees && r != AppRoutes.leaveApply) r];
+/// A student reads the family's screens, apart from what their family does for them (More's own list).
+final studentRoutes = [for (final r in familyRoutes) if (!const [AppRoutes.fees, AppRoutes.leaveApply, AppRoutes.gatePass, AppRoutes.certificates, AppRoutes.options].contains(r)) r];
 
 /// A driver's More: the school's notices, their account and help.
-const driverRoutes = [AppRoutes.notifications, AppRoutes.search, AppRoutes.settings, AppRoutes.about, AppRoutes.help];
+const driverRoutes = [AppRoutes.profile, AppRoutes.notifications, AppRoutes.search, AppRoutes.settings, AppRoutes.about, AppRoutes.help];
 
 /// The routes [role] is offered from its tabs, and the pages of a young child's day this school and role have.
 List<String> routesFor(UserRole role) => [

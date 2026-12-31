@@ -39,6 +39,9 @@ GetX named routes (`AppRoutes`). Tab switching from inside a screen: `ShellContr
 ## Platform pieces
 
 - `Glass` (`core/widgets/glass.dart`) is a solid floating surface. See `docs/design-system.md` → Glass.
+- The school's brand is in its app: the build workflow writes `assets/brand/brand.json` (what `GET /v1/brand` answers) and `assets/brand/logo.png`, the
+  launch screen's logo (`drawable/launch_logo.xml`, `LaunchImage.imageset`) and the icon, so the first start draws at once, without the server;
+  the live brand replaces it when it comes. In the repository `brand.json` is `{}` and there is no logo: a school's files are never committed.
 - Android: adaptive icon, Android 12 splash styles in `values-v31`, `kotlin.incremental=false` in `gradle.properties` (cross-drive builds).
 
 ## The platform around the app

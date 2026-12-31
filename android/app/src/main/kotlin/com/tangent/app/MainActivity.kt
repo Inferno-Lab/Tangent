@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Size
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -17,6 +18,12 @@ import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var upiResult: MethodChannel.Result? = null
+
+    // The app's splash takes over from the phone's launch screen at once: Android's own way out fades the logo away and back in.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
+        super.onCreate(savedInstanceState)
+    }
 
     // A fee paid in Google Pay or another UPI app: only an activity started for its result is told what the app answered.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

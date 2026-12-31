@@ -9,9 +9,9 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_theme.dart';
-import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/translations/app_translations.dart';
 import 'package:tangent/core/translations/languages.dart';
+import 'package:tangent/core/widgets/theme_reveal.dart';
 import 'package:tangent/core/widgets/toast.dart';
 
 class TangentApp extends StatelessWidget {
@@ -52,10 +52,9 @@ class TangentApp extends StatelessWidget {
           );
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: bars,
-            child: AnimatedTheme(
+            child: ThemeReveal(
               data: data,
-              duration: theme.reduceMotion.value ? Duration.zero : AppMotion.t3,
-              curve: kEase,
+              still: theme.reduceMotion.value || MediaQuery.disableAnimationsOf(context),
               child: MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                   textScaler: TextScaler.linear(theme.textScale.value),

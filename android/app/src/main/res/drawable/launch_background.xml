@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A plain ground until the Flutter splash draws: no picture, so nothing jumps when it hands over. -->
+<!-- The ground and the school's logo in the middle, the size and place where the Flutter splash draws it, so nothing jumps when it
+     hands over. A build without the school's logo has an empty launch_logo. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/tangent_chalk" />
+    <item android:drawable="@color/launch_ground" />
+    <item android:drawable="@drawable/launch_logo" android:width="132dp" android:height="132dp" android:gravity="center" />
 </layer-list>

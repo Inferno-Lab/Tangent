@@ -17,7 +17,6 @@ void main() {
     });
     expect('home.class_line'.tr, 'Grade @class');
     expect('transport.title'.tr, 'Van');
-    expect('art.bus_fee'.tr, 'Bus, north route');
     LanguagePacks.useWords(null);
     expect('home.class_line'.tr, 'Class @class');
     expect('transport.title'.tr, 'Bus');

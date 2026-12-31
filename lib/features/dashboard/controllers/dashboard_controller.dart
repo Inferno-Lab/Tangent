@@ -200,11 +200,7 @@ class DashboardController extends GetxController with Loadable {
       final monthDays = attendance.where((d) => d.date.year == now.year && d.date.month == now.month).toList()
         ..sort((a, b) => a.date.compareTo(b.date));
 
-      TimetableDay? today;
-      final key = weekdayKey(now);
-      for (final day in days) {
-        if (day.day == key) today = day;
-      }
+      final today = dayOn(days, now);
 
       final upcoming = exams.where((e) => e.status == ExamStatus.upcoming).toList()
         ..sort((a, b) => a.startDate.compareTo(b.startDate));
@@ -257,10 +253,7 @@ class DashboardController extends GetxController with Loadable {
             if (d.date.isSameDay(now)) status = d.status;
           }
           final table = l.r[4]! as List<TimetableDay>;
-          PeriodSlot? period;
-          for (final day in table) {
-            if (day.day == key) period = periodAt(day.periods, nowMinutes(now));
-          }
+          final period = periodAt(dayOn(table, now)?.periods ?? const [], nowMinutes(now));
           children.add(ChildToday(student: child, schoolClass: childClass, status: status, period: period));
         }
       }

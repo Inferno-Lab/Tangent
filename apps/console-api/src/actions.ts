@@ -346,7 +346,7 @@ export class Actions {
           if (!found.some((f) => f.replace(/\.$/, '') === target)) throw new Error(`Add a CNAME record for ${custom} pointing to ${target} at the school’s DNS host, then run this again.`);
           state = { verified: atHost?.verified ?? true, certificate: atHost?.certificate ?? 'issued', target, checkedAt: new Date().toISOString() };
         }
-        await this.db.pool.query('update schools set custom_domain = $2, addressing = $3, domain_state = $4 where id = $1', [school.id, custom, params.addressing === 'subdomain' ? 'subdomain' : 'path', JSON.stringify(state)]);
+        await this.db.pool.query('update schools set custom_domain = $2, domain_state = $3 where id = $1', [school.id, custom, JSON.stringify(state)]);
         return custom ? `${custom} now points at ${school.name}${state.certificate === 'waiting' ? '; the certificate is being issued (a few minutes)' : ''}.` : `${school.name} uses its platform address.`;
       }
       case 'migration.run': {

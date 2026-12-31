@@ -9,11 +9,15 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { unseal } from '@tangent/security';
 
+export * from './site.js';
+
 export interface TenantInfo {
   id: string;
   slug: string;
   /** The name in the school's links (/s/<name>): the one Tangent gave it, else its slug. */
   webAddress: string;
+  /** A domain of its own that its admin opens at, or ''. */
+  customDomain: string;
   name: string;
   shortName: string;
   /** What the family app is called on a phone: the name Tangent built it under, else the school's. */
@@ -72,12 +76,12 @@ export class Registry {
     watchTranslations(this.pool);
   }
 
-  /** A school by its slug or its web address. What comes back always carries the slug, which everything of the school is kept under. */
+  /** A school by its slug, its web address or its own domain. What comes back always carries the slug, which everything of the school is kept under. */
   async school(slug: string): Promise<TenantInfo | null> {
     const hit = this.cache.get(slug);
     const now = Date.now();
     if (hit && now - hit.at < (hit.value ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS)) return hit.value;
-    const [row] = await this.db.select().from(schools).where(and(or(eq(schools.slug, slug), eq(schools.webAddress, slug)), isNull(schools.deletedAt))).orderBy(desc(eq(schools.slug, slug))).limit(1);
+    const [row] = await this.db.select().from(schools).where(and(slug.includes('.') ? eq(schools.customDomain, slug) : or(eq(schools.slug, slug), eq(schools.webAddress, slug)), isNull(schools.deletedAt))).orderBy(desc(eq(schools.slug, slug))).limit(1);
     let value: TenantInfo | null = null;
     if (row?.dbUrlSealed) {
       const fl = await this.pool.query<{ key: string; enabled: boolean }>("select key, enabled from flags where school_id in ('*', $1) order by (school_id = '*') desc", [row.id]).catch(() => ({ rows: [] as { key: string; enabled: boolean }[] }));
@@ -85,6 +89,7 @@ export class Registry {
         id: row.id,
         slug: row.slug,
         webAddress: row.webAddress || row.slug,
+        customDomain: row.customDomain,
         name: row.name,
         shortName: row.shortName,
         appName: row.appName.trim() || row.name,

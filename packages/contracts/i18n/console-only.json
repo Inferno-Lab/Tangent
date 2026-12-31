@@ -1061,6 +1061,7 @@
  "There is already a cell with that name.",
  "There is no live school to run a restore drill on.",
  "There is no module called {p0}.",
+ "There is no module “{unknown}”.",
  "There is no setup blueprint for {target}. Add one under Blueprints.",
  "There is no such module or feature to pause.",
  "There is no such part of Tangent to translate.",

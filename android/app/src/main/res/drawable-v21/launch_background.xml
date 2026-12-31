@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- A plain ground until the Flutter splash draws: no picture, so nothing jumps when it hands over. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/tangent_chalk" />
-</layer-list>

@@ -45,7 +45,6 @@ class TransportView extends GetView<TransportController> {
               emptyTitle: 'transport.empty'.own,
               emptyBody: 'transport.empty_body'.own,
               emptyArt: EmptyArt.transport,
-              emptyHint: 'transport.empty_hint',
               emptyActions: [EmptyAction('common.ask_office', icon: PhosphorIconsRegular.lifebuoy, onTap: () => Get.toNamed<void>(AppRoutes.help))],
               child: const SizedBox.shrink(),
             ),

@@ -68,8 +68,8 @@ class ProfileView extends GetView<ProfileController> {
                       child: KeyedSubtree(key: ValueKey(student?.id ?? teacher?.id), child: _card(context, role, user)),
                     ),
                   ),
-                const SizedBox(height: 16),
-                Rise(index: 3, child: role == UserRole.teacher ? const TeacherFigures() : const ChildFigures()),
+                // A driver has no figures: their day is on Home.
+                if (role != UserRole.driver) Rise(index: 3, child: role == UserRole.teacher ? const TeacherFigures() : const ChildFigures()),
                 if (student != null && role == UserRole.student) Rise(index: 4, child: _Guardian(controller: controller)),
                 // A parent asks the school to correct the child's record, where the school takes corrections (people.corrections).
                 if (student != null && controller.corrections != null && controller.corrections!.fields.isNotEmpty)
@@ -152,7 +152,8 @@ class _Header extends StatelessWidget {
       UserRole.parent => kids.isEmpty
           ? 'profile.parent'.tr
           : 'profile.parent_of'.trp({'names': kids.map((k) => k.student.name.split(' ').first).join(', ')}),
-      UserRole.teacher => teacher == null ? 'profile.teacher'.tr : 'profile.teacher_of'.trp({'subject': subjectName(teacher.subject)}),
+      UserRole.teacher => (teacher?.subject ?? '').isEmpty ? 'profile.teacher'.tr : 'profile.teacher_of'.trp({'subject': subjectName(teacher!.subject)}),
+      UserRole.driver => 'transport.driver'.tr,
       _ => controller.schoolClass == null ? '' : classLine(controller.schoolClass!.label),
     };
     final photo = u.avatarUrl;

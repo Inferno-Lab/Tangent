@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tangent/core/translations/app_translations.dart';
 
 const _space = [0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 56];
 const _radii = [2, 7, 10, 12, 16, 20, 24, 28, 999];
@@ -276,5 +277,29 @@ void main() {
       }
     }
     expect(found, isEmpty, reason: 'start the method with `if (!kDebugMode) return;`, or leave the print out');
+  });
+
+  // The owner, 31 December 2026: a line under each box made signing in look crowded, and what the box asks is on its label.
+  test('a sign-in field has its label and nothing that explains it', () {
+    final auth = _ui.where((p) => p.startsWith('lib/features/auth/')).toList();
+    expect(auth, isNotEmpty);
+    expect(_hits(auth, RegExp(r"\b(help|helper|helperText|hint): (?!'(pin\.hint|auth\.password_rule)?')")), isEmpty, reason: 'leave `help:` and `hint:` out of a sign-in, code or password field (only choosing a new one says how long it must be)');
+  });
+
+  // Invented names and amounts in the picture, a paragraph and a hint box under it read as the school's own records (the owner,
+  // 31 December 2026).
+  test('an empty state is a picture without words, a title and one short line', () {
+    final kit = File('lib/core/widgets/empty_kit.dart').readAsStringSync();
+    expect(RegExp(r'\bText(\.rich)?\(').hasMatch(kit), isFalse, reason: 'a word or a figure of the scene is a `_bar`');
+    final english = AppTranslations().keys['en']!;
+    final bodies = RegExp(r"(?:emptyBody|\bbody): ((?:[^,'\n]|'[a-z][\w.]+')*'[a-z][\w.]+')");
+    final keys = <String>{
+      for (final f in _ui)
+        for (final line in File(f).readAsLinesSync().where((l) => l.contains('emptyBody:') || l.contains('EmptyState(')))
+          for (final m in bodies.allMatches(line))
+            for (final k in RegExp(r"'([a-z]\w*(?:\.\w+)+)'").allMatches(m[1]!)) ...[k[1]!, '${k[1]}_me'],
+    };
+    expect(keys.where(english.containsKey).length, greaterThan(50), reason: 'the bodies are found');
+    expect([for (final k in keys) if ((english[k] ?? '').length > 60) '$k: ${english[k]}'], isEmpty, reason: 'one line of at most 60 characters');
   });
 }

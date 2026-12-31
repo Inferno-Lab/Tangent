@@ -2,7 +2,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { clearBusy, hasUnsaved, markBusy, markDone, markSaved, onStale, quietFields } from '@tangent/web-ui';
+import { clearBusy, hasUnsaved, markBusy, markDone, markSaved, onStale, quietFields, schoolTab } from '@tangent/web-ui';
 import { readSupportHash } from './app/client';
 import { resolveSchool } from './app/school';
 import { makeRouter } from './router';
@@ -26,6 +26,7 @@ const queryClient: QueryClient = new QueryClient({
 // the page made the call): the same refresh, so the stale row goes and is not pressed again.
 onStale(() => setTimeout(() => void queryClient.invalidateQueries(undefined, { cancelRefetch: false })));
 const { slug, basepath } = resolveSchool();
+if (slug) schoolTab(`${(import.meta.env.VITE_API_URL as string | undefined) ?? ''}/v1/brand/icon/${slug}`);
 
 quietFields();
 createRoot(document.getElementById('root')!).render(

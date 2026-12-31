@@ -1,6 +1,6 @@
 import type {
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
-  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolType, SchoolDetailsPatch, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
+  CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolType, SchoolDetailsPatch, SchoolPrice, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
   SchoolImage, WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
   DraftResult, I18nSurface, LanguageSummary, TranslationPut, TranslationRow, ActivityQuery, ActivityView, ConnectionInput, ConnectionPatch, HookEventRow, IntegrationsView, JobRow, LiveGap, RouteInput as IntRouteInput, TemplateInput } from '@tangent/contracts';
 import type { Http } from './http';
@@ -93,6 +93,7 @@ export function consoleApi(h: Http) {
     schools: (q?: { status?: string; query?: string }) => h.get<SchoolRow[]>(`${base}/schools`, q),
     school: (id: string) => h.get<SchoolDetail>(`${base}/schools/${id}`),
     setChecklist: (id: string, key: string, state: 'done' | 'waiting' | 'todo') => h.patch<{ ok: true }>(`${base}/schools/${id}/checklist`, { key, state }),
+    setPrice: (id: string, b: SchoolPrice) => h.patch<{ ok: true }>(`${base}/schools/${id}/price`, b),
     setDetails: (id: string, b: SchoolDetailsPatch) => h.patch<{ ok: true }>(`${base}/schools/${id}/details`, b),
     packPreview: (id: string, country: string, curriculum: string, type: string) => h.get<PackPart[]>(`${base}/schools/${id}/packs/preview`, { country, curriculum, type }),
     packApply: (id: string, b: { country: string; curriculum: string; type: string; groups: string[]; replace: string[]; note: string }) => h.post<{ actionId: string; status: string }>(`${base}/schools/${id}/packs/apply`, b),

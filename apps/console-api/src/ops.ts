@@ -118,7 +118,7 @@ export class Support {
     const perms = ['students.read', 'attendance.read', 'fees.read', 'notices.read', 'approvals.read', 'timetable.read', 'settings.read', 'staff.read', 'reports.read', 'classes.all'];
     const token = signJwt({ sub: `support:${user.id}`, aud: school.slug, sid: id, name: `${user.name} (Tangent support)`, perms, support: true }, this.env.JWT_SECRET, 30 * 60);
     const row = (await this.db.query<typeof reg.supportSessions.$inferSelect>('select * from support_sessions where id = $1', [id])).rows[0]!;
-    return { token, adminUrl: adminUrlFor(this.env, school.webAddress || school.slug, school.addressing, school.customDomain), expiresAt: expires.toISOString(), session: this.row(row) };
+    return { token, adminUrl: adminUrlFor(this.env, school), expiresAt: expires.toISOString(), session: this.row(row) };
   }
 
   async end(user: ConsoleUser, id: string): Promise<void> {

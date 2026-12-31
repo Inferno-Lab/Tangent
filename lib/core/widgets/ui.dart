@@ -7,3 +7,4 @@ export 'ui/motion.dart';
 export 'ui/problems.dart';
 export 'ui/subject_motif.dart';
 export 'ui/surfaces.dart';
+export 'ui/tangent_mark.dart';

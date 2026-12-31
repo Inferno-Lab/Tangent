@@ -13,6 +13,7 @@ import 'package:tangent/core/services/session_bus.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
+import 'package:tangent/core/widgets/ui/avatar.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 Future<void> main() async {
@@ -23,7 +24,8 @@ Future<void> main() async {
   final storage = await StorageService().init();
   // The school's colours from the last start, so the first frame is already in them; the brand call below refreshes them.
   AppPalette.apply(storage.read<Map<String, dynamic>>(StorageKeys.palette));
-  await SchoolProfileService.load(storage);
+  await SchoolProfileService.start(storage);
+  await SchoolMark.ready();
   Get.put(storage, permanent: true);
   final themes = ThemeService(storage)..load();
   Get.put(themes, permanent: true);
