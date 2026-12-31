@@ -97,12 +97,17 @@ export const APP_ROLE_KEYS = ['parent', 'student', 'teacher', 'driver'] as const
 /** How homework comes in from the app: photos of the work, or an answer written in it. */
 export const HAND_IN_WITH = ['photo', 'text'] as const;
 export type AppRoleKey = (typeof APP_ROLE_KEYS)[number];
-const APP_LAYOUT = z.object({ dock: z.array(z.string()).max(4), home: z.array(z.string()).max(12), quick: z.array(z.string()).max(6) });
+/**
+ * The tabs a role has in the app's bottom bar beside More, which is always the last: four in all. A layout may name one more,
+ * in order of importance: it stands in where the school does not have one before it.
+ */
+export const APP_DOCK_TABS = 3;
+const APP_LAYOUT = z.object({ dock: z.array(z.string()).max(APP_DOCK_TABS + 1), home: z.array(z.string()).max(12), quick: z.array(z.string()).max(6) });
 export type AppLayout = z.infer<typeof APP_LAYOUT>;
 export const DEFAULT_APP_LAYOUT: Record<AppRoleKey, AppLayout> = {
-  parent: { dock: ['home', 'academics', 'fees', 'chat'], home: ['dayRibbon', 'dueStack', 'attendance', 'nextExam', 'homework', 'notices', 'events'], quick: ['payFees', 'applyLeave', 'messageTeacher', 'timetable'] },
+  parent: { dock: ['home', 'academics', 'chat', 'fees'], home: ['dayRibbon', 'dueStack', 'attendance', 'nextExam', 'homework', 'notices', 'events'], quick: ['payFees', 'applyLeave', 'messageTeacher', 'timetable'] },
   student: { dock: ['home', 'homework', 'timetable', 'chat'], home: ['dayRibbon', 'homework', 'nextExam', 'notices', 'events'], quick: ['homework', 'timetable', 'events'] },
-  teacher: { dock: ['home', 'classes', 'timetable', 'chat'], home: ['checkIn', 'dayRibbon', 'notices', 'events'], quick: ['markAttendance', 'assignHomework', 'grade', 'postNotice'] },
+  teacher: { dock: ['home', 'classes', 'chat', 'timetable'], home: ['checkIn', 'dayRibbon', 'notices', 'events'], quick: ['markAttendance', 'assignHomework', 'grade', 'postNotice'] },
   driver: { dock: ['home', 'trips', 'chat'], home: ['checkIn'], quick: [] },
 };
 

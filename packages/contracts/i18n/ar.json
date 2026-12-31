@@ -555,5 +555,6 @@
  "Add their phone number or email first.": "أضف رقم هاتفهم أو بريدهم أولًا.",
  "Made passwords or PINs": "أنشأ كلمات مرور أو رموزًا",
  "The school gives you your 6-digit PIN.": "المدرسة تعطيك رمزك المكون من 6 أرقام.",
- "The school gives you your password.": "المدرسة تعطيك كلمة مرورك."
+ "The school gives you your password.": "المدرسة تعطيك كلمة مرورك.",
+ "For each role: up to three bottom tabs in order of importance (More is always the fourth and holds every other page), the Home cards and the quick buttons, in order. Only what the school’s modules offer that role can be chosen.": "لكل دور: حتى ثلاثة تبويبات سفلية بحسب الأهمية («المزيد» هو الرابع دائمًا وفيه كل الصفحات الأخرى)، ثم بطاقات الرئيسية والأزرار السريعة بالترتيب. يمكن اختيار ما تتيحه وحدات المدرسة لهذا الدور فقط."
 }

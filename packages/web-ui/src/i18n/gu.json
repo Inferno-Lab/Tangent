@@ -247,7 +247,6 @@
  "ui.settings.placeholders": "· આની જગ્યાએ વિગત આવશે:",
  "ui.settings.points": "પૉઇન્ટ",
  "ui.settings.preview": "પ્રીવ્યૂ",
- "ui.settings.profile_is_always_last": " · પ્રોફાઇલ હંમેશાં છેલ્લે",
  "ui.settings.put_in_order": "ક્રમમાં ગોઠવો",
  "ui.settings.quick_buttons": "ક્વિક બટન",
  "ui.settings.records": "રેકોર્ડ",
@@ -843,5 +842,6 @@
  "vocab.bus.many": "બસો",
  "ui.scene.messages.b": "વાલીને લખો",
  "ui.use_login.ask_the_school": "પાસવર્ડ તમારી સ્કૂલ આપે છે. નવો માગો: {who}",
- "ui.use_login.the_office": "સ્કૂલ ઑફિસ"
+ "ui.use_login.the_office": "સ્કૂલ ઑફિસ",
+ "ui.settings.more_is_always_last": " · “વધુ” હંમેશાં છેલ્લું ટૅબ છે અને બાકીનાં બધાં પેજ તેમાં છે"
 }

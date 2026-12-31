@@ -15,7 +15,7 @@ import {
   type EntitlementDoc,
   type SettingsDoc,
   type Vocabulary,
-  ownText, textLang, tx,
+  ownText, textLang, tx, APP_DOCK_TABS,
 } from '@tangent/contracts';
 import { APP_CATALOG, APP_ROLES, activeFeatures, activeModules, adminMenu, moduleByKey, pieceOn, type AppRole } from './modules.js';
 
@@ -85,7 +85,7 @@ export function resolveConfig({ settings, entitlement, audience, flags, live = t
       const allowed = new Set(APP_CATALOG[slot].filter((c) => c.roles.includes(role) && pieceOn(c, has)).map((c) => c.key));
       return (saved[role]?.[slot] ?? []).filter((k) => allowed.has(k));
     };
-    return [role, { dock: pick('dock'), home: pick('home'), quick: pick('quick') }];
+    return [role, { dock: pick('dock').slice(0, APP_DOCK_TABS), home: pick('home'), quick: pick('quick') }];
   })) as Record<AppRole, AppLayout>;
 
   return {

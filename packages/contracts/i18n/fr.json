@@ -476,5 +476,6 @@
  "Add their phone number or email first.": "Ajoutez d’abord son téléphone ou son e-mail.",
  "Made passwords or PINs": "A créé des mots de passe ou des PIN",
  "The school gives you your 6-digit PIN.": "L’école vous donne votre PIN à 6 chiffres.",
- "The school gives you your password.": "L’école vous donne votre mot de passe."
+ "The school gives you your password.": "L’école vous donne votre mot de passe.",
+ "For each role: up to three bottom tabs in order of importance (More is always the fourth and holds every other page), the Home cards and the quick buttons, in order. Only what the school’s modules offer that role can be chosen.": "Pour chaque rôle : jusqu’à trois onglets en bas par ordre d’importance (« Plus » est toujours le quatrième et contient les autres pages), les cartes de l’accueil et les boutons rapides, dans l’ordre. Seul ce que les modules de l’école offrent à ce rôle peut être choisi."
 }

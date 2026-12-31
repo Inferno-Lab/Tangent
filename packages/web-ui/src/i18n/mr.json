@@ -572,7 +572,6 @@
  "ui.settings.placeholders": "· जागा:",
  "ui.settings.points": "गुण",
  "ui.settings.preview": "पूर्वावलोकन",
- "ui.settings.profile_is_always_last": " · प्रोफाइल नेहमी शेवटी",
  "ui.settings.put_in_order": "क्रमाने लावा",
  "ui.settings.quick_buttons": "झटपट बटणे",
  "ui.settings.records": "नोंदी",
@@ -843,5 +842,6 @@
  "vocab.bus.many": "बस",
  "ui.scene.messages.b": "पालकांना लिहा",
  "ui.use_login.ask_the_school": "पासवर्ड तुमची शाळा देते. नवीन मागा: {who}",
- "ui.use_login.the_office": "शाळेचे ऑफिस"
+ "ui.use_login.the_office": "शाळेचे ऑफिस",
+ "ui.settings.more_is_always_last": " · “अधिक” नेहमी शेवटचा टॅब असतो आणि बाकीची सगळी पेजेस त्यात असतात"
 }
