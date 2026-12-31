@@ -175,7 +175,7 @@ void main() {
 
       await signIn(UserRole.parent);
       expect((await early.learning(child)).topics.map((t) => t.title), contains(topic.title));
-      if (filled) expect((await early.daily(child)).days.first.note, 'Sang for everyone.');
+      if (filled) expect((await early.daily(child)).days.firstWhere((d) => d.date == today).note, 'Sang for everyone.');
       final cards = await early.progress(child);
       expect(cards.cards, hasLength(1));
       expect(cards.cards.first.groups.expand((g) => g.skills).every((s) => s.level.isNotEmpty), isTrue);
