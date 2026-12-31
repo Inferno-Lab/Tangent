@@ -95,8 +95,8 @@ abstract final class LanguagePacks {
     before.union(_words.keys.toSet()).where(_texts.containsKey).forEach(_lay);
   }
 
-  /// The drawn scenes and the app's own terms of use speak of other things.
-  static final _aside = RegExp(r'^(art|about)\.');
+  /// The app's own terms of use speak of other things.
+  static final _aside = RegExp(r'^about\.');
 
   static void _lay(String lang) {
     final words = _words[lang] ?? const [];

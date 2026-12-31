@@ -14,6 +14,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/translations/languages.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
+import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/user.dart';
@@ -124,7 +125,8 @@ class _Figures extends StatelessWidget {
 
     final four = items.take(4).toList();
     if (four.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
       height: four.length > 2 ? 192 : 92,
       child: AnimatedSwitcher(
         duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
@@ -148,6 +150,9 @@ class _Figures extends StatelessWidget {
   }
 }
 
+/// The figures' room while they load, so nothing under them moves; none when there is nothing to come.
+Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 208 : 0);
+
 /// The child shown: attendance this month, homework still to do, fees due and their class teacher, from Home's load.
 class ChildFigures extends StatelessWidget {
   const ChildFigures({super.key});
@@ -158,7 +163,7 @@ class ChildFigures extends StatelessWidget {
     return Obx(() {
       dash.state.value;
       final data = dash.snapshot;
-      if (data == null) return const SizedBox(height: 192);
+      if (data == null) return _awaited(dash.state.value);
       // A due line names its child by id, or only by first name (fees); a line naming neither is the child's own.
       final first = data.student.name.split(' ').first;
       final mine = data.due.where((d) => d.studentId != null ? d.studentId == data.student.id : (d.childName == null || d.childName == first));
@@ -188,7 +193,7 @@ class TeacherFigures extends StatelessWidget {
     final t = Get.find<TeacherHomeController>();
     return Obx(() {
       t.state.value;
-      if (t.teacher == null) return const SizedBox(height: 192);
+      if (t.teacher == null) return _awaited(t.state.value);
       final lessons = t.today.where((p) => p.slot.kind == PeriodKind.klass).length;
       return _Figures(id: t.teacher!.id, items: [
         ('profile.fig_classes', '${t.classes.length}', null, () => ShellController.showTab('classes')),

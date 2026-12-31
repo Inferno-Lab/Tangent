@@ -37,6 +37,7 @@ import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/report_areas_controller.dart';
 
 import '../support/harness.dart';
+import '../support/routes.dart';
 
 const _enabled = String.fromEnvironment('SHOOT_DIR') != '';
 const _dir = String.fromEnvironment('SHOOT_DIR', defaultValue: 'build/shots');
@@ -54,54 +55,6 @@ const _tabsOnly = bool.fromEnvironment('SHOOT_TABS');
 // SHOOT_DAY=true: Home and the pages of a young child's day (topics, daily report, progress, health, daycare, menu, the gate) with
 // their sheets; run it with TEST_SCHOOL=little-lanterns, which has them all.
 const _dayOnly = bool.fromEnvironment('SHOOT_DAY');
-
-const _family = [
-  AppRoutes.attendance,
-  AppRoutes.homework,
-  AppRoutes.timetable,
-  AppRoutes.results,
-  AppRoutes.examTimetable,
-  AppRoutes.notices,
-  AppRoutes.events,
-  AppRoutes.library,
-  AppRoutes.transport,
-  AppRoutes.gallery,
-  AppRoutes.leave,
-  AppRoutes.leaveApply,
-  AppRoutes.diary,
-  AppRoutes.meetings,
-  AppRoutes.gatePass,
-  AppRoutes.certificates,
-  AppRoutes.options,
-  AppRoutes.notifications,
-  AppRoutes.search,
-  AppRoutes.profile,
-  AppRoutes.settings,
-  AppRoutes.about,
-  AppRoutes.help,
-  AppRoutes.designSystem,
-];
-
-const _teacher = [
-  AppRoutes.teacherAssign,
-  AppRoutes.teacherGrade,
-  AppRoutes.teacherNotice,
-  AppRoutes.staffMe,
-  AppRoutes.serviceBook,
-  AppRoutes.payslips,
-  AppRoutes.teacherDiary,
-  AppRoutes.teacherMeetings,
-  AppRoutes.inviteVisitor,
-  AppRoutes.notifications,
-  AppRoutes.search,
-  AppRoutes.profile,
-  AppRoutes.events,
-  AppRoutes.gallery,
-  AppRoutes.settings,
-];
-
-// A driver's day is the bus (its Home); the rest is their account.
-const _driver = [AppRoutes.notifications, AppRoutes.profile, AppRoutes.settings, AppRoutes.help];
 
 final _key = GlobalKey();
 
@@ -372,7 +325,7 @@ void main() {
       return;
     }
     var i = 0;
-    for (final route in [if (!_dayOnly) ...(role == UserRole.teacher ? _teacher : role == UserRole.driver ? _driver : _family), for (final p in dayPages()) p.route]) {
+    for (final route in [if (!_dayOnly) ...(role == UserRole.teacher ? teacherRoutes : role == UserRole.driver ? driverRoutes : familyRoutes), for (final p in dayPages()) p.route]) {
       Get.toNamed<void>(route)?.ignore();
       await _settle(tester);
       final name = '${_roleName}_r${(i++).toString().padLeft(2, '0')}_${route.replaceAll(RegExp('[^a-z0-9]+'), '_')}';

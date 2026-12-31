@@ -8,9 +8,9 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 
 1. **No shared layout.** Each page has its own composition, drawn from what the page does (its grid, its receipt, its shelf, its route). The owner rejected one shared two-column frame: "every empty state has the same structure and the same layout".
 2. What *is* shared is the kit: the words block, the scene parts and the motion beats.
-3. **Words:** a heading that says what the page is for (never "Nothing here yet"); one or two sentences on why it is empty and what will appear; one main button that fixes it; a second link only when truly needed; never a dead end. Where a school cannot fix it itself, the button asks Tangent (a setting Tangent keeps or has locked; the school sets the rest itself).
+3. **Words:** a heading that says it is empty ("No homework has been set yet"), one line of at most 60 characters on what the page is for, one main button that fixes it; a second link only when truly needed; never a dead end. No hint box, no paragraph (the owner, 31 December 2026: too many words made an empty page look full). Where a school cannot fix it itself, the button asks Tangent (a setting Tangent keeps or has locked; the school sets the rest itself).
 4. **Scene:** one story of up to six beats in a 10 s loop (enter at 0.6, 1.8, 3.0, 4.2, 5.4, 6.6 s; hold to 9.2 s; fade; loop), built only from the product's own parts (cards, rows, tags, bars, tiles). No images, illustrations or icons inside the scene. `aria-hidden`, nothing clickable.
-5. **Examples** are made up, neutral and international (Maya Torres, Leo Martin, Ada Novak, Sam Okafor, Ms Ortiz; Northfield School, Harbor Academy, Cedar Hill School). Amounts have no currency symbol in the design; the real page uses the school's currency. A caption says they are examples.
+5. **No words or figures in the scene.** An invented name or amount reads as the school's own record. The boards keep their sample text (it sets each bar's length); `EmptyState.tsx` draws every text outside the words block as a soft bar, and the app's `empty_kit.dart` draws bars.
 6. **Tokens only**, so light, dark and every school colour work.
 7. **Narrow** (below about 640 px): every web composition falls back to one column. On the phone each page has its own arrangement (see the app boards).
 8. **Reduced motion:** the last frame, still (replaced parts hidden, counters at their final value).
@@ -27,7 +27,7 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 
 ### School admin (`apps/admin/src/pages/…`)
 
-| Page | Composition | Heading | Button · link |
+| Page | Composition | Line under the heading | Button · link |
 | --- | --- | --- | --- |
 | dashboard | Ghost of the dashboard fills in behind a floating card | Your school's day, on one screen | Set up your school · Invite teachers |
 | attendance | Deep panel; a wall of class tiles lights up as rolls come in | Who is in school, class by class | Take a roll · Send teachers the app |
@@ -52,7 +52,7 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 
 ### Tangent console (`apps/console/src/pages/…`)
 
-| Page | Composition | Heading | Button · link |
+| Page | Composition | Line under the heading | Button · link |
 | --- | --- | --- | --- |
 | fleet | Centred words; school cards slide in below | Every school you run, and how it is doing | Add a school |
 | onboarding | A five-step path on the left; words on the right | Schools on their way to going live | Start onboarding |

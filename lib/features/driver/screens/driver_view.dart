@@ -53,7 +53,6 @@ class DriverView extends GetView<DriverController> {
             emptyArt: EmptyArt.transport,
             emptyTitle: controller.off ? 'driver.off' : 'driver.empty',
             emptyBody: controller.off ? 'driver.off_body' : 'driver.empty_body',
-            emptyHint: controller.off ? 'driver.off_hint' : 'driver.empty_hint',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -264,8 +264,8 @@ const SLUG = /^[a-z][a-z0-9-]{2,30}[a-z0-9]$/;
 export function SchoolNotFound({ slug, host, onGo }: {
   /** The school address that was asked for. */
   slug: string;
-  /** What comes before a school's address (`tangent.uno/s/`). */
-  host: string;
+  /** What stands around a school's name in its address: `tangent.uno/s/` before it, or `.tangent.uno` after it. */
+  host: { before: string; after: string };
   onGo: (slug: string) => void;
 }) {
   const [v, setV] = useState(slug);
@@ -301,13 +301,14 @@ export function SchoolNotFound({ slug, host, onGo }: {
         <div className="nf-words nf-up" style={{ animationDelay: '80ms' }}>
           <span className="nf-eb">{t('ui.not_found.error_404')}</span>
           <h1 className="nf-h1" id="nf-h">{t('ui.not_found.no_school_here')}</h1>
-          <p className="nf-lede">{bold('ui.not_found.isn_t_a_school', { address: `${host}${v.trim() || slug}` })}</p>
+          <p className="nf-lede">{bold('ui.not_found.isn_t_a_school', { address: `${host.before}${v.trim() || slug}${host.after}` })}</p>
           <form className="nf-form" onSubmit={send} noValidate>
             <label className="nf-lab" htmlFor="nf-addr">{t('ui.not_found.your_school_address')}</label>
             <div className="nf-frow">
               <div className="nf-fld" data-bad={err ? 1 : 0}>
-                <span>{host}</span>
+                {host.before && <span>{host.before}</span>}
                 <input id="nf-addr" value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} autoCapitalize="none" autoComplete="off" spellCheck={false} aria-invalid={!!err} aria-describedby="nf-addr-note" />
+                {host.after && <span>{host.after}</span>}
               </div>
               <button type="submit" className="btn pri">{t('ui.not_found.go')}<Icon name="next" /></button>
             </div>

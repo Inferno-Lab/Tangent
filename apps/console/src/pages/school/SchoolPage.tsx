@@ -2,13 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
-import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
+import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, fmtMoney, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
 import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile, FormError, problem } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
 import { useShellChrome } from '../../app/Layout';
-import { count, price, statusOf, when } from '../../app/format';
+import { count, statusOf, when } from '../../app/format';
 import { SchoolView } from './school.view';
 import { ConfigTab } from './ConfigTab';
 import { DataTab } from './DataTab';
@@ -161,9 +161,9 @@ export function SchoolPage() {
     log: lines.length ? lines.map((l) => ({ t: clock(l.at), m: l.text, c: l.level === 'error' ? 'bad' : l.level === 'info' ? 'ok' : '' })) : [{ t: '--:--:--', m: tr('console.school_page.ready_nothing_has_run_for'), c: '' }],
     canRetry: !!failedStep && !!run && !running && app.can('schools.write'), canSkip: !!failedStep?.optional && !running && app.can('schools.write'), failedNo: failed + 1, busy: retry.isPending || skip.isPending,
     retry: () => run && retry.mutate(run), skip: () => run && failedStep && skip.mutate({ run, step: failedStep.key }),
-    planName, invoiceLine: !app.can('billing.read') ? '' : last ? tr('console.school_page.last_invoice', { period: last.period, amount: price(last.amount), status: last.status }) : d.entitlement.trialUntil ? tr('console.school_page.free_until', { trialUntil: d.entitlement.trialUntil }) : tr('console.school_page.no_invoice_yet'),
+    planName, invoiceLine: !app.can('billing.read') ? '' : last ? tr('console.school_page.last_invoice', { period: last.period, amount: fmtMoney(last.amount, last.currency), status: last.status }) : d.entitlement.trialUntil ? tr('console.school_page.free_until', { trialUntil: d.entitlement.trialUntil }) : tr('console.school_page.no_invoice_yet'),
     contactLine: tr('console.school_page.contact', { name: d.contact.name, phone: d.contact.phone }), canBilling: app.can('billing.read'), openBilling: () => app.go(`/billing?school=${d.id}`),
-    planChip: stChip, planStatus: stText, yearly: plan ? tr('console.school_page.a_year_at_most', { amount: price(lim.students * plan.perStudentYear) }) : '', limitStudents: count(lim.students),
+    planChip: stChip, planStatus: stText, yearly: plan ? tr('console.school_page.a_year_at_most', { amount: fmtMoney(lim.students * (d.contract.perStudentYear ?? plan.perStudentYear * (d.contract.rate ?? 1)), d.contract.currency || PRICE_CURRENCY) }) : '', limitStudents: count(lim.students),
     u1: pct(d.usage.students, lim.students), u2: pct(d.usage.storageGb, lim.storageGb), studentsText: tr('console.school_page.of', { count: count(d.usage.students), count1: count(lim.students) }), storageText: tr('console.school_page.of_gb', { p0: d.usage.storageGb.toFixed(1), storageGb: lim.storageGb }),
     smsText: tr('console.school_page.used', { smsPct }), sms: Array.from({ length: 20 }, (_, k) => ({ c: k < Math.round(smsPct / 5) ? 'on' : '' })),
     checks: d.checklist.map((c) => ({ key: c.key, n: c.label, state: c.state, cls: c.state === 'done' ? 'd' : c.state === 'waiting' ? 'w' : 'n', who: c.by ? `${STATE_WORDS[c.state]} · ${c.by} · ${when(c.at)}` : '', set: (state: 'done' | 'waiting' | 'todo') => check.mutate({ key: c.key, state }) })),
@@ -373,7 +373,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const app = useApp();
   const shake = useShake();
   const [f, setF] = useState({ name: d.contact.name, phone: d.contact.phone, email: d.contact.email, taxNumber: d.taxNumber, board: d.board,
-    currency: d.contract.currency, rate: d.contract.rate == null ? '' : String(d.contract.rate), perStudentYear: d.contract.perStudentYear == null ? '' : String(d.contract.perStudentYear), residency: d.residency, group: d.group.name, webAddress: d.webAddress || d.slug,
+    residency: d.residency, group: d.group.name, webAddress: d.webAddress || d.slug,
     endsOn: d.contract.endsOn ?? '', noticeDays: String(d.contract.noticeDays ?? 60) });
   const cells = useQuery({ queryKey: ['cells'], queryFn: app.api.cells, staleTime: 60_000 });
   const regions = [...new Set([d.region, ...(cells.data ?? []).map((c) => c.region)])].filter(Boolean).sort();
@@ -381,8 +381,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
   const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErr((e) => ({ ...e, [k]: '', _: '' })); };
   const save = useMutation({
     mutationFn: () => app.api.setDetails(d.id, SchoolDetailsPatch.parse({ contact: { name: f.name, phone: f.phone, email: f.email }, taxNumber: f.taxNumber, board: f.board,
-      contract: { currency: f.currency.trim(), rate: f.rate === '' ? null : Number(f.rate), perStudentYear: f.perStudentYear === '' ? null : Number(f.perStudentYear),
-        endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency, group: f.group, webAddress: f.webAddress })),
+      contract: { endsOn: f.endsOn || null, noticeDays: f.noticeDays === '' ? 60 : Number(f.noticeDays) }, residency: f.residency, group: f.group, webAddress: f.webAddress })),
     onSuccess: onDone,
     onError: (e) => { setErr(problem(e)); shake.hit(); },
   });
@@ -400,13 +399,6 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
             placeholder={formatExample('taxNumber', d.country) || undefined} format={TAX_NUMBERS[d.country] ? { pattern: TAX_NUMBERS[d.country]!.pattern, message: TAX_NUMBERS[d.country]!.hint } : undefined} />
           <SelectField label={tr('console.school_page.curriculum')} value={f.board} onChange={set('board')} error={err.board} options={CURRICULA.map((c) => ({ value: c.key, label: c.name }))} />
         </div>
-        <div className="lbl" style={{ marginTop: 6 }}>{tr('console.school_page.contract')}</div>
-        <div className="two">
-          <Field label={tr('console.school_page.billed_in', { list: PRICE_CURRENCY })} value={f.currency} onChange={(v) => set('currency')(v.toUpperCase().slice(0, 3))} error={err.currency} placeholder={PRICE_CURRENCY} />
-          <NumberField placeholder="0.012" label={tr('console.school_page.rate', { list: PRICE_CURRENCY })} decimals value={f.rate} onChange={set('rate')} error={err.rate} min={0} />
-        </div>
-        <NumberField placeholder="1200" label={tr('console.school_page.agreed_price')} decimals value={f.perStudentYear} onChange={set('perStudentYear')} error={err.perStudentYear} min={0}
-          hint={tr('console.school_page.agreed_price_hint')} />
         <div className="two">
           <DateField label={tr('console.school_page.contract_ends')} value={f.endsOn} onChange={set('endsOn')} error={err.endsOn} hint={tr('console.school_page.contract_ends_hint')} />
           <NumberField label={tr('console.school_page.notice_days')} value={f.noticeDays} onChange={set('noticeDays')} error={err.noticeDays} min={0} max={365} />
@@ -416,7 +408,7 @@ function DetailsDialog({ d, onClose, onDone }: { d: SchoolDetail; onClose: () =>
         <Field label={tr('console.school_page.group')} value={f.group} onChange={set('group')} error={err.group} maxLength={60} placeholder={tr('console.school_page.group_example')}
           hint={d.group.schools.length ? tr('console.school_page.group_with', { schools: d.group.schools.join(', ') }) : tr('console.school_page.group_hint')} />
         <Field label={tr('console.school_page.web_address')} value={f.webAddress} onChange={(v) => set('webAddress')(v.toLowerCase())} error={err.webAddress} maxLength={32} placeholder={d.slug}
-          hint={tr('console.school_page.web_address_hint', { name: f.webAddress.trim() || d.slug, slug: d.slug })} />
+          hint={tr('console.school_page.web_address_hint', { address: d.adminUrl.replace(/^https?:\/\//, '').replace(d.webAddress || d.slug, f.webAddress.trim() || d.slug) })} />
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

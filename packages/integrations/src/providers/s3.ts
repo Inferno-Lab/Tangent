@@ -28,12 +28,15 @@ async function signed(c: Ctx, method: string, u: URL, body: Buffer | string = ''
  * answers them only when its own CORS rules name the site: something no request from this server can show.
  */
 async function browserRefused(c: Ctx, key: string): Promise<string | null> {
-  const origin = new URL(c.siteUrl).origin;
+  // With a name for each school under our domain (SCHOOL_DOMAIN), one of those is asked for, and the rule names them all.
+  const site = new URL(c.siteUrl);
+  const names = process.env.SCHOOL_DOMAIN ? `${site.protocol}//*.${process.env.SCHOOL_DOMAIN}` : null;
+  const origin = names?.replace('*', 'school') ?? site.origin;
   const { url: to } = await s3.storage!.presignPut(c, key, 'text/plain', 2);
   const res = await fetch(to, { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' }, signal: AbortSignal.timeout(10_000) });
   const lists = (name: string, want: string) => (res.headers.get(name) ?? '').toLowerCase().split(',').map((x) => x.trim()).some((x) => x === want || x === '*');
   if (res.ok && lists('access-control-allow-origin', origin.toLowerCase()) && lists('access-control-allow-methods', 'put') && lists('access-control-allow-headers', 'content-type')) return null;
-  const rule = [{ AllowedOrigins: [origin], AllowedMethods: ['GET', 'PUT'], AllowedHeaders: ['content-type'], MaxAgeSeconds: 3600 }];
+  const rule = [{ AllowedOrigins: names ? [site.origin, names] : [origin], AllowedMethods: ['GET', 'PUT'], AllowedHeaders: ['content-type'], MaxAgeSeconds: 3600 }];
   return `The keys work, but the bucket refuses uploads from ${origin}, so no photo or paper would arrive. Add this to the bucket’s CORS policy, wait half a minute and Test again: ${JSON.stringify(rule)}`;
 }
 

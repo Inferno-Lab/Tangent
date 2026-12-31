@@ -105,7 +105,7 @@ Refunds start from the admin's **Online payments** (permission `fees.refund`); a
 
 ### File storage
 
-Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces): endpoint (blank for AWS), region, bucket, access key ID and secret, path-style for MinIO. Browsers upload straight to the bucket, so its CORS rules must name the admin's address (Test asks the bucket, and shows this rule when it is missing):
+Any **S3-compatible** bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces): endpoint (blank for AWS), region, bucket, access key ID and secret, path-style for MinIO. Browsers upload straight to the bucket, so its CORS rules must name the admin's address, and with `SCHOOL_DOMAIN` set also `https://*.tangent.uno` (Test asks the bucket, and shows this rule when it is missing):
 
 ```json
 [{ "AllowedOrigins": ["https://tangent.uno"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]

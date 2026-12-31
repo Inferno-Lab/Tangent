@@ -99,7 +99,6 @@ class HomeworkView extends GetView<HomeworkController> {
         art: EmptyArt.homework,
         title: 'homework.none_yet',
         body: 'homework.none_yet_body',
-        hint: 'homework.none_yet_hint',
         actions: [
           if (SchoolConfig.has('chat'))
             EmptyAction('homework.ask_teacher', icon: PhosphorIconsRegular.chatCircle, onTap: () => ShellController.showTab('chat')),

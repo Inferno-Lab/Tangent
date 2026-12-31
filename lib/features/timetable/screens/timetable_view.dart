@@ -68,7 +68,6 @@ class TimetableView extends GetView<TimetableController> {
             emptyTitle: 'timetable.empty',
             emptyBody: 'timetable.empty_body',
             emptyArt: EmptyArt.timetable,
-            emptyHint: 'timetable.empty_hint',
             child: day == null || day.periods.isEmpty
                 ? const EmptyState(art: EmptyArt.timetable, title: 'timetable.free_day', body: 'timetable.free_day_body')
                 : _Timeline(controller: controller, day: day),

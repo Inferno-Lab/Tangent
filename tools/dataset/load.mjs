@@ -31,7 +31,7 @@ const payload = {
   plan: { plan: manifest.plan ?? 'premium', modules: manifest.modules, features: manifest.features ?? {}, addOns: [], locks: [], students: manifest.students ?? 1200 },
   classes: { rows: manifest.classes ?? [] },
   branding: { color: s.color, logoText: s.logoText, appName: s.appName, tagline: s.tagline },
-  placement: { target: cell.target, cell: cell.key, addressing: 'path', customDomain: '' },
+  placement: { target: cell.target, cell: cell.key, customDomain: '' },
   admin: { name: principal.name, email: principal.email, phone: principal.phone, invite: 'email', roles: ['principal'], ...manifest.post },
   data: { start: manifest.start ?? 'import' },
 };

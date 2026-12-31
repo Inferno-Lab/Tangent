@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/data/models/academics.dart';
 
 void main() {
   setUp(() => Get.testMode = true);
@@ -61,5 +62,9 @@ void main() {
     expect(isClosedDay(DateTime(2026, 12, 12, 9, 30)), isTrue);
     expect(isClosedDay(DateTime(2026, 12, 13)), isTrue);
     expect(isClosedDay(DateTime(2026, 12, 14)), isFalse);
+    // Home once said “starts at 8:30” under “School closed today”: a holiday's weekday still had its lessons.
+    const week = [TimetableDay(classId: 'c', day: 'sat', periods: []), TimetableDay(classId: 'c', day: 'mon', periods: [])];
+    expect(dayOn(week, DateTime(2026, 12, 12)), isNull);
+    expect(dayOn(week, DateTime(2026, 12, 14))?.day, 'mon');
   });
 }

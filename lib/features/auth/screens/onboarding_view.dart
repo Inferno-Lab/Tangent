@@ -12,6 +12,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
+import 'package:tangent/features/auth/screens/splash_view.dart';
 
 /// Progress of one step inside a page's entrance: 0 before [from], 1 after [to].
 double _phase(double t, double from, double to, [Curve curve = kEase]) => curve.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
@@ -46,16 +47,7 @@ class OnboardingView extends GetView<OnboardingController> {
                 height: 44,
                 child: Row(
                   children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(color: c.brand, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                      child: Center(
-                        child: SchoolMark.letters.isEmpty
-                            ? Icon(PhosphorIconsRegular.graduationCap, size: 16, color: c.onBrand)
-                            : Text(SchoolMark.letters, style: AppText.chip(color: c.onBrand, height: 1)),
-                      ),
-                    ),
+                    Hero(tag: SplashView.flight, child: SchoolMark(size: 32, tile: c.brand, onTile: c.onBrand)),
                     const SizedBox(width: 8),
                     Expanded(child: Text(school, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink))),
                     const SizedBox(width: 12),

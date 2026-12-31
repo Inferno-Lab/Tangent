@@ -1,18 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
-import 'package:tangent/data/models/user.dart';
 
 /// The scene above an empty screen (Tangent Hue, design/hue/EMPTY-STATES.md, boards EmptyApp1–4): what will appear,
 /// built from the app's own parts (cards, rows, tags, bars) and moving in one 10 s loop of up to six beats; still on
-/// its last frame when the device asks for less motion. Hidden from screen readers: the words carry the meaning.
+/// its last frame when the device asks for less motion. It shows no words or figures: an invented name or amount read as
+/// the school's own record, so each is a bar. Hidden from screen readers: the words under it carry the meaning.
 /// [search] is not a scene: a search or a filter with no match is not an empty screen, so it gets a plain icon tile.
 enum EmptyArt {
   home,
@@ -47,13 +45,10 @@ enum EmptyArt {
 }
 
 class EmptyArtView extends StatefulWidget {
-  const EmptyArtView(this.art, {this.height = 214, this.caption = true, super.key});
+  const EmptyArtView(this.art, {this.height = 214, super.key});
 
   final EmptyArt art;
   final double height;
-
-  /// The "examples" line under the scene; off where the scene is a small picture inside a tile.
-  final bool caption;
 
   @override
   State<EmptyArtView> createState() => _EmptyArtViewState();
@@ -93,8 +88,8 @@ class _EmptyArtViewState extends State<EmptyArtView> with SingleTickerProviderSt
           width: 64,
           height: 64,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(AppRadius.panel)),
-          child: Icon(AppIcons.search, size: 28, color: c.ink2),
+          decoration: BoxDecoration(color: c.mariSoft, borderRadius: BorderRadius.circular(AppRadius.panel)),
+          child: Icon(AppIcons.search, size: 28, color: c.mariText),
         ),
       );
     }
@@ -103,16 +98,7 @@ class _EmptyArtViewState extends State<EmptyArtView> with SingleTickerProviderSt
         t: _t,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(height: widget.height, width: double.infinity, child: _scene(context, widget.art)),
-              if (widget.caption) ...[
-                const SizedBox(height: 8),
-                Text('empty.examples'.tr, style: context.type.tiny.copyWith(color: c.ink3)),
-              ],
-            ],
-          ),
+          child: SizedBox(height: widget.height, width: double.infinity, child: _scene(context, widget.art)),
         ),
       ),
     );
@@ -159,30 +145,9 @@ class Beat extends StatelessWidget {
   }
 }
 
-/// A number counting up to [to] on beat [k].
-class _Count extends StatelessWidget {
-  const _Count(this.k, this.to, this.style, {this.suffix = ''});
-
-  final int k;
-  final int to;
-  final TextStyle style;
-  final String suffix;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.dependOnInheritedWidgetOfExactType<_Loop>()!.notifier!;
-    return AnimatedBuilder(
-      animation: t,
-      builder: (context, _) {
-        final p = kEase.transform(((t.value - (.06 + .12 * (k - 1))) / .2).clamp(0.0, 1.0));
-        return Text('${(to * p).round()}$suffix', style: style);
-      },
-    );
-  }
-}
-
+/// A word or a figure of the scene: a soft bar, in [color]'s own tone on a coloured part.
 Widget _bar(BuildContext context, double w, {Color? color, double h = 8}) =>
-    Container(width: w, height: h, decoration: BoxDecoration(color: color ?? context.app.line, borderRadius: BorderRadius.circular(h / 2)));
+    Container(width: w, height: h, decoration: BoxDecoration(color: color?.withValues(alpha: .28) ?? context.app.line, borderRadius: BorderRadius.circular(h / 2)));
 
 Widget _card(BuildContext context, Widget child, {EdgeInsets padding = const EdgeInsets.all(12), Color? color}) => Container(
   padding: padding,
@@ -202,16 +167,16 @@ Widget _tile(BuildContext context, IconData icon, Color bg, Color fg, {double si
   child: Icon(icon, size: size * .5, color: fg),
 );
 
-Widget _tag(BuildContext context, String text, Color bg, Color fg) => Container(
+Widget _tag(BuildContext context, double w, Color bg, Color fg) => Container(
   height: 22,
-  padding: const EdgeInsets.symmetric(horizontal: 8),
+  width: w + 18,
   alignment: Alignment.center,
   decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.xs)),
-  child: Text(text, style: context.type.tiny.copyWith(color: fg)),
+  child: _bar(context, w, color: fg, h: 6),
 );
 
 /// A row of a list: its tile, a title and a line under it.
-Widget _row(BuildContext context, IconData icon, Color bg, Color fg, String title, String sub, {Widget? trailing}) => _card(
+Widget _row(BuildContext context, IconData icon, Color bg, Color fg, double title, double sub, {Widget? trailing}) => _card(
   context,
   Row(
     children: [
@@ -222,8 +187,9 @@ Widget _row(BuildContext context, IconData icon, Color bg, Color fg, String titl
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.chip),
-            Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
+            _bar(context, title, color: context.app.ink),
+            const SizedBox(height: 8),
+            _bar(context, sub, h: 6),
           ],
         ),
       ),
@@ -235,7 +201,6 @@ Widget _row(BuildContext context, IconData icon, Color bg, Color fg, String titl
 
 Widget _scene(BuildContext context, EmptyArt art) {
   final c = context.app;
-  final t = context.type;
   final blue = c.spectrumFor('blue'), green = c.spectrumFor('green'), pink = c.spectrumFor('pink');
   final amber = c.spectrumFor('amber'), teal = c.spectrumFor('teal'), violet = c.spectrumFor('violet');
   switch (art) {
@@ -244,16 +209,16 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Beat(1, _row(context, AppIcons.attendance, c.okSoft, c.okText, 'art.maya_in'.tr, 'art.marked_at'.tr)),
+          Beat(1, _row(context, AppIcons.attendance, c.okSoft, c.okText, 120, 84)),
           const SizedBox(height: 8),
-          Beat(2, _row(context, AppIcons.fees, c.lateSoft, c.lateText, 'art.fee_due'.tr, 'art.one_tap'.tr)),
+          Beat(2, _row(context, AppIcons.fees, c.lateSoft, c.lateText, 96, 132)),
           const SizedBox(height: 8),
-          Beat(3, _row(context, AppIcons.homework, blue.soft, blue.ink, 'art.maths_7'.tr, 'art.due_tomorrow'.tr)),
+          Beat(3, _row(context, AppIcons.homework, blue.soft, blue.ink, 140, 72)),
         ],
       );
     // A fanned deck of notices.
     case EmptyArt.notices:
-      Widget notice(String tag, Color bg, Color fg, String title, double turn, int k) => Beat(
+      Widget notice(double tag, Color bg, Color fg, double title, double turn, int k) => Beat(
         k,
         Transform.rotate(
           angle: turn,
@@ -267,11 +232,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 children: [
                   _tag(context, tag, bg, fg),
                   const SizedBox(height: 8),
-                  Text(title, maxLines: 2, style: t.chip),
-                  const SizedBox(height: 8),
-                  _bar(context, 120),
-                  const SizedBox(height: 4),
-                  _bar(context, 84),
+                  _bar(context, title, color: c.ink),
+                  const SizedBox(height: 10),
+                  _bar(context, 130, h: 6),
+                  const SizedBox(height: 6),
+                  _bar(context, 92, h: 6),
                 ],
               ),
             ),
@@ -282,9 +247,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Stack(
         alignment: Alignment.center,
         children: [
-          Positioned(left: 10, child: notice('art.events'.tr, violet.soft, violet.ink, 'art.sports_day'.tr, -.12, 1)),
-          Positioned(right: 10, child: notice('art.holiday'.tr, c.okSoft, c.okText, 'art.shut'.tr, .12, 2)),
-          notice('art.exams'.tr, c.lateSoft, c.lateText, 'art.midterm'.tr, 0, 3),
+          Positioned(left: 10, child: notice(34, violet.soft, violet.ink, 84, -.12, 1)),
+          Positioned(right: 10, child: notice(40, c.okSoft, c.okText, 96, .12, 2)),
+          notice(30, c.lateSoft, c.lateText, 104, 0, 3),
         ],
       );
     // A receipt prints and is stamped paid.
@@ -302,19 +267,19 @@ Widget _scene(BuildContext context, EmptyArt art) {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('art.school'.tr, style: t.chip),
-                      const SizedBox(height: 8),
-                      for (final (i, l) in [('art.tuition'.tr, '2,400.00'), ('art.bus_fee'.tr, '320.00'), ('art.lunch'.tr, '180.00')].indexed)
+                      _bar(context, 92, color: c.ink),
+                      const SizedBox(height: 16),
+                      for (final (i, l) in [(64.0, 44.0), (48.0, 34.0), (56.0, 34.0)].indexed)
                         Beat(
                           2 + i,
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Row(children: [Expanded(child: Text(l.$1, style: t.cap)), Text(l.$2, style: t.capB)]),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_bar(context, l.$1, h: 6), _bar(context, l.$2, h: 6)]),
                           ),
                           from: const Offset(-10, 0),
                         ),
-                      Divider(color: c.line2, height: 12),
-                      Row(children: [Expanded(child: Text('art.total'.tr, style: t.chip)), Text('2,900.00', style: t.chip)]),
+                      Divider(color: c.line2, height: 16),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_bar(context, 36, color: c.ink), _bar(context, 56, color: c.ink)]),
                     ],
                   ),
                 ),
@@ -328,11 +293,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 5,
                 Transform.rotate(
                   angle: -.12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(border: Border.all(color: AppColors.ok, width: 2.5), borderRadius: BorderRadius.circular(AppRadius.sm)),
-                    child: Text('art.paid'.tr, style: t.h3.copyWith(color: c.okText)),
-                  ),
+                  child: _tile(context, PhosphorIconsBold.check, c.okSoft, c.okText, size: 52),
                 ),
                 pop: true,
               ),
@@ -354,7 +315,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(children: [_tile(context, AppIcons.homework, blue.soft, blue.ink, size: 32), const SizedBox(width: 8), Expanded(child: Text('art.maths_7'.tr, style: t.chip))]),
+                  Row(children: [_tile(context, AppIcons.homework, blue.soft, blue.ink, size: 32), const SizedBox(width: 10), _bar(context, 110, color: c.ink)]),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -367,13 +328,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      if (art == EmptyArt.assign) ...[
-                        _Count(4, 28, t.chip),
-                        Text(' ${'art.of_handed'.tr}', style: t.cap),
-                      ] else
-                        Text('art.due_thursday'.tr, style: t.cap),
+                      _bar(context, 72, h: 6),
                       const Spacer(),
-                      Beat(5, _tag(context, 'art.handed_in'.tr, c.okSoft, c.okText), pop: true),
+                      Beat(5, _tag(context, 44, c.okSoft, c.okText), pop: true),
                     ],
                   ),
                 ],
@@ -384,19 +341,22 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // The first messages of a conversation arrive.
     case EmptyArt.chat:
-      Widget bubble(String s, bool mine, int k) => Beat(
+      Widget bubble(List<double> lines, bool mine, int k) => Beat(
         k,
         Align(
           alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 220),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: mine ? c.brand : c.paper,
               borderRadius: BorderRadius.circular(AppRadius.field),
               border: mine ? null : Border.all(color: c.line),
             ),
-            child: Text(s, style: t.cap.copyWith(color: mine ? c.onBrand : c.ink)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [for (final (i, w) in lines.indexed) Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: _bar(context, w, color: mine ? c.onBrand : c.ink))],
+            ),
           ),
         ),
         from: Offset(mine ? 16 : -16, 0),
@@ -404,17 +364,17 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          bubble('art.chat_1'.tr, true, 1),
+          bubble(const [170, 110], true, 1),
           const SizedBox(height: 8),
-          bubble('art.chat_2'.tr, false, 2),
+          bubble(const [150], false, 2),
           const SizedBox(height: 8),
-          bubble('art.chat_3'.tr, true, 3),
+          bubble(const [64], true, 3),
         ],
       );
     // The day's lessons line up on a timeline.
     case EmptyArt.timetable:
     case EmptyArt.teacher:
-      final lessons = [('8:00', 'art.science'.tr, green), ('8:45', 'art.english'.tr, pink), ('9:30', 'art.maths'.tr, blue), ('10:35', 'art.art'.tr, amber)];
+      final lessons = [(72.0, green), (90.0, pink), (60.0, blue), (48.0, amber)];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -425,14 +385,14 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 1 + i,
                 Row(
                   children: [
-                    SizedBox(width: 44, child: Text(l.$1, style: t.capB)),
+                    SizedBox(width: 44, child: Align(alignment: AlignmentDirectional.centerStart, child: _bar(context, 28, h: 6))),
                     Expanded(
                       child: Container(
                         height: 34,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         alignment: Alignment.centerLeft,
-                        decoration: BoxDecoration(color: l.$3.soft, borderRadius: BorderRadius.circular(AppRadius.md)),
-                        child: Text(art == EmptyArt.teacher ? '${['7 A', '7 B', '8 A', '9 C'][i]} · ${l.$2}' : l.$2, style: t.chip.copyWith(color: l.$3.ink)),
+                        decoration: BoxDecoration(color: l.$2.soft, borderRadius: BorderRadius.circular(AppRadius.md)),
+                        child: _bar(context, l.$1, color: l.$2.ink),
                       ),
                     ),
                   ],
@@ -457,12 +417,10 @@ Widget _scene(BuildContext context, EmptyArt art) {
                   Container(
                     width: 31,
                     height: 31,
-                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: d % 7 >= 5 ? c.paper2 : d == 10 ? c.badSoft : d == 17 ? c.lateSoft : c.okSoft,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    child: Text('${d + 1}', style: t.tiny.copyWith(color: d % 7 >= 5 ? c.ink3 : d == 10 ? c.badText : d == 17 ? c.lateText : c.okText)),
                   ),
                   pop: true,
                   from: Offset.zero,
@@ -484,7 +442,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 alignment: Alignment.center,
                 children: [
                   CustomPaint(size: const Size.square(120), painter: _Ring(.86, c.brand, c.line)),
-                  _Count(1, 86, t.h1, suffix: '%'),
+                  Icon(AppIcons.exams, size: 36, color: c.brand),
                 ],
               ),
             ),
@@ -495,8 +453,8 @@ Widget _scene(BuildContext context, EmptyArt art) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (i, s) in [('${'art.maths'.tr} · A', blue), ('${'art.science'.tr} · A', green), ('${'art.english'.tr} · B', pink), ('${'art.art'.tr} · A', amber)].indexed)
-                Padding(padding: const EdgeInsets.only(bottom: 6), child: Beat(2 + i, _tag(context, s.$1, s.$2.soft, s.$2.ink), from: const Offset(12, 0))),
+              for (final (i, s) in [(58.0, blue), (72.0, green), (48.0, pink), (40.0, amber)].indexed)
+                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Beat(2 + i, _tag(context, s.$1, s.$2.soft, s.$2.ink), from: const Offset(12, 0))),
             ],
           ),
         ],
@@ -514,11 +472,12 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _tag(context, 'art.fair_when'.tr, violet.soft, violet.ink),
-                  const SizedBox(height: 8),
-                  Text('art.fair'.tr, style: t.h3),
-                  Text('art.fair_where'.tr, style: t.cap),
+                  _tag(context, 60, violet.soft, violet.ink),
+                  const SizedBox(height: 16),
+                  _bar(context, 130, color: c.ink, h: 12),
                   const SizedBox(height: 10),
+                  _bar(context, 96, h: 6),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       Expanded(
@@ -528,7 +487,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                             height: 34,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(color: c.brand, borderRadius: BorderRadius.circular(AppRadius.md)),
-                            child: Text('art.coming'.tr, style: t.chip.copyWith(color: c.onBrand)),
+                            child: _bar(context, 52, color: c.onBrand),
                           ),
                           pop: true,
                           from: Offset.zero,
@@ -540,7 +499,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
                           height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(AppRadius.md)),
-                          child: Text('art.not_coming'.tr, style: t.chip),
+                          child: _bar(context, 52, color: c.ink),
                         ),
                       ),
                     ],
@@ -575,7 +534,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // A route with its stops, and the bus moving along it.
     case EmptyArt.transport:
-      final stops = [('art.gate'.tr, '7:10'), ('art.harbor'.tr, '7:22'), ('art.cedar'.tr, '7:31'), ('art.your_stop'.tr, '7:38')];
+      const stops = [90.0, 72.0, 104.0, 80.0];
       return Center(
         child: SizedBox(
           width: 240,
@@ -594,8 +553,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
                         ],
                       ),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(s.$1, style: i == 3 ? t.chip : t.cap.copyWith(color: c.ink2))),
-                      Text(s.$2, style: t.capB),
+                      Padding(padding: EdgeInsets.only(bottom: s == stops.last ? 0 : 24), child: _bar(context, s, color: i == 3 ? c.ink : null)),
+                      const Spacer(),
+                      Padding(padding: EdgeInsets.only(bottom: s == stops.last ? 0 : 24), child: _bar(context, 28, h: 6)),
                     ],
                   ),
                   from: const Offset(0, -10),
@@ -629,7 +589,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
           ),
           Container(height: 6, width: 220, decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(AppRadius.hair))),
           const SizedBox(height: 10),
-          Beat(4, _tag(context, 'art.on_loan'.tr, c.lateSoft, c.lateText), pop: true),
+          Beat(4, _tag(context, 56, c.lateSoft, c.lateText), pop: true),
         ],
       );
     // A service book fills in: a degree, an increment, and a document that will need renewing.
@@ -637,11 +597,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Beat(1, _row(context, PhosphorIconsRegular.graduationCap, blue.soft, blue.ink, 'art.svc_degree'.tr, 'art.svc_degree_line'.tr)),
+          Beat(1, _row(context, PhosphorIconsRegular.graduationCap, blue.soft, blue.ink, 132, 90)),
           const SizedBox(height: 8),
-          Beat(2, _row(context, PhosphorIconsRegular.trendUp, c.okSoft, c.okText, 'art.svc_increment'.tr, 'art.svc_increment_line'.tr)),
+          Beat(2, _row(context, PhosphorIconsRegular.trendUp, c.okSoft, c.okText, 104, 116)),
           const SizedBox(height: 8),
-          Beat(3, _row(context, PhosphorIconsRegular.identificationCard, c.lateSoft, c.lateText, 'art.svc_document'.tr, 'art.svc_document_line'.tr)),
+          Beat(3, _row(context, PhosphorIconsRegular.identificationCard, c.lateSoft, c.lateText, 120, 76)),
         ],
       );
     // A month's pay is worked out, approved and paid in.
@@ -649,11 +609,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Beat(1, _row(context, PhosphorIconsRegular.calculator, blue.soft, blue.ink, 'art.pay_worked'.tr, 'art.pay_worked_line'.tr)),
+          Beat(1, _row(context, PhosphorIconsRegular.calculator, blue.soft, blue.ink, 110, 92)),
           const SizedBox(height: 8),
-          Beat(2, _row(context, PhosphorIconsRegular.sealCheck, c.okSoft, c.okText, 'art.pay_approved'.tr, 'art.pay_approved_line'.tr)),
+          Beat(2, _row(context, PhosphorIconsRegular.sealCheck, c.okSoft, c.okText, 128, 80)),
           const SizedBox(height: 8),
-          Beat(3, _row(context, PhosphorIconsRegular.moneyWavy, c.lateSoft, c.lateText, 'art.pay_paid'.tr, 'art.pay_paid_line'.tr)),
+          Beat(3, _row(context, PhosphorIconsRegular.moneyWavy, c.lateSoft, c.lateText, 98, 110)),
         ],
       );
     // The week's topics, ticked off one after another.
@@ -661,11 +621,11 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (final (i, x) in [('art.topic_1', blue), ('art.topic_2', green), ('art.topic_3', amber)].indexed) ...[
+          for (final (i, x) in [(120.0, blue), (96.0, green), (132.0, amber)].indexed) ...[
             if (i > 0) const SizedBox(height: 8),
             Beat(
               1 + i,
-              _row(context, AppIcons.syllabus, x.$2.soft, x.$2.ink, x.$1.tr, '${x.$1}_line'.tr, trailing: i < 2 ? Beat(4 + i, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true) : null),
+              _row(context, AppIcons.syllabus, x.$2.soft, x.$2.ink, x.$1, 180 - x.$1, trailing: i < 2 ? Beat(4 + i, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true) : null),
             ),
           ],
         ],
@@ -683,13 +643,13 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(children: [_tile(context, AppIcons.daily, amber.soft, amber.ink, size: 32), const SizedBox(width: 8), Expanded(child: Text('art.day_of'.tr, style: t.chip))]),
-                  for (final (i, l) in ['art.day_ate', 'art.day_slept', 'art.day_mood'].indexed)
+                  Row(children: [_tile(context, AppIcons.daily, amber.soft, amber.ink, size: 32), const SizedBox(width: 10), _bar(context, 96, color: c.ink)]),
+                  for (final (i, l) in const [60.0, 78.0, 48.0].indexed)
                     Beat(
                       2 + i,
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Row(children: [Expanded(child: Text(l.tr, style: t.cap)), _tag(context, '${l}_line'.tr, c.okSoft, c.okText)]),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [_bar(context, l, h: 6), _tag(context, 34, c.okSoft, c.okText)]),
                       ),
                       from: const Offset(-10, 0),
                     ),
@@ -718,8 +678,6 @@ Widget _scene(BuildContext context, EmptyArt art) {
           ),
           const SizedBox(height: 8),
           Container(height: 6, width: 220, decoration: BoxDecoration(color: c.line2, borderRadius: BorderRadius.circular(AppRadius.hair))),
-          const SizedBox(height: 10),
-          Text('art.grows'.tr, style: t.cap),
         ],
       );
     // What the school knows, what it gave, and that all is well.
@@ -727,9 +685,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Beat(1, _row(context, PhosphorIconsRegular.warning, c.badSoft, c.badText, 'art.allergy'.tr, 'art.allergy_line'.tr)),
+          Beat(1, _row(context, PhosphorIconsRegular.warning, c.badSoft, c.badText, 116, 88)),
           const SizedBox(height: 8),
-          Beat(2, _row(context, PhosphorIconsRegular.pill, blue.soft, blue.ink, 'art.medicine'.tr, 'art.medicine_line'.tr, trailing: Beat(4, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true))),
+          Beat(2, _row(context, PhosphorIconsRegular.pill, blue.soft, blue.ink, 136, 96, trailing: Beat(4, Icon(PhosphorIconsFill.checkCircle, size: 20, color: c.okText), pop: true))),
         ],
       );
     // The afternoon passes: a child comes in, plays, and goes home.
@@ -739,9 +697,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
           width: 250,
           child: Row(
             children: [
-              for (final (i, x) in [('art.stay_in', PhosphorIconsRegular.signIn, blue), ('art.stay_play', PhosphorIconsRegular.puzzlePiece, amber), ('art.stay_home', PhosphorIconsRegular.houseLine, green)].indexed) ...[
-                if (i > 0) Expanded(child: Beat(1 + i, Container(height: 3, margin: const EdgeInsets.only(bottom: 20), color: c.brandSoftLine), from: Offset.zero)),
-                Beat(1 + i, Column(mainAxisSize: MainAxisSize.min, children: [_tile(context, x.$2, x.$3.soft, x.$3.ink, size: 52), const SizedBox(height: 6), Text(x.$1.tr, style: t.capB)]), pop: true),
+              for (final (i, x) in [(PhosphorIconsRegular.signIn, blue), (PhosphorIconsRegular.puzzlePiece, amber), (PhosphorIconsRegular.houseLine, green)].indexed) ...[
+                if (i > 0) Expanded(child: Beat(1 + i, Container(height: 3, color: c.brandSoftLine), from: Offset.zero)),
+                Beat(1 + i, _tile(context, x.$1, x.$2.soft, x.$2.ink, size: 56), pop: true),
               ],
             ],
           ),
@@ -774,8 +732,6 @@ Widget _scene(BuildContext context, EmptyArt art) {
               Beat(2, _tile(context, PhosphorIconsRegular.user, violet.soft, violet.ink, size: 60), from: const Offset(24, 0)),
             ],
           ),
-          const SizedBox(height: 12),
-          Beat(4, _tag(context, 'art.collected'.tr, c.okSoft, c.okText), pop: true),
         ],
       );
     // A request is written, sent and approved.
@@ -791,15 +747,15 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('art.leave_when'.tr, style: t.h3),
-                  const SizedBox(height: 4),
-                  Beat(2, Text('art.wedding'.tr, style: t.cap), from: const Offset(-10, 0)),
+                  _bar(context, 120, color: c.ink, h: 12),
                   const SizedBox(height: 10),
+                  Beat(2, _bar(context, 84, h: 6), from: const Offset(-10, 0)),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
-                      Beat(3, _tag(context, 'art.sent_to'.tr, c.infoSoft, c.infoText), pop: true),
+                      Beat(3, _tag(context, 60, c.infoSoft, c.infoText), pop: true),
                       const SizedBox(width: 6),
-                      Beat(4, _tag(context, 'art.approved'.tr, c.okSoft, c.okText), pop: true),
+                      Beat(4, _tag(context, 44, c.okSoft, c.okText), pop: true),
                     ],
                   ),
                 ],
@@ -811,12 +767,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
     // Good empty: the alerts slide away and leave a zero.
     case EmptyArt.notifications:
     case EmptyArt.grading:
-      final rows = art == EmptyArt.grading
-          ? [('art.worksheet'.tr, 'art.name_2'.tr), ('art.worksheet'.tr, 'art.name_3'.tr), ('art.worksheet'.tr, 'art.name_4'.tr)]
-          // The alerts this person would get: a family's (a fee due), or a member of staff's (the roll due, a request waiting).
-          : Get.isRegistered<AuthService>() && const [UserRole.teacher, UserRole.driver].contains(Get.find<AuthService>().role)
-              ? [('art.sports_day'.tr, 'art.notice'.tr), ('art.marks_due'.tr, 'art.attendance'.tr), ('art.leave_waiting'.tr, 'art.requests'.tr)]
-              : [('art.sports_day'.tr, 'art.notice'.tr), ('art.leo_present'.tr, 'art.attendance'.tr), ('art.amount_due'.tr, 'art.fees'.tr)];
+      const rows = [(120.0, 80.0), (96.0, 108.0), (132.0, 64.0)];
       return Stack(
         alignment: Alignment.center,
         children: [
@@ -832,13 +783,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
           ),
           Beat(
             5,
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('0', style: t.dl.copyWith(color: c.okText)),
-                Text(art == EmptyArt.grading ? 'art.left'.tr : 'art.alerts'.tr, style: t.capB),
-              ],
-            ),
+            _tile(context, PhosphorIconsBold.check, c.okSoft, c.okText, size: 72),
             pop: true,
             from: Offset.zero,
           ),
@@ -846,7 +791,7 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // The roll: names are marked one by one.
     case EmptyArt.rollCall:
-      final names = ['art.name_1'.tr, 'art.name_2'.tr, 'art.name_3'.tr, 'art.name_4'.tr];
+      const names = [92.0, 116.0, 80.0, 104.0];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -857,8 +802,9 @@ Widget _scene(BuildContext context, EmptyArt art) {
                 context,
                 Row(
                   children: [
-                    Expanded(child: Text(n, style: t.chip)),
-                    Beat(1 + i, i == 2 ? _tag(context, 'art.absent'.tr, c.badSoft, c.badText) : _tag(context, 'art.present'.tr, c.okSoft, c.okText), pop: true, from: Offset.zero),
+                    _bar(context, n, color: c.ink),
+                    const Spacer(),
+                    Beat(1 + i, i == 2 ? _tag(context, 40, c.badSoft, c.badText) : _tag(context, 40, c.okSoft, c.okText), pop: true, from: Offset.zero),
                   ],
                 ),
                 padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
@@ -868,26 +814,26 @@ Widget _scene(BuildContext context, EmptyArt art) {
       );
     // A marks sheet types itself in.
     case EmptyArt.marks:
-      final rows = [('art.name_1'.tr, 18), ('art.name_2'.tr, 15), ('art.name_3'.tr, 19), ('art.name_4'.tr, 12)];
+      const names = [92.0, 116.0, 80.0, 104.0];
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          for (final (i, r) in rows.indexed)
+          for (final (i, n) in names.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: _card(
                 context,
                 Row(
                   children: [
-                    Expanded(child: Text(r.$1, style: t.chip)),
+                    _bar(context, n, color: c.ink),
+                    const Spacer(),
                     Container(
                       width: 48,
                       height: 28,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: c.paper2, borderRadius: BorderRadius.circular(AppRadius.sm)),
-                      child: _Count(1 + i, r.$2, t.chip),
+                      child: Beat(1 + i, _bar(context, 20, color: c.ink), pop: true, from: Offset.zero),
                     ),
-                    Text(' / 20', style: t.cap),
                   ],
                 ),
                 padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),

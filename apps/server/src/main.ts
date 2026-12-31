@@ -2,11 +2,11 @@ import 'reflect-metadata';
 import { AppModule, HubService, loadEnv as loadApiEnv } from '@tangent/api';
 import { ConsoleModule, loadEnv as loadConsoleEnv, prepareRegistry } from '@tangent/console-api';
 import { ApiExceptionFilter, fastifyOptions, registerHttp } from '@tangent/nest-kit';
-import { poolManagerFromEnv, Registry } from '@tangent/tenancy';
+import { poolManagerFromEnv, Registry, schoolOfHost } from '@tangent/tenancy';
 import { ConsoleLogger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { serveFrontends } from './static.js';
+import { schoolPages, serveFrontends } from './static.js';
 import { hostGate } from './host-gate.js';
 
 /**
@@ -34,12 +34,17 @@ app.useGlobalFilters(new ApiExceptionFilter());
 await registerHttp(app, apiEnv, () => app.get(HubService).hub.storageOrigins());
 // The console on its own address (CONSOLE_HOST), so the admin's address never carries the console's session (host-gate.ts).
 const consoleHost = process.env.CONSOLE_HOST?.trim() || undefined;
+// A school's admin at its own address (SCHOOL_DOMAIN, or its own domain): which school a host is, and the page made for it.
+const atSchool = (host: string) => schoolOfHost(host, [apiEnv.API_BASE_URL, consoleEnv.ADMIN_BASE_URL, consoleEnv.CONSOLE_URL, consoleHost, process.env.RENDER_EXTERNAL_URL]);
+const pages = schoolPages(apiShared.registry, consoleEnv.ADMIN_BASE_URL, atSchool);
 app.getHttpAdapter().getInstance().addHook('onRequest', async (req, reply) => {
-  const g = hostGate(req.host, req.url, consoleHost);
+  const g = hostGate(req.host, req.url, consoleHost, !!atSchool(req.host), consoleEnv.CONSOLE_URL);
   if ('redirect' in g) return reply.redirect(g.redirect, 308);
   if ('missing' in g) return reply.code(404).send({ code: 'not_found', message: 'That address does not exist.' });
+  const moved = await pages.moved(req.url);
+  if (moved) return reply.redirect(moved, 307);
 });
-const served = await serveFrontends(app);
+const served = await serveFrontends(app, pages);
 app.enableShutdownHooks();
 await app.listen(apiEnv.PORT, apiEnv.HOST);
 if (served.length) console.log(`Serving the admin and console from this process: ${served.join(' ')}`);

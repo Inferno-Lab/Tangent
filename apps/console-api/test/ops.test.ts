@@ -76,7 +76,7 @@ describe('cells', () => {
     expect((await h.c('GET', `/console/v1/schools/${school.id}/backups`, { token: t })).json.some((b: any) => /before moving/.test(b.takenBy))).toBe(true);
   }, 120_000);
   it('keeps a closed cell out of the new-school wizard', async () => {
-    const review = await h.c('POST', '/console/v1/wizard/review', { token: t, body: wizardPayload('nextschool', { placement: { target: 'local', cell: 'local-1', addressing: 'path', customDomain: '' } }) });
+    const review = await h.c('POST', '/console/v1/wizard/review', { token: t, body: wizardPayload('nextschool', { placement: { target: 'local', cell: 'local-1', customDomain: '' } }) });
     expect(review.json.problems.join(' ')).toMatch(/closed to new schools/);
     await h.c('PUT', '/console/v1/cells/local-1', { token: t, body: { accepting: true } });
   });

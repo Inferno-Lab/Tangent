@@ -81,7 +81,6 @@ class ResultsView extends GetView<ResultsController> {
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyArt: EmptyArt.results,
-            emptyHint: 'results.empty_hint',
             emptyTitle: 'results.none_title',
             emptyBody: 'results.none',
             child: Column(

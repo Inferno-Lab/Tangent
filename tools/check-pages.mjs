@@ -201,6 +201,27 @@ async function popups(page, url, deeper = false) {
 }
 
 const browser = await chromium.launch();
+/** A popup takes the page's scrollbar away: nothing under it may move. Read with real scrollbars, which every other load hides. */
+async function steady(list) {
+  const b = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  const out = [];
+  try {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 700 }, reducedMotion: 'reduce' });
+    await signInContext(ctx, ...sessions);
+    const page = await ctx.newPage();
+    for (const j of list) {
+      await page.goto(j.url, { waitUntil: 'networkidle' }).catch(() => undefined);
+      await page.evaluate(() => { document.body.style.minHeight = '300vh'; });
+      const at = () => page.evaluate(() => ['.mn', '.sb', '.mebtn'].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && `${s} ${r.left}+${r.width}`; }).join(', '));
+      const before = await at();
+      await page.keyboard.press('Control+k');
+      await page.waitForSelector('.scrim', { timeout: 5000 }).catch(() => out.push(`${j.name}: search did not open`));
+      const after = await at();
+      if (before !== after) out.push(`${j.name}: the page moves when a popup opens (${before} → ${after})`);
+    }
+  } finally { await b.close(); }
+  return out;
+}
 let problems = 0, scanned = 0, next = 0;
 async function worker() {
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
@@ -208,6 +229,9 @@ async function worker() {
   await signInContext(ctx, ...sessions);
   if (lang) await ctx.addInitScript((l) => { try { if (!localStorage.getItem('tangent.language')) localStorage.setItem('tangent.language', JSON.stringify({ lang: l, chosen: true })); } catch {} }, lang);
   const page = await ctx.newPage();
+  // A phone's or tablet's scrollbar floats over the page and takes no room; a computer's keeps its strip (nest.css, scrollbar-gutter).
+  // Not an init script: those run in frames too, and an email's sandboxed preview (the Test inbox) refuses any script.
+  page.on('domcontentloaded', () => page.evaluate(() => { if (innerWidth < 1024) document.documentElement.style.scrollbarGutter = 'auto'; }).catch(() => undefined));
   // A form saved empty on purpose (--errors) is refused, which is right; a server error never is.
   const refused = (e) => has('--errors') && (/^4\d\d (POST|PUT|PATCH) /.test(e) || /status of 4\d\d/.test(e));
   let errors = [];
@@ -286,5 +310,6 @@ if (val('--as')) {
 } else await round();
 await browser.close();
 const secs = Math.round((Date.now() - started) / 1000);
+for (const line of await steady([jobs.find((j) => j.name.startsWith('admin') && !/apply|nope/.test(j.name)), jobs.find((j) => j.name.startsWith('console'))].filter(Boolean))) { console.log(`✗ ${line}`); problems++; }
 console.log(`\n${problems ? `${problems} page views with problems` : 'All pages clean'}${SCANS.length ? `; ${scanned} with scan notes` : ''} (${loads} loads in ${secs}s)`);
 process.exit(problems || (has('--strict') && scanned) ? 1 : 0);

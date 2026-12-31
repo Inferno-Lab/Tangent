@@ -31,7 +31,7 @@ class SetPinView extends GetView<PinController> {
         children: [
           Text('pin.title_$step'.tr, style: context.type.h2),
           const SizedBox(height: 8),
-          Text('pin.body_$step'.tr, style: context.type.b),
+          if (step == 'new') Text('pin.body_new'.tr, style: context.type.b),
           const SizedBox(height: 20),
           Field(
             key: ValueKey(step),

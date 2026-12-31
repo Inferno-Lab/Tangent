@@ -5,7 +5,7 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 ## A screen
 
 1. **Controller** `lib/features/<feature>/controllers/<name>_controller.dart`: `class X extends GetxController with Loadable`; implement `load()` with `run(() async { … }, isEmpty: () => items.isEmpty)`. Derived values go in getters. Never build widgets here.
-2. **Screen** `screens/<name>_view.dart`: `GetView<X>` returning `Obx(() => PageFrame(children: [ViewStateView(state: …, emptyArt: …, emptyTitle: …, emptyBody: …, emptyHint: …, emptyActions: […], child: …)]))`. Read an observable inside the `Obx`.
+2. **Screen** `screens/<name>_view.dart`: `GetView<X>` returning `Obx(() => PageFrame(children: [ViewStateView(state: …, emptyArt: …, emptyTitle: …, emptyBody: …, emptyActions: […], child: …)]))`. Read an observable inside the `Obx`.
 3. **Binding** `bindings/<feature>_binding.dart`: `class XBinding extends Bindings` whose `dependencies()` is `Get.lazyPut(X.new, fenix: true)`. Tab screens bind in `ShellBinding`.
 4. **Route**: constant in `AppRoutes`, entry in `AppPages.pages` with `XBinding()`. Parts and sheets the screens share go in `widgets/`.
 5. **Copy**: keys in `en_redesign.dart`; use `'x.y'.tr` or `'x.y'.trp({'name': v})`.

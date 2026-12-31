@@ -35,6 +35,9 @@ class AppConfig {
   static String schoolLogoUrl = '';
   static String schoolLogoId = '';
 
+  /// The logo built into the school's own app (`assets/brand/logo.png`); empty in a build without one.
+  static String builtInLogoId = '';
+
   /// The splash screen (console: The app → Splash screen background): 'school', 'theme' or 'night' (black), its tagline and
   /// the line that says who made the app.
   static String splashGround = 'school';
@@ -59,8 +62,8 @@ class AppConfig {
   static bool askRole = false;
 
   static SignInRule signInFor(String role) => signIn[role] ?? const SignInRule();
-  static const version = '2.0.6';
-  static const build = 216;
+  static const version = '2.0.7';
+  static const build = 217;
 
   /// Feature switches. Off until the screen and the backend for it exist, so unfinished work
   /// never reaches families. A school's build profile can turn them on with --dart-define.

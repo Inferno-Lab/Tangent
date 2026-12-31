@@ -5,6 +5,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { adminPaths, consolePaths } from './lib/pages.mjs';
+import { totp } from '../packages/security/dist/index.js';
 import { consoleKey, liveToken, signInContext } from './dataset/session.mjs';
 import * as scans from './lib/scans.mjs';
 
@@ -44,7 +45,8 @@ await page.getByLabel('Contact name').fill('Mira Joshi');
 await page.getByLabel('Phone').fill('9820011223');
 await page.getByLabel('Email').fill('principal@banyanridge.in');
 await page.getByRole('button', { name: 'Continue' }).click();
-step('plan, branding, placement');
+step('plan, classes, branding, placement');
+await page.getByRole('button', { name: 'Continue' }).click();
 await page.getByRole('button', { name: 'Continue' }).click();
 await page.getByRole('button', { name: 'Continue' }).click();
 await page.getByRole('button', { name: 'Continue' }).click();
@@ -83,13 +85,10 @@ await ap.getByLabel('Email or phone number').fill('principal@banyanridge.in');
 await ap.locator('#lg-pw').fill(password);
 await ap.getByRole('button', { name: /^Sign in/ }).click();
 await ap.getByText('Verify and sign in').waitFor();
-// A real school sends the code by text; on the test track it lands in the console's inbox.
-await ap.waitForTimeout(600);
-const after = await (await fetch(`${API}/console/v1/sandbox?school=${slug}`, { headers: { authorization: `Bearer ${await liveToken(key)}` } })).json();
-const codeMsg = after.find((m) => /sign-in code/.test(m.body));
-const code = /(\d{6})/.exec(codeMsg?.body ?? '')?.[1];
-if (!code) throw new Error('No sign-in code reached the Test inbox.');
-await ap.getByLabel('6-digit code').fill(code);
+// Whoever runs a school signs in with an authenticator: the first sign-in shows its key, and nothing is sent.
+const secret = /\b[A-Z2-7]{4}(?:\s?[A-Z2-7]{4}){3,}\b/.exec(await ap.locator('body').innerText())?.[0].replace(/\s/g, '');
+if (!secret) throw new Error('No authenticator key on the first sign-in.');
+await ap.getByLabel('6-digit code').fill(totp(secret));
 await ap.waitForURL(`${ADMIN}/s/${slug}`, { timeout: 15000 }).catch(() => undefined);
 await ap.waitForTimeout(2500);
 ap.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));

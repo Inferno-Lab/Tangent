@@ -609,7 +609,6 @@ class TeacherClassesView extends GetView<TeacherHomeController> {
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyArt: EmptyArt.teacher,
-            emptyHint: 'teacher.no_classes_hint',
             emptyTitle: 'teacher.no_classes',
             emptyBody: 'teacher.no_classes_body',
             child: Column(
@@ -741,7 +740,8 @@ class _ClassCard extends StatelessWidget {
                         ].join(' · '),
                         style: context.type.cap,
                       ),
-                      if (rolls) ...[
+                      // A closed day has no roll to take.
+                      if (rolls && (taken != null || !isClosedDay(Clock.now()))) ...[
                         const SizedBox(height: 2),
                         Text(
                           taken == null

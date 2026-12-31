@@ -1,7 +1,7 @@
 name: tangent
 description: Tangent — a school app for students, parents, and teachers.
 publish_to: 'none'
-version: 2.0.6+216
+version: 2.0.7+217
 
 environment:
   sdk: ^3.11.5
@@ -42,6 +42,8 @@ flutter:
   assets:
     # The app's words in each language (the built-in English is in lib/core/translations).
     - assets/i18n/
+    # The school's brand and logo, put here when its own app is built (.github/workflows/mobile-build.yml), so its first start already wears them.
+    - assets/brand/
   fonts:
     - family: BricolageGrotesque
       fonts:

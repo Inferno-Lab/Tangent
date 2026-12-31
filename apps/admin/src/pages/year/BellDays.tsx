@@ -40,7 +40,7 @@ export function BellDays({ say, canEdit, open, onOpen, onClose }: { say: (m: str
   return (
     <section className="card">
       <div className="ch"><h2>{t('admin.bell_days.days_with_own_times')}</h2><small className="num">{own.length}</small></div>
-      {!own.length ? <EmptyNote icon="calendar" title={t('admin.bell_days.none_yet')} body={t('admin.bell_days.help')} /> : (
+      {!own.length ? <EmptyNote icon="calendar" title={t('admin.bell_days.none_yet')} /> : (
         <div className="vc">
           {own.map((d) => { const cls = b.classes.find((c) => c.id === d.classId)?.name; const n = b.times.filter((x) => x.day === d.day && (x.classId ?? '') === d.classId).length;
             return <div key={`${d.day}|${d.classId}`} className="sr" style={{ gridTemplateColumns: '44px minmax(0,1fr) auto' }}>

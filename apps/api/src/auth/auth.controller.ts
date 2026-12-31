@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import { catalogue } from '@tangent/tenancy';
-import { tx, ownWords, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type SplashGround, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
+import { tx, ownWords, readLists, APP_ROLE_KEYS, CodeRequest, ContactFinish, ContactStart, type SessionRow, DEFAULT_BRAND, appTokens, hueOf, LoginRequest, PasswordChange, readableOn, PinSet, USER_PREFS, UserPrefPut, RefreshRequest, ResetFinish, ResetStart, VerifyRequest, type EffectiveConfig, type LoginChallenge, type SchoolBrand, type SplashGround, type LoginResponse, type SessionUser, type TokenPair } from '@tangent/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError, Limiter, ZodPipe } from '@tangent/nest-kit';
 import { z } from 'zod';
@@ -9,7 +9,7 @@ const AppRoles = z.array(z.enum(APP_ROLE_KEYS));
 import { FilesService } from '../school/files.service.js';
 import { HubService } from '../school/hub.service.js';
 import { SettingsService } from '../school/support.js';
-import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { NoTenant, Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from './auth.service.js';
 import { Core, CurrentUser, Public } from './guards.js';
 
@@ -109,6 +109,7 @@ export class MeController {
     private readonly settings: SettingsService,
     private readonly files: FilesService,
     private readonly hubs: HubService,
+    private readonly tenants: TenantService,
   ) {}
 
   @Get('me')
@@ -166,6 +167,21 @@ export class MeController {
     }
     const words = Object.fromEntries(Object.keys(cfg.vocab).map((l) => [l, ownWords(l, cfg.vocab, l === 'en' ? {} : catalogue('ui', l).messages)]));
     return { ...cfg, words, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+  }
+
+  /** The school's logo as a browser's tab shows it: on a white tile, or its letters on its colour while it has none. */
+  @Public() @NoTenant() @Get('brand/icon/:school')
+  async icon(@Param('school') name: string, @Res() reply: FastifyReply): Promise<void> {
+    const t = await this.tenants.resolve(name.toLowerCase());
+    const { school } = await this.settings.effective(t);
+    const logo = await this.files.logoBytes(t);
+    const mime = logo?.[0] === 0x89 ? 'png' : 'jpeg';
+    const colour = /^#[0-9a-f]{6}$/i.test(school.color) ? school.color : DEFAULT_BRAND;
+    const letters = (school.logoText || school.shortName.slice(0, 1)).toUpperCase().slice(0, 3).replace(/[&<>"]/g, '');
+    const inside = logo ? `<rect width="64" height="64" fill="#fff"/><image width="64" height="64" href="data:image/${mime};base64,${logo.toString('base64')}"/>`
+      : `<rect width="64" height="64" fill="${colour}"/><text x="32" y="33" fill="${readableOn(colour)}" font-family="system-ui,sans-serif" font-weight="800" font-size="${[40, 40, 30, 23][letters.length]}" text-anchor="middle" dominant-baseline="central">${letters}</text>`;
+    reply.header('cache-control', 'public, max-age=600').type('image/svg+xml')
+      .send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath><g clip-path="url(#c)">${inside}</g></svg>`);
   }
 
   /** Branding for the sign-in page, before anyone has signed in. */

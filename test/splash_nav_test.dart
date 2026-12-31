@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat, PictureRecorder;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,11 +12,23 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/school_profile_service.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
+import 'package:tangent/core/widgets/ui/avatar.dart';
 import 'package:tangent/features/auth/controllers/splash_controller.dart';
 import 'package:tangent/features/auth/screens/onboarding_view.dart';
 import 'package:tangent/features/auth/screens/splash_view.dart';
 
 import 'support/harness.dart';
+
+/// The opening alone, which never goes on to the next page.
+class _Stays extends SplashController {
+  _Stays() {
+    known.value = true;
+  }
+
+  @override
+  // ignore: must_call_super
+  void onReady() {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +75,7 @@ void main() {
 
     setUp(() async {
       logos = 0;
-      brand = {'name': 'Advance World', 'tagline': 'Make your dreams come true', 'logoText': 'aw'};
+      brand = {'name': 'Lantern House', 'tagline': 'Make your dreams come true', 'logoText': 'lh'};
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((r) async {
         logos++;
@@ -82,6 +96,7 @@ void main() {
       addTearDown(tester.view.reset);
       await bootApp();
       SchoolProfileService.apply(brand);
+      Get.put<SplashController>(_Stays());
       await tester.pumpWidget(testApp(home: MediaQuery(data: MediaQueryData(size: size, textScaler: TextScaler.linear(text)), child: const SplashView())));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
@@ -89,16 +104,16 @@ void main() {
     }
 
     Color ground(WidgetTester tester) =>
-        tester.widget<ColoredBox>(find.descendant(of: find.byType(SplashView), matching: find.byType(ColoredBox)).first).color;
+        tester.widget<ColoredBox>(find.byKey(const ValueKey('ground'))).color;
 
     Future<void> end(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
     testWidgets('says the school’s name and tagline, with its letters while it has no logo', (tester) async {
       await show(tester);
-      expect(find.text('Advance World'), findsOneWidget);
+      expect(find.text('Lantern House'), findsOneWidget);
       expect(find.text('Make your dreams come true'), findsOneWidget);
       expect(find.text('Powered by Tangent'), findsOneWidget);
-      expect(find.text('AW'), findsOneWidget);
+      expect(find.text('LH'), findsOneWidget);
       expect(ground(tester), AppColors.light.brand, reason: 'a school that chose nothing, or a server that does not say, gets its own colour');
       await end(tester);
     });
@@ -150,6 +165,21 @@ void main() {
       await end(tester);
     });
 
+    testWidgets('a logo with a ground of its own fills the tile, any other stands on white', (tester) async {
+      Future<bool?> own(Color ground, {double wide = 40}) => tester.runAsync(() async {
+        final record = PictureRecorder();
+        final at = Canvas(record)..drawRect(Rect.fromLTWH(0, 0, wide, 40), Paint()..color = ground);
+        at.drawCircle(const Offset(20, 20), 12, Paint()..color = AppColors.light.brand);
+        final png = await (await record.endRecording().toImage(wide.toInt(), 40)).toByteData(format: ImageByteFormat.png);
+        return SchoolMark.hasOwnGround(MemoryImage(png!.buffer.asUint8List()));
+      });
+      expect(await own(AppColors.light.ink), isTrue);
+      expect(await own(AppColors.white), isFalse);
+      expect(await own(Colors.transparent), isFalse);
+      expect(await own(AppColors.light.ink, wide: 120), isFalse, reason: 'a wide one would be cut to a square');
+      expect(await tester.runAsync(() => SchoolMark.hasOwnGround(MemoryImage(Uint8List(3)))), isFalse, reason: 'a file that is no picture');
+    });
+
     testWidgets('a logo that cannot load leaves the letters', (tester) async {
       copies();
       brand
@@ -157,7 +187,7 @@ void main() {
         ..['logoId'] = 'fil_none';
       await show(tester);
       await settle(tester);
-      expect(find.text('AW'), findsOneWidget);
+      expect(find.text('LH'), findsOneWidget);
       await end(tester);
     });
   });

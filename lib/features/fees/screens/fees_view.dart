@@ -75,7 +75,6 @@ class _FeesViewState extends State<FeesView> {
             emptyTitle: 'fees.empty',
             emptyBody: 'fees.empty_body',
             emptyArt: EmptyArt.fees,
-            emptyHint: 'fees.empty_hint',
             emptyActions: [EmptyAction('common.ask_office', icon: PhosphorIconsRegular.lifebuoy, onTap: () => Get.toNamed<void>(AppRoutes.help))],
             child: controller.account == null ? const SizedBox.shrink() : const FeesBody(),
           ),

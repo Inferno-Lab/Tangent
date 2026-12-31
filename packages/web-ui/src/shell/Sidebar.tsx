@@ -149,7 +149,7 @@ const ENV_TONE: Record<string, string> = { Production: 'r', 'Test track': 'o', L
 export function WorkspaceHeader({ env }: { env: string }) {
   return (
     <div className="plate">
-      <span className="lg"><svg width="26" height="26" viewBox={MARK_VIEW_BOX} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={MARK_PATH} /></svg></span>
+      <span className="lg"><svg width="22" height="22" viewBox={MARK_VIEW_BOX} aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d={MARK_PATH} /></svg></span>
       <div><b>{t('ui.sidebar.tangent')}</b>{env && <div><span className={`env ${ENV_TONE[env] ?? 'r'}`}>{env}</span></div>}</div>
     </div>
   );

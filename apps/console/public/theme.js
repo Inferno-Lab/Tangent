@@ -3,5 +3,5 @@
 try {
   var t = localStorage.getItem('tangent.theme');
   document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  if (document.documentElement.dataset.theme === 'dark') document.documentElement.style.background = '#07060B';
+  if (document.documentElement.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#111113';
 } catch (e) {}

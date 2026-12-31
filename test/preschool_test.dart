@@ -113,7 +113,7 @@ void main() {
       expect(DriverStop.fromJson(const {'id': 's', 'name': 'Depot', 'pickup': '08:25', 'dropTime': ''}).timeFor('from'), '', reason: 'a morning time would mislead');
     });
 
-    // On a phone's first sign-in the driver read "No route is yours yet": the page had loaded before the school's list of
+    // On a phone's first sign-in the driver read "No route yet": the page had loaded before the school's list of
     // features came, took the van for switched off, and never looked again.
     test('a page that opened before the school’s setup came loads again when it does', () async {
       await signIn(UserRole.driver);
@@ -175,7 +175,7 @@ void main() {
 
       await signIn(UserRole.parent);
       expect((await early.learning(child)).topics.map((t) => t.title), contains(topic.title));
-      if (filled) expect((await early.daily(child)).days.first.note, 'Sang for everyone.');
+      if (filled) expect((await early.daily(child)).days.firstWhere((d) => d.date == today).note, 'Sang for everyone.', reason: 'the day it was written for, whichever day it is at the school');
       final cards = await early.progress(child);
       expect(cards.cards, hasLength(1));
       expect(cards.cards.first.groups.expand((g) => g.skills).every((s) => s.level.isNotEmpty), isTrue);

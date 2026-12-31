@@ -7,12 +7,14 @@ import './controls.css';
 import './polish.css';
 
 export * from './theme';
+export * from './schoolTab';
 export * from './icons';
 export * from './Icon';
 export * from './digits';
 export * from './shell/Shell';
 export * from './shell/Sidebar';
 export * from './TangentIcon';
+export * from './tangent-mark';
 export * from './login/LoginPage';
 export * from './tints';
 export * from './rowFill';

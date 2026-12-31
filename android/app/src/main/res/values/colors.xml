@@ -4,4 +4,5 @@
     <color name="tangent_ink">#111111</color>
     <!-- The dark theme is AMOLED black. -->
     <color name="tangent_night">#000000</color>
+    <color name="launch_ground">@color/tangent_chalk</color>
 </resources>

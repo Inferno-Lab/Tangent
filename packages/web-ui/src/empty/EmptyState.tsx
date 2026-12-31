@@ -16,8 +16,11 @@ const SPECTRUM = SPECTRUM_COLOURS.map((c) => `.sp-${c}{--c:var(--sp-${c}-c);--cs
 // is the one empty-page size (--es-min, empty.css), its composition in the middle, whatever its board drew.
 // A board's own min-height (380 to 460px) gives way to it; a split-panel scene (a side list beside the words) stretches to it.
 const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line);min-height:var(--es-min)!important;display:flex;flex-direction:column;justify-content:center}.es>.lay[style*="padding:0"]{flex:1}.es>.lay[style*="padding:0"]>.sc:first-child{padding-top:36px!important}';
-const EXAMPLE = '.es{position:relative}.exch{position:absolute;top:5px;inset-inline-start:22px;z-index:3;font:700 11px/1 var(--fb);letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--s1);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}';
-const HOST = SPECTRUM + CARD + EXAMPLE + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--fade:var(--t1) var(--es)}.hue{--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2);background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
+// The picture says nothing in words: a name or a figure in it read as the school's own records. Each piece of text is drawn as a soft
+// bar as wide as the word, in the word's own colour, and a counting figure as a short one.
+const BARS =
+  '.wd,.sc .ct{display:inline-block;vertical-align:middle;max-width:100%;height:min(.62em,20px);line-height:1;border-radius:1em;overflow:hidden;white-space:nowrap;background:currentColor;-webkit-text-fill-color:transparent;opacity:.16}.sc .ct{width:2ch}.sc .ct::after{content:none}.av .wd{display:none}.sc .kv{align-items:center}.sc .c{min-width:0}.sc .c>small{max-width:100%}.sc .per,.sc>.hd{min-width:0}.sc .bub{max-width:85%}';
+const HOST = SPECTRUM + CARD + BARS + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--fade:var(--t1) var(--es)}.hue{--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2);background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
   // On a phone the picture stacks over the words and shrinks to the card (the boards drew only the wide layout; a four-column picture
   // ran out of the card's right edge on Flags, Billing, Requests and Certificates).
   '.lay,.lay>*{min-width:0}@media (max-width:760px){.lay{grid-template-columns:minmax(0,1fr)!important;padding:28px 20px!important;gap:24px!important}.sc{max-width:100%;overflow:hidden}.sc [style*="repeat(4,"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sc [style*="repeat(6,"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}.sc .c b{overflow-wrap:anywhere}}' +
@@ -38,14 +41,17 @@ export function EmptyState({ scene, onAction, onLink, label, onClose }: { scene:
     const el = host.current!;
     const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${SCENE_CSS}${HOST}</style><div class="hue${onLink ? '' : ' nolink'}${onAction ? '' : ' noact'}">${SCENES[scene]}</div>`;
-    // The picture shows invented names and figures: labelled so, and out of a screen reader's way (the words beside it say it all).
-    const pic = root.querySelector('.sc');
-    if (pic) {
-      pic.setAttribute('aria-hidden', 'true');
-      const tag = document.createElement('span');
-      tag.className = 'exch';
-      tag.textContent = t('ui.empty_state.example');
-      (root.querySelector('.es') ?? pic).prepend(tag);
+    root.querySelector('.sc')?.setAttribute('aria-hidden', 'true');
+    const text = document.createTreeWalker(root.querySelector('.es')!, NodeFilter.SHOW_TEXT), drawn: Text[] = [];
+    while (text.nextNode()) {
+      const n = text.currentNode as Text;
+      if (n.data.trim() && !n.parentElement!.closest('.ew,.acts,.ct')) drawn.push(n);
+    }
+    for (const n of drawn) {
+      const bar = document.createElement('span');
+      bar.className = 'wd';
+      n.replaceWith(bar);
+      bar.append(n.data.trim());
     }
     // The board's words, in the reader's language (a line break in the heading stays one).
     const spot = { h: '.ew h2', p: '.ew p', b: '.acts .btn', l: '.acts .lk' } as const;

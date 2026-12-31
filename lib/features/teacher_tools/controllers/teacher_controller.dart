@@ -10,7 +10,6 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
-import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -83,12 +82,11 @@ class TeacherHomeController extends GetxController with Loadable {
       classes = [for (final t in taught) t.schoolClass];
       AppColors.setTeacherClasses([for (final c in classes) (id: c.id, name: c.label)]);
       own = classes.where((c) => c.classTeacherId == teacherId).firstOrNull;
-      final key = weekdayKey(Clock.now());
       final periods = <TeacherPeriod>[];
       grading = [];
       for (final t in taught) {
         final c = t.schoolClass;
-        final day = t.timetable.where((d) => d.day == key).firstOrNull;
+        final day = dayOn(t.timetable, Clock.now());
         for (final p in day?.periods ?? const <PeriodSlot>[]) {
           if (p.teacherId == teacherId) periods.add(TeacherPeriod(p, c));
         }
