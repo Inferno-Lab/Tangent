@@ -5,6 +5,7 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import type { z } from 'zod';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { keep } from './approval-text.js';
 import { ownHead } from './billing.js';
 import { appParent, appStaff, familiesOf, kidOf, type Actor } from './early-years.js';
 import { FamilyService } from './family.service.js';
@@ -70,7 +71,8 @@ export class DaycareService {
     const r = await t.pool.query("update daycare_bookings set status = $2, note = case when $3 <> '' then $3 else note end where id = $1 and status = 'asked'", [id, b.yes ? 'on' : 'declined', b.note]);
     if (!r.rowCount) throw new ApiError('conflict', tx('This was already answered.'));
     await this.audit.record(t, { actorId: who.id, actorName: who.name, action: 'daycare.answered', entity: 'student', entityId: was.studentId, detail: { yes: b.yes } });
-    await this.messenger.notify(t, 'daycare.answered', (await familiesOf(t, [was.studentId])).map((f) => ({ to: f.to, email: f.email, vars: { student: f.student, plan: was.planName, answer: () => (b.yes ? tx('booked from {date}', { date: fmtDate(was.from, 'day') }) : tx('there is no place. {why}', { why: b.note })) } })));
+    const plan = (await this.plans(t)).find((p) => p.key === was.plan);
+    await this.messenger.notify(t, 'daycare.answered', (await familiesOf(t, [was.studentId])).map((f) => ({ to: f.to, email: f.email, vars: { student: f.student, plan: () => (plan ? itemName(plan) : was.plan), answer: () => (b.yes ? tx('booked from {date}', { date: fmtDate(was.from, 'day') }) : tx('there is no place. {why}', { why: b.note })) } })));
     return this.one(t, id);
   }
 
@@ -168,7 +170,7 @@ export class DaycareService {
       for (const l of due) {
         const inv = newId('inv'), full = await this.settings.billed(t, 'daycare', l.left);
         amount += full;
-        await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'daycare',$3,$4,$5)", [inv, l.studentId, tx('Daycare, {month}', { month: fmtDate(`${b.month}-01`, 'month') }).slice(0, 80), full, b.dueOn]);
+        await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'daycare',$3,$4,$5)", [inv, l.studentId, keep('daycareFee', { month: fmtDate(`${b.month}-01`, 'month', 'en') }).slice(0, 80), full, b.dueOn]);
         await client.query('insert into daycare_bills (id, student_id, month, amount, invoice_id, by_id, by_name) values ($1,$2,$3,$4,$5,$6,$7)', [newId('dbl'), l.studentId, b.month, l.left, inv, who.id, who.name]);
       }
       await client.query('commit');

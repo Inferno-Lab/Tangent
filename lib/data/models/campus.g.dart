@@ -287,11 +287,23 @@ BusContact _$BusContactFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$BusContactToJson(BusContact instance) =>
     <String, dynamic>{'name': instance.name, 'phone': instance.phone};
 
+BusPlace _$BusPlaceFromJson(Map<String, dynamic> json) => BusPlace(
+  lat: (json['lat'] as num).toDouble(),
+  lng: (json['lng'] as num).toDouble(),
+);
+
+Map<String, dynamic> _$BusPlaceToJson(BusPlace instance) => <String, dynamic>{
+  'lat': instance.lat,
+  'lng': instance.lng,
+};
+
 BusStop _$BusStopFromJson(Map<String, dynamic> json) => BusStop(
   name: json['name'] as String,
   time: json['time'] as String,
   reached: json['reached'] as bool? ?? false,
   isMine: json['isMine'] as bool? ?? false,
+  lat: (json['lat'] as num?)?.toDouble(),
+  lng: (json['lng'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$BusStopToJson(BusStop instance) => <String, dynamic>{
@@ -299,6 +311,8 @@ Map<String, dynamic> _$BusStopToJson(BusStop instance) => <String, dynamic>{
   'time': instance.time,
   'reached': instance.reached,
   'isMine': instance.isMine,
+  'lat': ?instance.lat,
+  'lng': ?instance.lng,
 };
 
 TransportInfo _$TransportInfoFromJson(Map<String, dynamic> json) =>
@@ -321,6 +335,10 @@ TransportInfo _$TransportInfoFromJson(Map<String, dynamic> json) =>
           ? null
           : DateTime.parse(json['lastSeen'] as String),
       rides: json['rides'] as String? ?? '',
+      routeId: json['routeId'] as String?,
+      bus: json['bus'] == null
+          ? null
+          : BusPlace.fromJson(json['bus'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$TransportInfoToJson(TransportInfo instance) =>
@@ -336,6 +354,8 @@ Map<String, dynamic> _$TransportInfoToJson(TransportInfo instance) =>
       'running': instance.running,
       'live': instance.live,
       'lastSeen': ?instance.lastSeen?.toIso8601String(),
+      'routeId': ?instance.routeId,
+      'bus': ?instance.bus?.toJson(),
       'rides': instance.rides,
     };
 

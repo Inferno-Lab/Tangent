@@ -3,10 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { dashboardPieces } from '@tangent/config-engine';
 import { useRouterState } from '@tanstack/react-router';
 import { Dock, MoreSheet, Presence, SchoolHeader, SearchDialog, Sidebar, tintFor, useTheme, useHue, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
-import type { ShellData } from '@tangent/contracts';
 import { activeNav, adminNav, shortcutTargets } from './nav';
 import { Face } from './kit';
 import { useApp } from './context';
+import { keptShell } from './client';
 import { tx } from '@tangent/contracts';
 
 /** What every page shares: the theme, the menu, the shortcuts and the search box. Called once, by the signed-in layout. */
@@ -15,9 +15,8 @@ export function useChrome() { const { api, base, slug, user, go, signOut } = use
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const active = activeNav(base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname);
   // The last menu this browser saw for the school stands in while the real one loads, so the menu does not jump on arrival.
-  const shellKey = `tangent.admin.${slug}.shell`;
-  const shell = useQuery({ queryKey: ['shell'], queryFn: api.shell, staleTime: 30_000, placeholderData: () => { try { return (JSON.parse(localStorage.getItem(shellKey) ?? 'null') as ShellData | null) ?? undefined; } catch { return undefined; } } });
-  useEffect(() => { if (shell.data && !shell.isPlaceholderData) try { localStorage.setItem(shellKey, JSON.stringify(shell.data)); } catch { /* storage can be blocked */ } }, [shell.data, shell.isPlaceholderData, shellKey]);
+  const shell = useQuery({ queryKey: ['shell'], queryFn: api.shell, staleTime: 30_000, placeholderData: () => keptShell.read(slug) });
+  useEffect(() => { if (shell.data && !shell.isPlaceholderData) keptShell.write(slug, shell.data); }, [shell.data, shell.isPlaceholderData, slug]);
   const [open, setOpen] = useState(false);
   // "Search" on the not-found page lands here with ?search=1: open the box, and take the flag out of the address.
   useEffect(() => { const u = new URL(window.location.href);

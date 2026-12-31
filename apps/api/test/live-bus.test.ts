@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { connect } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { StreamService, type LiveEvent } from '../src/school/stream.service.js';
+import { alongRoute } from '../src/school/transport.service.js';
 import { TenantService } from '../src/tenancy/tenant.js';
 import { startHarness, type Harness } from './harness.js';
 
@@ -57,6 +58,22 @@ async function hears(userId: string, run: () => Promise<unknown>): Promise<LiveE
   off();
   return got.filter((e) => e.type !== 'config');
 }
+
+describe('how far along its stops the bus is', () => {
+  // Four stops a kilometre or so apart on one road; the third has no place yet.
+  const stops = [73.8, 73.81, null, 73.83].map((lng, i) => ({ id: `s${i}`, lat: lng && 18.5, lng }));
+  const reached = (lng: number) => [...alongRoute(stops, { lat: 18.5001, lng })!.reached];
+  it('counts the stops behind it, and those with no place between them', () => {
+    expect(reached(73.795), 'on its way to the first').toEqual([]);
+    expect(reached(73.8)).toEqual(['s0']);
+    expect(reached(73.805)).toEqual(['s0']);
+    expect(reached(73.81)).toEqual(['s0', 's1']);
+    expect(reached(73.82)).toEqual(['s0', 's1']);
+    expect(reached(73.83)).toEqual(['s0', 's1', 's2', 's3']);
+    expect(alongRoute(stops, { lat: 18.5, lng: 73.805 })!.progress).toBeCloseTo(0.25);
+    expect(alongRoute(stops.slice(0, 1), HERE), 'one stop is no road').toBeNull();
+  });
+});
 
 describe('the live bus over a WebSocket', () => {
   it('sends the office every move the driver’s phone sends, and the trip starting and ending', async () => {

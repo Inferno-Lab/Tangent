@@ -6,6 +6,7 @@ import { runReport, type ReportWords } from './report-engine.js';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { maskPhone } from '@tangent/security';
 import type { TenantCtx } from '../tenancy/tenant.js';
+import { approvalText, feeTitle, said } from './approval-text.js';
 import { AuditService, Messenger, SettingsService, type MessageVars } from './support.js';
 import { YearResultsService, outcomes } from './year-results.service.js';
 import { LearningService } from './learning.service.js';
@@ -65,7 +66,7 @@ export class OfficeService {
     ]);
     const s = sum.rows[0]!;
     return {
-      items: page.rows.map((r) => ({ id: r.id, studentId: r.student_id, studentName: r.student_name, className: r.class_name, head: r.head, title: r.title, amount: r.amount, waived: r.waived, paid: r.paid, outstanding: r.outstanding, dueOn: r.due_on, status: r.status })),
+      items: page.rows.map((r) => ({ id: r.id, studentId: r.student_id, studentName: r.student_name, className: r.class_name, head: r.head, title: feeTitle(r.title), amount: r.amount, waived: r.waived, paid: r.paid, outstanding: r.outstanding, dueOn: r.due_on, status: r.status })),
       total: Number(s.n), page: q.page, limit: q.limit,
       summary: { count: Number(s.n), billed: Number(s.billed), collected: Number(s.collected), outstanding: Number(s.outstanding) },
     };
@@ -85,7 +86,7 @@ export class OfficeService {
       t.pool.query<{ n: string }>(`select count(distinct p.receipt_no) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentId: r.student_id, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentId: r.student_id, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : feeTitle(r.title), amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: said(r.cancel_reason ?? ''), status: r.status, bank: r.bank })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }
@@ -121,7 +122,7 @@ export class OfficeService {
     };
     const yesNo = fixed({ yes: tx('Yes'), no: tx('No') });
     const category = named(await v<ListItem[]>('fees.categories'));
-    const words: ReportWords = { category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo, read: yesNo };
+    const words: ReportWords = { fee: feeTitle, fineNote: said, typeName: (v) => tx(v), category, gender: named(await v<ListItem[]>('lists.genders')), overdue: yesNo, absent: yesNo, late: yesNo, read: yesNo };
     if (source === 'students') { const grades = gradeChoices((await t.pool.query<{ grade: number; name: string; section: string }>('select grade, name, section from classes order by grade, name')).rows); words.grade = (g) => grades.find((x) => String(x.value) === g)?.name ?? g; }
     if (source === 'students') words.status = fixed({ active: tx('At school'), left: tx('Left') });
     if (source === 'payments') { words.method = named(await v<PaymentMethod[]>('fees.paymentMethods')); words.status = fixed({ cleared: tx('Cleared'), pending: tx('Waiting'), bounced: tx('Bounced') }); }
@@ -586,7 +587,7 @@ export class OfficeService {
       if (!res.rows.length) continue;
       const cols = Object.keys(res.rows[0]);
       out.push({ name, title: name, notes: [[r.subject_name, fmtDate(schoolToday(), 'long')].filter(Boolean).join(' · ')], money: cols.flatMap((c, i) => (cash.has(c) ? [i] : [])),
-        rows: [cols.map((c) => label[c] ?? c), ...res.rows.map((row) => cols.map((c) => cell(row[c], c)))] });
+        rows: [cols.map((c) => label[c] ?? c), ...res.rows.map((r) => ({ ...r, ...('subtitle' in r ? approvalText({ kind: 'leave', ...r }) : typeof r.title === 'string' ? { title: said(r.title) } : {}) })).map((row) => cols.map((c) => cell(row[c], c)))] });
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'privacy.exported', entity: 'data_request', entityId: id, detail: { files: out.length } });
     const none = tx('The school keeps nothing else about this person.');

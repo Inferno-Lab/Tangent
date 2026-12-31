@@ -10,7 +10,7 @@ import { studentValues } from './student-values.js';
 import { keep } from './approval-text.js';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { ENV, type Env } from '../env.js';
-import { requestLanguage, schoolSite } from '@tangent/tenancy';
+import { requestLanguage, schoolContext, schoolSite } from '@tangent/tenancy';
 import { signLink } from '@tangent/integrations';
 import type { DocLink } from './hooks.controller.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
@@ -88,7 +88,7 @@ export class CertificatesService implements OnModuleInit {
         }
         const first = c.duplicate ? (await client.query('select f.number, f.body, f.issued_at from certificates x join certificates f on f.id = x.copy_of where x.id = $1', [id])).rows[0] as { number: string; body: string; issued_at: Date } : null;
         if (first) {
-          const words = `${first.body}\n\n${tx('Duplicate, issued on {day}. The first was issued on {first}.', { day: fmtDate(schoolToday(), 'long'), first: fmtDate(first.issued_at, 'long') })}`;
+          const words = await this.written(t, async () => `${first.body}\n\n${tx('Duplicate, issued on {day}. The first was issued on {first}.', { day: fmtDate(schoolToday(), 'long'), first: fmtDate(first.issued_at, 'long') })}`);
           await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, first.number, words, by.id || null]);
           return;
         }
@@ -101,7 +101,7 @@ export class CertificatesService implements OnModuleInit {
         const ay = ((await client.query('select label from academic_years where current limit 1')).rows[0] as { label?: string } | undefined)?.label ?? '';
         // A certificate undone and issued again keeps its number.
         const number = c.number ?? (await nextNumber(client as never, { pattern, start: 1, day: schoolToday(), ay, table: 'certificates', column: 'number' }));
-        const body = fillCertificate(type?.text ?? '', { ...(await this.fill(t, c, type?.text ?? '', client as never)), number });
+        const body = await this.written(t, async () => fillCertificate(type?.text ?? '', { ...(await this.fill(t, c, type?.text ?? '', client as never)), number }));
         await client.query("update certificates set state = 'issued', number = $2, body = $3, issued_at = now(), issued_by = $4 where id = $1 and state = 'pending'", [id, number, body, by.id || null]);
       },
       tell: async (t, r, status) => {
@@ -110,11 +110,11 @@ export class CertificatesService implements OnModuleInit {
         if (status === 'approved' && (r.payload as Asked).left) {
           await this.audit.record(t, { actorId: null, actorName: c.issuedBy ?? c.requestedBy, action: 'student.left', entity: 'student', entityId: c.studentId, detail: { ...(r.payload as Asked).leaving, certificate: c.number } });
         }
-        if (status === 'approved') await this.tell(t, c.studentId, 'certificate.ready', { type: c.typeName, student: c.studentName });
+        if (status === 'approved') await this.tell(t, c, 'certificate.ready', { student: c.studentName });
         // A declined request is told with the reason the decider gave.
         if (status === 'rejected') {
           const note = (await t.pool.query<{ decision_note: string }>('select decision_note from approvals where id = $1', [r.id])).rows[0]?.decision_note ?? '';
-          await this.tell(t, c.studentId, 'certificate.declined', { type: c.typeName, student: c.studentName, note });
+          await this.tell(t, c, 'certificate.declined', { student: c.studentName, note });
         }
       },
     });
@@ -179,6 +179,11 @@ export class CertificatesService implements OnModuleInit {
   }
 
   /** The values a certificate's words are filled with: anything a student document prints (read in the same step that marks a student as left). */
+  /** An issued certificate keeps its words for good: its dates are in the school's language, not in that of whoever approved it. */
+  private async written<T>(t: TenantCtx, fn: () => Promise<T>): Promise<T> {
+    return schoolContext.run({ ...schoolContext.getStore(), lang: await this.settings.value<string>(t, 'school.language', 'en') }, fn);
+  }
+
   private async fill(t: TenantCtx, c: CertificateRow, text: string, db: Pick<TenantCtx['pool'], 'query'>): Promise<Record<string, string>> {
     const v = await studentValues(db as never, await this.settings.settingsOf(t), c.studentId, new Set(placeholdersIn(text)));
     if (!v.student) throw notFound(tx('That student'));
@@ -265,14 +270,15 @@ export class CertificatesService implements OnModuleInit {
     await t.pool.query("update certificates set state = 'revoked', note = $2 where id = $1", [id, note.trim().slice(0, 200)]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'certificate.revoked', entity: 'certificate', entityId: id, detail: { number: c.number, note } });
     // The family holding it hears it no longer stands, and why.
-    await this.tell(t, c.studentId, 'certificate.revoked', { type: c.typeName, student: c.studentName, number: c.number ?? '', note: note.trim() });
+    await this.tell(t, c, 'certificate.revoked', { student: c.studentName, number: c.number ?? '', note: note.trim() });
     return this.one(t, id);
   }
 
-  private async tell(t: TenantCtx, studentId: string, key: string, vars: Record<string, string>): Promise<void> {
+  private async tell(t: TenantCtx, c: CertificateRow, key: string, vars: Record<string, string>): Promise<void> {
+    const type = (await t.pool.query<{ n: string }>('select type_name n from certificates where id = $1', [c.id])).rows[0]?.n ?? c.typeName;
     const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(
-      'select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [studentId])).rows;
-    await this.messenger.notify(t, key, fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars })));
+      'select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = $1 and sg.gets_messages', [c.studentId])).rows;
+    await this.messenger.notify(t, key, fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { ...vars, type: () => tx(type) } })));
   }
 
   async pdf(t: TenantCtx, id: string, children: string[] | null): Promise<{ name: string; data: Buffer }> {

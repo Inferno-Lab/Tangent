@@ -1,6 +1,7 @@
 import { newId } from '@tangent/db';
 import { billParts, concessionOn, fmtDate, roundMoney, schoolToday, tx, type Concession, type FeePlan } from '@tangent/contracts';
 import { ApiError } from '@tangent/nest-kit';
+import { cataloguedLanguages } from '@tangent/tenancy';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import type { SettingsService } from './support.js';
 
@@ -48,7 +49,7 @@ async function rules(t: TenantCtx, settings: SettingsService) {
  * year's bill of the same name does not count as this year's; one typed or moved in with no fee behind it counts when it is this year's.
  */
 async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { studentId?: string; from?: string } = {}): Promise<number> {
-  const r = await rules(t, settings);
+  const r = await rules(t, settings), lang = await settings.value<string>(t, 'school.language', 'en');
   let n = 0;
   for (const fee of fees) {
     const { rows } = await t.pool.query<{ id: string }>(`select s.id from fee_structures f join students s on ($2::text is null or s.id = $2) join classes c on c.id = s.class_id where f.id = $1 and ${FOR}`, [fee.id, o.studentId ?? null]);
@@ -61,7 +62,10 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
       // A fee charged at admission is due when the student joins, never before.
       if (fee.at_joining && o.from && p.dueOn < o.from) p.dueOn = o.from;
       else if (o.from && p.dueOn < o.from) continue;
-      const title = p.title.replaceAll('{ay}', fee.label ?? '').replaceAll('{month}', fmtDate(p.dueOn, 'month'));
+      // The month is in the school's language, and a bill named in another one counts as this one: by title alone, billing again in
+      // another language charged the family twice.
+      const named = (lang: string) => p.title.replaceAll('{ay}', fee.label ?? '').replaceAll('{month}', fmtDate(p.dueOn, 'month', lang));
+      const title = named(lang), known = p.title.includes('{month}') ? [title, ...['en', ...cataloguedLanguages('text')].map(named)] : [title];
       const full = await settings.billed(t, fee.head, p.amount);
       const lines = [...who.values()].map((s) => {
         const c = concessionOn(r.list, s, r.heads.get(fee.head) ?? { key: fee.head, concession: false }, full, r.together);
@@ -71,9 +75,9 @@ async function bill(t: TenantCtx, settings: SettingsService, fees: Fee[], o: { s
       const done = await t.pool.query(
         `insert into fee_invoices (id, student_id, head, title, amount, due_on, structure_id, full_amount, concession)
          select x.id, x.student, $2, $3, x.amount, $4, $5, x."full", x.concession from jsonb_to_recordset($1::jsonb) as x(id text, student text, amount numeric, "full" numeric, concession text)
-         where not exists (select 1 from fee_invoices i left join fee_structures o on o.id = i.structure_id where i.student_id = x.student and lower(i.title) = lower($3)
+         where not exists (select 1 from fee_invoices i left join fee_structures o on o.id = i.structure_id where i.student_id = x.student and lower(i.title) in (select lower(x) from unnest($8::text[]) x)
            and case when o.id is null then i.due_on >= $6::date - 60 else o.year_id is not distinct from $7 end)`,
-        [JSON.stringify(lines), fee.head, title, p.dueOn, fee.id, fee.starts_on ?? '1970-03-02', fee.year_id]);
+        [JSON.stringify(lines), fee.head, title, p.dueOn, fee.id, fee.starts_on ?? '1970-03-02', fee.year_id, known]);
       n += done.rowCount ?? 0;
     }
   }

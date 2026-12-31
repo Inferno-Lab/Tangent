@@ -6,6 +6,7 @@ import 'package:tangent/core/services/connectivity_service.dart';
 import 'package:tangent/core/services/error_reporter.dart';
 import 'package:tangent/core/services/session_bus.dart';
 import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/toast.dart';
 
@@ -16,6 +17,9 @@ mixin Loadable on GetxController {
   bool get watchRevision => true;
 
   Future<void> load();
+
+  /// The language of what the screen shows: words the server wrote in another one do not stay up.
+  String? _shownIn;
 
   final _watches = <Worker>[];
 
@@ -40,10 +44,12 @@ mixin Loadable on GetxController {
   }) async {
     // What the screen shows already (a list, or the friendly empty page) stays up while it reloads, and when the reload
     // fails: the person keeps reading and hears of the failure in a toast. Only a first load that fails shows the error page.
-    final shown = state.value == ViewState.success || state.value == ViewState.empty;
+    final lang = AppLocale.code;
+    final shown = _shownIn == lang && (state.value == ViewState.success || state.value == ViewState.empty);
     if (!shown) state.value = ViewState.loading;
     try {
       await body();
+      _shownIn = lang;
       final next = (isEmpty?.call() ?? false) ? ViewState.empty : ViewState.success;
       // Screens rebuild on `state`; a reload that ends where it started (success again) must still tell them, or
       // an approval showed its toast while the list kept the old row until the page was opened again.

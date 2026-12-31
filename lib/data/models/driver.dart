@@ -67,13 +67,15 @@ class TripSession {
 }
 
 class DriverStop {
-  const DriverStop({required this.id, required this.name, required this.time, required this.riders, this.dropTime = ''});
+  const DriverStop({required this.id, required this.name, required this.time, required this.riders, this.dropTime = '', this.lat, this.lng});
 
   factory DriverStop.fromJson(Map<String, dynamic> j) => DriverStop(
     id: j['id'] as String,
     name: j['name'] as String? ?? '',
     time: j['pickup'] as String? ?? j['time'] as String? ?? '',
     dropTime: j['dropTime'] as String? ?? '',
+    lat: (j['lat'] as num?)?.toDouble(),
+    lng: (j['lng'] as num?)?.toDouble(),
     riders: [for (final r in (j['riders'] is List ? j['riders'] as List : const [])) Rider.fromJson(Map<String, dynamic>.from(r as Map))],
   );
 
@@ -82,6 +84,10 @@ class DriverStop {
   final String time;
   final String dropTime;
   final List<Rider> riders;
+
+  /// Where it is, once the office has placed it on the map.
+  final double? lat;
+  final double? lng;
 
   /// When the bus is here going that way: the pick-up time to school, the drop time home (empty when the school gave none).
   String timeFor(String way) => way == 'from' ? dropTime : time;

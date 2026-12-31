@@ -6,10 +6,12 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/language_packs.dart';
+import 'package:tangent/core/services/school_profile_service.dart';
 import 'package:tangent/core/services/session_bus.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/core/theme/app_colors.dart';
+import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
@@ -299,38 +301,49 @@ abstract final class SchoolConfig {
     applyRole(role);
   }
 
-  static const _cacheKey = 'school.config';
+  /// The set-up names the school's lists (attendance marks, leave reasons, notice categories) in the reader's language, so each
+  /// language has its own copy: one kept in Hindi under every language put Hindi marks on an English roll call.
+  static Future<Map<String, dynamic>?> _kept(String lang) async {
+    final saved = await Get.find<StorageService>().readCache('school.config.$lang');
+    return saved == null ? null : Map<String, dynamic>.from(jsonDecode(saved) as Map);
+  }
 
-  /// Before the first frame: the sample school's config, or the copy saved at the last start, so the app opens laid out.
+  /// Before the first frame: the copy saved at the last start, so the app opens laid out.
   static Future<void> restore() async {
-    final saved = await Get.find<StorageService>().readCache(_cacheKey);
-    if (saved != null) await _apply(Map<String, dynamic>.from(jsonDecode(saved) as Map));
+    final saved = await _kept(AppLocale.code);
+    if (saved != null) await use(saved);
   }
 
   static Future<void> load() async {
-    Map<String, dynamic>? json;
-    try {
-      // One quiet retry for a blip (a phone waking, a lift between floors) before saying anything.
-      json = await _fetch().catchError((Object _) => Future<Map<String, dynamic>>.delayed(const Duration(seconds: 3), _fetch));
-      await Get.find<StorageService>().writeCache(_cacheKey, jsonEncode(json));
-      stale.value = false;
-    } on Object {
-      final saved = await Get.find<StorageService>().readCache(_cacheKey);
-      if (saved != null) json = Map<String, dynamic>.from(jsonDecode(saved) as Map);
-      stale.value = true;
-    }
-    if (json == null) return;
-    await _apply(json);
+    final lang = AppLocale.code;
+    // One quiet retry for a blip (a phone waking, a lift between floors) before saying anything.
+    final json = await read(lang, again: true);
+    // Changed while it was asked: the change brought its own copy, in the language the person reads now.
+    if (json != null && lang == AppLocale.code) await use(json);
   }
 
-  static Future<Map<String, dynamic>> _fetch() async => Map<String, dynamic>.from(await Get.find<RemoteDataSource>().get('/v1/config') as Map);
+  /// The set-up in [lang] from the school, else the phone's copy in that language; null with neither.
+  static Future<Map<String, dynamic>?> read(String lang, {bool again = false}) async {
+    Future<Map<String, dynamic>> ask() async => Map<String, dynamic>.from(await Get.find<RemoteDataSource>().get('/v1/config', language: lang) as Map);
+    try {
+      final json = await (again ? ask().catchError((Object _) => Future<Map<String, dynamic>>.delayed(const Duration(seconds: 3), ask)) : ask());
+      await Get.find<StorageService>().writeCache('school.config.$lang', jsonEncode(json));
+      stale.value = false;
+      return json;
+    } on Object {
+      stale.value = true;
+      return _kept(lang);
+    }
+  }
 
-  static Future<void> _apply(Map<String, dynamic> json) async {
+  /// Lays the app out from [json], in the language the app reads in.
+  static Future<void> use(Map<String, dynamic> json) async {
     _json = json;
     payByUpi = _json['payBy'] == 'upi';
     LanguagePacks.useWords(json['words']);
     // One school name for every screen: the config's, also where the sign-in's brand load did not run (offline, a deep link).
     if (schoolName.trim().isNotEmpty) AppConfig.schoolName = schoolName.trim();
+    SchoolProfileService.applyPrivacy(json['privacy']);
     final names = json['subjects'];
     AppColors.setSchoolSubjects(names is Map ? {for (final e in names.entries) '${e.key}': '${e.value}'} : const {});
     _settings = Map<String, dynamic>.from((json['settings'] as Map?) ?? const {});

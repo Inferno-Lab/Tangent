@@ -7,20 +7,19 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
-import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
-import 'package:tangent/core/widgets/route_map.dart';
 import 'package:tangent/core/widgets/states.dart';
+import 'package:tangent/core/widgets/street_map.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/features/transport/controllers/transport_controller.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// Bus: painted map with the bus as a glass bubble, then the stops sheet.
+/// Bus: the street map with the bus moving on it, then the stops sheet.
 class TransportView extends GetView<TransportController> {
   const TransportView({super.key});
 
@@ -54,7 +53,8 @@ class TransportView extends GetView<TransportController> {
       // Without live tracking (console: Transport → Live bus tracking), and whenever the bus is not sharing where it is (no trip
       // now, or no signal), the family sees the route and its timetable, never a map that would look live.
       final tracked = SchoolConfig.hasFeature('transport.liveBus');
-      if (!tracked || !route.live) {
+      final bus = controller.bus.value;
+      if (!tracked || !route.live || bus == null) {
         return PageFrame(
           leading: const BackGlass(),
           onRefresh: controller.load,
@@ -72,10 +72,8 @@ class TransportView extends GetView<TransportController> {
         backgroundColor: c.chalk,
         body: LayoutBuilder(
           builder: (context, box) {
-            // The map is drawn at 390 wide and scales with the screen; the
-            // sheet always keeps at least 45% of the height.
-            final scale = box.maxWidth / 390;
-            final mapH = math.min(470 * scale, box.maxHeight * .55);
+            // The sheet always keeps at least 45% of the height.
+            final mapH = math.min<double>(470, box.maxHeight * .55);
             return Stack(
               children: [
                 Positioned(
@@ -83,15 +81,16 @@ class TransportView extends GetView<TransportController> {
                   right: 0,
                   top: 0,
                   height: mapH,
-                  // The map is light in every look.
-                  child: BarsOver(
-                    ink: AppColors.light.ink,
-                    child: RouteMap(
-                      label: 'transport.map_label'.trp({'route': route.routeName}),
-                      stops: [for (final s in route.stops) MapStop(name: s.name, time: s.time, reached: s.reached, mine: s.isMine)],
-                      progress: route.progress,
-                      bus: const _BusBubble(),
-                    ),
+                  child: StreetMap(
+                    label: 'transport.map_label'.trp({'route': route.routeName}),
+                    pins: [
+                      for (final s in route.stops)
+                        if ((s.lat, s.lng) case (final lat?, final lng?)) MapPin((lat: lat, lng: lng), mine: s.isMine, done: s.reached),
+                    ],
+                    bus: (lat: bus.lat, lng: bus.lng),
+                    follow: true,
+                    // The bar above and the sheet's rounded edge below.
+                    inset: EdgeInsets.only(top: inset.top + 56, bottom: 24),
                   ),
                 ),
                 Positioned(
@@ -121,19 +120,16 @@ class TransportView extends GetView<TransportController> {
                           ],
                         ),
                       ),
+                      // As wide as the way back, so the name stays in the middle.
                       const Spacer(),
-                      GlassIconButton(
-                        icon: PhosphorIconsRegular.crosshair,
-                        label: 'transport.centre'.tr,
-                        onTap: () => _BusBubble.nudge.value++,
-                      ),
+                      const SizedBox.square(dimension: 44),
                     ],
                   ),
                 ),
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: mapH - 26,
+                  top: mapH - 24,
                   bottom: 0,
                   child: _StopsSheet(route: route, controller: controller),
                 ),
@@ -144,83 +140,6 @@ class TransportView extends GetView<TransportController> {
       );
     });
   }
-}
-
-class _BusBubble extends StatefulWidget {
-  const _BusBubble();
-
-  /// Bumped by "Centre on bus" to make the bubble bounce where it is.
-  static final nudge = 0.obs;
-
-  @override
-  State<_BusBubble> createState() => _BusBubbleState();
-}
-
-class _BusBubbleState extends State<_BusBubble> with TickerProviderStateMixin {
-  late final _ride = AnimationController(vsync: this, duration: const Duration(seconds: 3));
-  late final _pop = AnimationController(vsync: this, duration: AppMotion.t4, value: 1);
-  late final Worker _worker;
-
-  @override
-  void initState() {
-    super.initState();
-    _worker = ever(_BusBubble.nudge, (_) => _pop.forward(from: 0));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      _ride.value = 0;
-    } else if (!_ride.isAnimating) {
-      _ride.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _worker.dispose();
-    _ride.dispose();
-    _pop.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([_ride, _pop]),
-    builder: (context, child) {
-      final t = kEase.transform(_ride.value);
-      final pop = 1 + .18 * math.sin(math.pi * _pop.value) * (1 - _pop.value);
-      return Transform.translate(
-        offset: Offset(10 * t, -8 * t),
-        child: Transform.scale(scale: pop, child: child),
-      );
-    },
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.light.ink.withValues(alpha: .5),
-            blurRadius: 26,
-            spreadRadius: -8,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Glass(
-        width: 64,
-        height: 64,
-        radius: 999,
-        kind: GlassKind.lens,
-        shadow: false,
-        // The map is drawn in light colours in every theme, so the bubble and its ink are the light theme's too (a
-        // theme-coloured bubble was black on black in dark mode).
-        tint: AppColors.light.paper,
-        child: Icon(PhosphorIconsBold.bus, color: AppColors.light.ink, size: 24),
-      ),
-    ),
-  );
 }
 
 class _StopsSheet extends StatelessWidget {

@@ -130,7 +130,7 @@ class _ShellViewState extends State<ShellView> {
                         children: [
                           GlassRail(items: items, index: index, onChanged: controller.go),
                           const SizedBox(height: 12),
-                          const GlassAccountButton(onTap: _account, size: 64, named: false),
+                          const GlassAccountButton(onTap: _account, size: 76, named: false),
                         ],
                       ),
                     ),

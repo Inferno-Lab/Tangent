@@ -62,8 +62,8 @@ class AppConfig {
   static bool askRole = false;
 
   static SignInRule signInFor(String role) => signIn[role] ?? const SignInRule();
-  static const version = '2.0.7';
-  static const build = 217;
+  static const version = '2.0.9';
+  static const build = 219;
 
   /// Feature switches. Off until the screen and the backend for it exist, so unfinished work
   /// never reaches families. A school's build profile can turn them on with --dart-define.

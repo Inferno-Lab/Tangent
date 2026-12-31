@@ -3,7 +3,7 @@ import { nextNumber, commitImport, newId, previewImport, xlsx } from '@tangent/d
 import { signInSteps, fmtDate, importKind, listLabel, type AttendanceMarkDef, schoolInstant, addDays, dayLabel, initials, schoolToday, type AssignFee, type AttendanceStatus, type ContactReveal, type FeeStatus, type ImportResult, type MessageRequest, type GuardianRow, type GuardiansPut, type Paged, type StudentCreate, type StudentDetail, type StudentPatch, type StudentQuery, type StudentFilter, type StudentRow, type StudentSummary, type StudentViews, type ListItem, listKey, tx, addressProblems, joinAddress, type AddressFormat, composeName, type ContactChannel, type LeavingKind, type StudentLeaveInput, checkCustom, shownFields, type CustomFieldsSetting, type CustomValues, presentSql, attendancePct, papersHeld, itemName, type StudentPaper } from '@tangent/contracts';
 import { maskPhone } from '@tangent/security';
 import { ApiError, notFound } from '@tangent/nest-kit';
-import { keep, leaveWhen } from './approval-text.js';
+import { feeTitle, keep, leaveWhen } from './approval-text.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, checkLeaveClash, daySql } from './support.js';
 import { LearningService } from './learning.service.js';
@@ -280,7 +280,7 @@ export class StudentsService {
     const methods = await this.settings.value<{ key: string; name: string }[]>(t, 'fees.paymentMethods', []);
     const out: StudentDetail['recentActivity'] = [];
     const p = fees ? pay.rows[0] : undefined;
-    if (p) out.push({ id: p.id, at: p.at.toISOString(), label: tx('{title} paid by {method}', { title: p.title, method: listLabel(methods, p.method) }), sub: p.receipt_no, tone: 'g' });
+    if (p) out.push({ id: p.id, at: p.at.toISOString(), label: tx('{title} paid by {method}', { title: feeTitle(p.title), method: listLabel(methods, p.method) }), sub: p.receipt_no, tone: 'g' });
     const h = hw.rows[0];
     if (h) out.push({ id: h.id, at: h.at.toISOString(), label: tx('Handed in “{title}”', { title: h.title }), sub: '', tone: 'v' });
     const a = att.rows[0];

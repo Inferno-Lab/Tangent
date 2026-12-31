@@ -150,7 +150,8 @@ export class DiaryService {
       const fam = (await t.pool.query<{ phone: string | null; email: string | null }>(
         `select distinct g.phone, g.email from students s join student_guardians sg on sg.student_id = s.id and sg.gets_messages join guardians g on g.id = sg.guardian_id
          where s.class_id = $1 and s.status = 'active'`, [b.classId])).rows;
-      await this.messenger.notify(t, 'diary.entry', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { class: row.className, kind: row.kindName, text: b.text.slice(0, 120) } })));
+      const kinds = await this.kinds(t);
+      await this.messenger.notify(t, 'diary.entry', fam.filter((f) => f.phone || f.email).map((f) => ({ to: f.phone ?? '', email: f.email, vars: { class: row.className, kind: () => listLabel(kinds, row.kind), text: b.text.slice(0, 120) } })));
     }
     return row;
   }

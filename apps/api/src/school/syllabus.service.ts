@@ -6,7 +6,7 @@ import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
-import { keep } from './approval-text.js';
+import { keep, said } from './approval-text.js';
 import { appStaff, filesOf } from './early-years.js';
 import { FamilyService } from './family.service.js';
 import { FilesService } from './files.service.js';
@@ -62,7 +62,7 @@ export class SyllabusService implements OnModuleInit {
       `select subject_id "subjectId", state, note from syllabus_plans where class_id = $1 and year_id = ${YEAR}`, [classId])).rows;
     const raw = (await t.pool.query<Raw>(`${SELECT} where x.class_id = $1 and x.year_id = ${YEAR} order by ${ORDER}`, [classId])).rows;
     const all = who.permissions.includes('syllabus.write') || who.permissions.includes('classes.all') || !(await this.approving(t));
-    return { topics: await this.rows(t, all ? raw : raw.filter((r) => plans.some((p) => p.subjectId === r.subject_id && p.state === 'approved'))), plans };
+    return { topics: await this.rows(t, all ? raw : raw.filter((r) => plans.some((p) => p.subjectId === r.subject_id && p.state === 'approved'))), plans: plans.map((p) => ({ ...p, note: said(p.note) })) };
   }
 
   /** How far each class is in each subject, for the classes this person sees. */

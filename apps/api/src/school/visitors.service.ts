@@ -255,7 +255,8 @@ export class VisitorsService implements OnModuleInit {
   private async tellHost(t: TenantCtx, id: string): Promise<void> {
     const v = await this.vrow(t, await this.visitor(t, id));
     const h = v.hostId ? (await t.pool.query<{ phone: string | null; email: string | null }>('select phone, email from users where id = $1', [v.hostId])).rows[0] : null;
-    if (h && (h.phone || h.email)) await this.messenger.notify(t, 'visitor.arrived', [{ to: h.phone ?? '', email: h.email, vars: { visitor: v.name, purpose: v.purposeName } }]);
+    const purposes = await this.list(t, 'visitors.purposes', DEFAULT_VISITOR_PURPOSES);
+    if (h && (h.phone || h.email)) await this.messenger.notify(t, 'visitor.arrived', [{ to: h.phone ?? '', email: h.email, vars: { visitor: v.name, purpose: () => listLabel(purposes, v.purpose) } }]);
   }
 
   private async sendPass(t: TenantCtx, id: string): Promise<void> {

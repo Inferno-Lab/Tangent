@@ -4,7 +4,7 @@ import { fmtMoney, IMPORT_KINDS, ImportInput, type ImportRunRow, ReadinessMark, 
 import { commitImport, exportAll, listBatches, newId, pg, previewImport, readTable, templateXlsx, undoBatch } from '@tangent/db';
 import { ApiError, ZodPipe, alert, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
-import type { Registry } from '@tangent/tenancy';
+import { importsSaid, type Registry } from '@tangent/tenancy';
 import { Actions } from './actions.js';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
 import { ENV, type Env } from './env.js';
@@ -77,7 +77,7 @@ export class Migration implements OnModuleInit {
     const s = await this.school(id);
     return this.with(id, async (pool) => {
       const [batches, uploads, students, staff, staffInvited, classes, year, orphans, families, invited, signed, dues] = await Promise.all([
-        listBatches(pool), this.uploads(pool),
+        listBatches(pool).then(importsSaid), this.uploads(pool),
         n(pool, "select count(*) n from students where status = 'active'"), n(pool, "select count(*) n from users where kind = 'staff' and status = 'active'"),
         n(pool, "select count(*) n from users where kind = 'staff' and status = 'active' and (invited_at is not null or password_hash is not null)"),
         n(pool, 'select count(*) n from classes'), n(pool, 'select count(*) n from academic_years where current'),
@@ -200,7 +200,7 @@ export class Migration implements OnModuleInit {
       await pool.query("update import_uploads set status = 'new', batch_id = null where batch_id = $1", [batchId]);
       await this.db.pool.query('update schools set students_count = $2 where id = $1', [id, await n(pool, "select count(*) n from students where status = 'active'")]);
       await this.db.audit(by, 'import.undone', 'school', id, { batchId });
-      return listBatches(pool);
+      return importsSaid(await listBatches(pool));
     });
   }
 

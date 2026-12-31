@@ -8,6 +8,7 @@
 import { generatePreschool } from './preschool.mjs';
 import { generateSchool } from './school.mjs';
 import { asUpload } from './build.mjs';
+import { placeStops } from './places.mjs';
 import { API, STAFF_PASSWORD, authenticatorCode, call, codeIn, consoleSignIn, familySignIn, fromApp, newMessage, saveManifest, setPassword, staffSignIn } from './session.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
@@ -107,6 +108,8 @@ if (coordinator?.looksAfter) {
   const who = (await call('/v1/staff', { token: head, school: s.slug })).find((x) => x.email === coordinator.email);
   await call(`/v1/staff/${who.id}`, { method: 'PATCH', body: { looksAfter: [coordinator.looksAfter] }, token: head, school: s.slug });
 }
+// Whoever looks after the buses puts the stops on the map; a small school's principal does it.
+await placeStops({ token: manifest.people.transport ? (await staffSignIn(s.slug, manifest.people.transport)).accessToken : head, school: s.slug });
 
 // ── A few days of school life after moving in ─────────────────────────────────────────────────────────────────────
 // What files do not bring (homework set, the diary, a notice, a family's leave request, a colleague's leave, a visitor

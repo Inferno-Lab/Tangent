@@ -6,6 +6,7 @@ import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
 import { CurrentUser, Public, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { keep, said } from './approval-text.js';
 import { FamilyService } from './family.service.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
 
@@ -79,7 +80,7 @@ export class FormsService {
     const form = await this.one(t, id);
     const { rows } = await t.pool.query<{ id: string; by_name: string; student: string | null; answers: FormResponseRow['answers']; created_at: Date }>(
       'select r.id, r.by_name, s.name student, r.answers, r.created_at from form_responses r left join students s on s.id = r.student_id where r.form_id = $1 order by r.created_at desc limit 5000', [id]);
-    return { form, rows: rows.map((r) => ({ id: r.id, by: r.by_name, studentName: r.student, answers: r.answers, createdAt: r.created_at.toISOString() })) };
+    return { form, rows: rows.map((r) => ({ id: r.id, by: said(r.by_name), studentName: r.student, answers: r.answers, createdAt: r.created_at.toISOString() })) };
   }
 
   /** The answers as a spreadsheet: who, for which child, when, then a column a question. */
@@ -147,7 +148,7 @@ export class FormsService {
     if (recent >= 10) throw new ApiError('rate_limited', tx('Too many answers from here. Try again in an hour.'), { retryAfter: 3600 });
     const { values, errors } = checkAnswers(f, b.answers);
     if (Object.keys(errors).length) throw new ApiError('validation', Object.values(errors)[0]!, { fields: errors });
-    await t.pool.query('insert into form_responses (id, form_id, by_name, answers, from_hash) values ($1,$2,$3,$4,$5)', [newId('frs'), f.id, tx('By link'), JSON.stringify(values), hash]);
+    await t.pool.query('insert into form_responses (id, form_id, by_name, answers, from_hash) values ($1,$2,$3,$4,$5)', [newId('frs'), f.id, keep('byLink'), JSON.stringify(values), hash]);
     return { ok: true };
   }
 }

@@ -392,6 +392,15 @@ describe('the languages a pack offers', () => {
   });
 });
 
+describe('what the browser keeps', () => {
+  // The admin's menu came from its last visit whatever language that was in: a Hindi menu on an English page.
+  it('holds the server’s words by language, in one place', () => {
+    const kept = hits(apps, /\b(local|session)Storage\b/, (_, f) => !/app[\\/]client\.ts$|LoginRoute\.tsx$/.test(f));
+    expect(kept, 'keep it in app/client.ts, by language (keptShell)').toEqual([]);
+    expect(read(path.join(root, 'apps/admin/src/app/client.ts'))).toMatch(/shellKey = .*\$\{textLang\(\)\}/);
+  });
+});
+
 describe('the console in English only', () => {
   const consoleSrc = apps.filter((f) => /[\\/]apps[\\/]console[\\/]/.test(f));
 

@@ -3,6 +3,7 @@ import { DDC_NUMBER, addDays, codeForms, fmtMoney, listKey, schoolToday, type Li
 import { newId, type Job } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
+import { keep, said } from './approval-text.js';
 import { HubService } from './hub.service.js';
 import { ownHead } from './billing.js';
 import { AuditService, Messenger, SettingsService } from './support.js';
@@ -136,7 +137,7 @@ export class LibraryService implements OnModuleInit {
       await client.query('commit');
     } catch (e) { await client.query('rollback'); throw e; } finally { client.release(); }
     if (b.status === 'withdrawn' && c.status === 'shelf' && !Number((await t.pool.query<{ copies: number }>('select copies from library_books where id = $1', [c.book_id])).rows[0]?.copies)) {
-      await this.dropQueue(t, c.book_id, tx('The library no longer has a copy.'));
+      await this.dropQueue(t, c.book_id, 'noCopyLeft');
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'library.copy', entity: 'book', entityId: c.book_id, detail: { accession: c.accession, condition: b.condition, status: b.status, why: b.why } });
     return (await this.copies(t, c.book_id)).find((x) => x.id === id)!;
@@ -168,7 +169,7 @@ export class LibraryService implements OnModuleInit {
       const own = loanRules(rules, { staff: !l.student_id, grade: l.grade ?? null }, l.item_type ?? null);
       const fine = lateFine(rules, late, own.finePerDay);
       return { id: l.id, bookId: l.book_id, title: l.title, studentId: l.student_id, staffUserId: l.staff_user_id, student: l.student, className: l.class_name, issuedOn: l.issued, dueOn: l.due, returnedOn: l.returned,
-        fine: l.returned ? Number(l.fine) : fine, overdueDays: late, maxRenewals: own.maxRenewals, renewals: l.renewals ?? 0, outcome: l.outcome ?? 'returned', fineNote: l.fine_note ?? '', billed: !!l.fine_invoice_id,
+        fine: l.returned ? Number(l.fine) : fine, overdueDays: late, maxRenewals: own.maxRenewals, renewals: l.renewals ?? 0, outcome: l.outcome ?? 'returned', fineNote: said(l.fine_note ?? ''), billed: !!l.fine_invoice_id,
         copyId: l.copy_id ?? null, accession: l.accession, price: Number(l.price) };
     });
   }
@@ -215,7 +216,7 @@ export class LibraryService implements OnModuleInit {
 
   async deleteBook(t: TenantCtx, user: User, id: string): Promise<void> {
     if ((await t.pool.query('select 1 from library_loans where book_id = $1 and returned_on is null', [id])).rowCount) throw new ApiError('conflict', 'Copies of this book are out. Take them back first.');
-    await this.dropQueue(t, id, tx('The book was taken out of the library.'));
+    await this.dropQueue(t, id, 'bookRemoved');
     await t.pool.query('update library_loans set book_id = null where book_id = $1', [id]);
     const r = await t.pool.query('delete from library_books where id = $1 returning title', [id]);
     if (!r.rowCount) throw notFound('That book');
@@ -267,9 +268,9 @@ export class LibraryService implements OnModuleInit {
       await ownHead(t.pool, 'library');
       invoiceId = newId('inv');
       await t.pool.query('insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,$3,$4,$5,$6)',
-        [invoiceId, l.student_id, 'library', (b.outcome === 'lost' ? tx('Lost book: {title}', { title: l.title }) : b.outcome === 'damaged' ? tx('Damaged book: {title}', { title: l.title }) : tx('Library fine: {title}', { title: l.title })).slice(0, 80), await this.settings.billed(t, 'library', fine), addDays(today, 14)]);
+        [invoiceId, l.student_id, 'library', (b.outcome === 'lost' ? keep('lostBook', { title: l.title }) : b.outcome === 'damaged' ? keep('damagedBook', { title: l.title }) : keep('libraryFine', { title: l.title })).slice(0, 80), await this.settings.billed(t, 'library', fine), addDays(today, 14)]);
     }
-    const note = fine === 0 ? '' : b.fine === 'waive' ? tx('Waived: {reason}', { reason: b.reason ?? '' }) : b.fine === 'paid' || !invoiceId ? tx('Paid at the desk') : tx('Added to the fees');
+    const note = fine === 0 ? '' : b.fine === 'waive' ? keep('fineWaived', { reason: b.reason ?? '' }) : b.fine === 'paid' || !invoiceId ? keep('paidAtDesk') : keep('addedToFees');
     await t.pool.query('update library_loans set returned_on = $2, fine = $3, outcome = $4, fine_note = $5, fine_invoice_id = $6 where id = $1', [loanId, today, fine, b.outcome, note, invoiceId]);
     // A damaged copy says so; a lost one is out of the library, one copy fewer on the shelf.
     if (l.copy_id && b.outcome !== 'returned') {
@@ -279,7 +280,7 @@ export class LibraryService implements OnModuleInit {
     if (b.outcome === 'lost' && l.book_id) {
       const left = (await t.pool.query<{ copies: number }>('update library_books set copies = greatest(copies - 1, 0) where id = $1 returning copies', [l.book_id])).rows[0];
       // The last copy gone: nobody in its queue will ever get one, so they are told now.
-      if (left && left.copies === 0) await this.dropQueue(t, l.book_id, tx('The library no longer has a copy.'));
+      if (left && left.copies === 0) await this.dropQueue(t, l.book_id, 'noCopyLeft');
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: `library.${b.outcome}`, entity: 'loan', entityId: loanId, detail: { fine, note } });
     if (l.book_id && b.outcome !== 'lost') {
@@ -348,14 +349,14 @@ export class LibraryService implements OnModuleInit {
       const who = (await t.pool.query<{ phone: string | null; email: string | null; student: string; title: string }>(
         `select g.phone, g.email, s.name student, b.title from students s join library_books b on b.id = $2 join student_guardians sg on sg.student_id = s.id and sg.gets_messages
          join guardians g on g.id = sg.guardian_id where s.id = $1`, [r.rows[0]!.student_id, r.rows[0]!.book_id])).rows;
-      await this.messenger.notify(t, 'library.cancelled', who.filter((w) => w.phone || w.email).map((w) => ({ to: w.phone ?? '', email: w.email, vars: { student: w.student, title: w.title, reason } })));
+      await this.messenger.notify(t, 'library.cancelled', who.filter((w) => w.phone || w.email).map((w) => ({ to: w.phone ?? '', email: w.email, vars: { student: w.student, title: w.title, reason: () => said(reason) } })));
     }
   }
 
   /** Cancels every open reservation of a title, telling each family why. */
-  private async dropQueue(t: TenantCtx, bookId: string, reason: string): Promise<void> {
+  private async dropQueue(t: TenantCtx, bookId: string, why: 'noCopyLeft' | 'bookRemoved'): Promise<void> {
     const open = (await t.pool.query<{ id: string }>("select id from library_reservations where book_id = $1 and status in ('waiting','ready')", [bookId])).rows;
-    for (const r of open) await this.cancelReservation(t, r.id, null, reason);
+    for (const r of open) await this.cancelReservation(t, r.id, null, keep(why));
   }
 
   /** A family renews a loan once more, by the loan period, if nobody is waiting for the book. */

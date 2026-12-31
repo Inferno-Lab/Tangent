@@ -52,18 +52,35 @@ class ThemeService extends GetxService {
     await _storage.write(StorageKeys.reduceMotion, value);
   }
 
-  Future<void> setLocale(Locale value) async {
+  /// The language on its way, while the phone gets the school's words in it.
+  final turningTo = RxnString();
+
+  /// Reads the app in [value] from now on; false when it could not be. The app's words and the school's (its list names, its
+  /// privacy notice) change together: signed in, both have to be on the phone first, or one screen would read in two languages.
+  Future<bool> setLocale(Locale value) async {
+    final code = value.languageCode;
+    Map<String, dynamic>? school;
+    if (Get.isRegistered<AuthService>() && Get.find<AuthService>().isLoggedIn) {
+      turningTo.value = code;
+      final (speaks, setup) = await (LanguagePacks.refresh(code), SchoolConfig.read(code)).wait;
+      // Another language was picked meanwhile: that one is on its way.
+      if (turningTo.value != code) return true;
+      turningTo.value = null;
+      if (!speaks || setup == null) return false;
+      school = setup;
+    }
+    AppLocale.apply(code);
     locale.value = value;
-    AppLocale.apply(value.languageCode);
-    await _storage.write(StorageKeys.locale, value.languageCode);
-    LanguagePacks.restore(value.languageCode);
+    await _storage.write(StorageKeys.locale, code);
+    LanguagePacks.restore(code);
+    if (school != null) await SchoolConfig.use(school);
     if (!Get.testMode) {
       unawaited(Get.updateLocale(value));
-      unawaited(LanguagePacks.refresh(value.languageCode));
-      unawaited(LanguagePacks.remember(value.languageCode));
-      // What the server wrote (list names, dates) is fetched again in the new language.
-      if (Get.isRegistered<AuthService>() && Get.find<AuthService>().isLoggedIn) unawaited(SchoolConfig.load().then((_) => Get.find<SessionBus>().bump()));
+      if (school == null) unawaited(LanguagePacks.refresh(code));
     }
+    // What the open screens show from the server (names, dates, statuses) is asked for again in the new language.
+    if (school != null && Get.isRegistered<SessionBus>()) Get.find<SessionBus>().bump();
+    return true;
   }
 
   Future<void> setNotify({bool? homework, bool? fees}) async {

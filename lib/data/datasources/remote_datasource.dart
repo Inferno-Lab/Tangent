@@ -8,8 +8,8 @@ class RemoteDataSource {
 
   final ApiClient client;
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      client.get(path, query: query);
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, String? language}) =>
+      client.get(path, query: query, language: language);
 
   /// What [read] answers, or [none] where the school does not have the module (or `module.feature`) [of]. A screen that draws on
   /// several modules (Home, Academics) then opens with those that are on, instead of failing with the one that is off.

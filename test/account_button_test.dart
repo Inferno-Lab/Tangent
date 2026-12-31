@@ -56,7 +56,7 @@ void main() {
     await open(tester, UserRole.parent, const Size(360, 640));
     final dock = tester.getRect(find.byType(GlassDock)), me = tester.getRect(button);
     expect(me.center.dy, dock.center.dy);
-    expect(me.height, lessThan(dock.height), reason: 'a little smaller than the bar it stands beside');
+    expect(me.height, dock.height, reason: 'as tall as the bar: any less and it looks small beside the tabs');
     expect(me.left, greaterThan(dock.right));
     expect(me.right, lessThanOrEqualTo(360));
     final shell = Get.find<ShellController>();

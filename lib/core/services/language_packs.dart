@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -21,20 +22,22 @@ abstract final class LanguagePacks {
     if (kept != null) _use(lang, kept);
   }
 
-  /// The newest pack, then kept for next time; a failure keeps what the phone has.
-  static Future<void> refresh(String lang) async {
-    if (lang == 'en') return;
+  /// The newest pack, then kept for next time; a failure keeps what the phone has. Whether the app can speak [lang] now.
+  static Future<bool> refresh(String lang) async {
+    if (lang == 'en') return true;
     try {
       final Object? fresh = Get.isRegistered<RemoteDataSource>() ? await Get.find<RemoteDataSource>().get('/v1/i18n/app/$lang') : null;
-      if (fresh is! Map) return;
+      if (fresh is! Map) return _texts.containsKey(lang);
       final pack = Map<String, dynamic>.from(fresh);
       _use(lang, pack);
       await Get.find<StorageService>().write(_key(lang), pack);
       if (Get.locale?.languageCode == lang) await Get.forceAppUpdate();
     } on Object {
-      // Offline, or no pack for this language yet: the kept one (or English) stays.
+      // Offline: the kept one stays.
+      restore(lang);
     }
-    await _font(lang);
+    unawaited(_font(lang));
+    return _texts.containsKey(lang);
   }
 
   static final _loaded = <String>{};

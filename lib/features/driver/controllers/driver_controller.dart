@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
+import 'package:tangent/core/widgets/street_map.dart' show Place;
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/driver.dart';
@@ -14,12 +15,27 @@ import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// Whether this phone can say where it is: not known yet, yes, it must be asked, only the phone's settings can allow it, the
+/// phone's location is off, or it knows only roughly.
+enum Gps { unknown, on, ask, blocked, off, rough }
+
 /// The bus driver's day: start a trip, the phone shares where the bus is until it ends, each child is marked on and off.
 class DriverController extends GetxController with Loadable {
   final routes = <DriverRoute>[].obs;
   final busy = false.obs;
+
+  /// Where this phone is, and where it has been on the trip under way: the driver's own map. It leaves the phone only on a trip.
+  final here = Rxn<Position>();
+  final trail = <Place>[].obs;
+  final gps = Gps.unknown.obs;
+
   StreamSubscription<Position>? _gps;
+  AppLifecycleListener? _life;
+
+  /// The trip the phone is watching for (null: only for the driver's own map).
+  String? _for;
   DateTime _sent = DateTime(2000);
+  Position? _sentAt;
   bool _asking = false;
   bool _sending = false;
   String? _refused;
@@ -27,7 +43,15 @@ class DriverController extends GetxController with Loadable {
   DriverRepository get _repo => Get.find<DriverRepository>();
 
   @override
+  void onInit() {
+    super.onInit();
+    // Back from the phone's settings with location turned on: it starts by itself.
+    _life = AppLifecycleListener(onResume: () => unawaited(_watch()));
+  }
+
+  @override
   void onClose() {
+    _life?.dispose();
     unawaited(_gps?.cancel());
     if (_gps != null) _repo.hangUp();
     super.onClose();
@@ -38,6 +62,10 @@ class DriverController extends GetxController with Loadable {
 
   /// Who hears about the bus, in the words the driver reads: the office alone where families see nothing of it, or nobody.
   String get _where => SchoolConfig.busShown == 'live' ? '' : (SchoolConfig.busShared ? '_office' : '_none');
+
+  /// What the driver reads under the map: who sees the bus on this trip, or that nobody does before one.
+  String get seenBy => !SchoolConfig.busShared ? 'driver.seen_none' : (_running == null ? 'driver.seen_you' : 'driver.seen$_where');
+  String? get _running => routes.map((r) => r.running).whereType<BusTrip>().firstOrNull?.id;
   String get _late => SchoolConfig.busShown == 'none' ? '_office' : '';
   String get endBody => 'driver.end_body$_where';
   String get lateSend => 'driver.late_send$_late';
@@ -48,8 +76,7 @@ class DriverController extends GetxController with Loadable {
     if (off) return routes.clear();
     routes.assignAll(await _repo.day());
     // A trip still running (the app was closed mid-trip) keeps sharing where the bus is.
-    final running = routes.map((r) => r.running).whereType<BusTrip>().firstOrNull;
-    if (running != null) unawaited(_share(running.id));
+    unawaited(_watch());
   }, isEmpty: () => routes.isEmpty);
 
   /// The trip it is time for on this route: the last whose time has come (the first before any has); without the school's
@@ -75,6 +102,7 @@ class DriverController extends GetxController with Loadable {
   Future<void> call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone));
 
   Future<void> start(DriverRoute route) => _act(() async {
+    trail.clear();
     await _repo.start(routeId: route.id, kind: sessionNow(route).key);
     // It shares where the bus is once it sees the trip running; marking a child never waits for the phone's location question.
     await load();
@@ -84,6 +112,7 @@ class DriverController extends GetxController with Loadable {
     await _repo.end(tripId);
     await _gps?.cancel();
     _gps = null;
+    trail.clear();
     _repo.hangUp();
     await load();
   }, 'driver.ended');
@@ -98,41 +127,94 @@ class DriverController extends GetxController with Loadable {
     await load();
   }, 'driver.late_sent$_late');
 
-  /// Sends the bus's position while the trip runs: at most every 5 seconds over the live line, every 20 as ordinary calls,
-  /// and not at all where the school lets nobody see it. Without permission the trip still runs; families
+  /// The driver asks to be on the map: the phone's own question, or its settings once only they can allow it.
+  Future<void> locate() async {
+    switch (gps.value) {
+      case Gps.blocked || Gps.rough:
+        await Geolocator.openAppSettings();
+      case Gps.off:
+        await Geolocator.openLocationSettings();
+      case _:
+        await _watch(ask: true);
+    }
+  }
+
+  /// Watches where this phone is, for the driver's own map and, while a trip runs, for whoever may see the bus. Nobody is asked
+  /// for their location before a trip unless they tap for it ([ask]). Without permission the trip still runs; families
   /// then see the bus from its tracker, or not at all, and the driver is told.
-  Future<void> _share(String tripId) async {
+  Future<void> _watch({bool ask = false}) async {
     // Every reload comes here, also while the phone's question is open: asked twice at once, Android answers neither.
-    if (_gps != null || _asking || !SchoolConfig.busShared) return;
+    if (_asking || off || routes.isEmpty || (_gps != null && _for == _running)) return;
     _asking = true;
     try {
-      final told = _refused == tripId;
       var allowed = await Geolocator.checkPermission();
-      if (allowed == LocationPermission.denied && !told) allowed = await Geolocator.requestPermission();
-      if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever || !await Geolocator.isLocationServiceEnabled()) {
-        // Said once a trip, not after every child marked; turned on later, the next reload starts sharing.
-        if (!told) ToastHelper.show('driver.no_location$_where', kind: ToastKind.error);
-        _refused = tripId;
+      final shares = _running != null && SchoolConfig.busShared;
+      final told = _refused == _running;
+      if (allowed == LocationPermission.denied && (ask || (shares && !told))) allowed = await Geolocator.requestPermission();
+      final on = await Geolocator.isLocationServiceEnabled();
+      if (allowed == LocationPermission.denied || allowed == LocationPermission.deniedForever || !on) {
+        gps.value = !on ? Gps.off : (allowed == LocationPermission.denied ? Gps.ask : Gps.blocked);
+        here.value = null;
+        // Said once a trip, not after every child marked.
+        if (shares && !told) {
+          ToastHelper.show('driver.no_location$_where', kind: ToastKind.error);
+          _refused = _running;
+        }
         return;
       }
+      // One at a time: a second listener is handed the first one's stream, with the first one's settings.
+      await _gps?.cancel();
+      if (isClosed) return;
+      _for = _running;
+      _gps = Geolocator.getPositionStream(locationSettings: _for != null && SchoolConfig.busShared ? _whileDriving() : const LocationSettings(distanceFilter: 5))
+          .listen(_moved, onError: _lost);
     } finally {
       _asking = false;
     }
-    // The trip may have ended while the question was open.
-    if (!routes.any((r) => r.running?.id == tripId)) return;
-    _gps = Geolocator.getPositionStream(locationSettings: _whileDriving()).listen((p) {
-      if (_sending || Clock.now().difference(_sent) < Duration(seconds: _repo.live ? 5 : 20)) return;
-      _sent = Clock.now();
-      _sending = true;
-      unawaited(_repo.position(tripId, lat: p.latitude, lng: p.longitude).catchError((Object _) {}).whenComplete(() => _sending = false));
-    });
+    // A trip started or ended while the question was open.
+    if (_for != _running) unawaited(_watch());
+  }
+
+  /// Location was turned off in the middle: said on the map, and looked at again when the app comes back in front.
+  void _lost(Object _) {
+    unawaited(_gps?.cancel());
+    _gps = null;
+    here.value = null;
+    unawaited(_watch());
+  }
+
+  /// The phone moved: the driver's map follows, and on a trip the school hears of it, at most every 5 seconds over the live
+  /// line and every 20 as ordinary calls; a bus standing still says so once a minute, or it would drop off the families' map.
+  void _moved(Position p) {
+    // The first fixes, and a phone that gives only a rough place, can be a kilometre out: no place is better than a wrong one.
+    if (p.accuracy > 200) {
+      gps.value = Gps.rough;
+      return;
+    }
+    gps.value = Gps.on;
+    here.value = p;
+    final trip = _for;
+    if (trip == null) return;
+    final at = (lat: p.latitude, lng: p.longitude);
+    if (trail.isEmpty || Geolocator.distanceBetween(trail.last.lat, trail.last.lng, at.lat, at.lng) > 10) trail.add(at);
+    if (!SchoolConfig.busShared || _sending) return;
+    final last = _sentAt;
+    final still = last != null && Geolocator.distanceBetween(last.latitude, last.longitude, at.lat, at.lng) < 10;
+    if (Clock.now().difference(_sent) < Duration(seconds: still ? 60 : (_repo.live ? 5 : 20))) return;
+    _sent = Clock.now();
+    _sentAt = p;
+    _sending = true;
+    unawaited(_repo.position(trip, lat: at.lat, lng: at.lng).catchError((Object _) {
+      // It did not arrive: the next place goes out without waiting for the bus to move.
+      _sentAt = null;
+    }).whenComplete(() => _sending = false));
   }
 
   /// Keeps sharing with the screen off or a map app in front, which is how a bus is driven: Android shows a notification for
   /// as long as the trip runs, iOS its blue location sign. Both need only "while using the app", given with this page open.
   LocationSettings _whileDriving() => switch (defaultTargetPlatform) {
     TargetPlatform.android => AndroidSettings(
-      distanceFilter: 25,
+      intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: ForegroundNotificationConfig(
         notificationTitle: 'driver.sharing'.tr,
         notificationText: 'driver.sharing_body$_where'.tr,
@@ -141,12 +223,11 @@ class DriverController extends GetxController with Loadable {
       ),
     ),
     TargetPlatform.iOS => AppleSettings(
-      distanceFilter: 25,
       activityType: ActivityType.automotiveNavigation,
       pauseLocationUpdatesAutomatically: false,
       showBackgroundLocationIndicator: true,
     ),
-    _ => const LocationSettings(distanceFilter: 25),
+    _ => const LocationSettings(),
   };
 
   Future<void> _act(Future<void> Function() body, String? done) async {

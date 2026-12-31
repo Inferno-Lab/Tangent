@@ -1,6 +1,8 @@
 @Tags(['school'])
 library;
 
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -72,6 +74,40 @@ void main() {
     expect(tops, hasLength(1), reason: 'one row');
     expect(find.descendant(of: quick, matching: find.text('Events')), findsNothing);
   });
+
+  // Two to a row: the odd last one has the whole row, and stood at its left end with the rest of it empty.
+  for (final role in [UserRole.parent, UserRole.teacher, UserRole.driver]) {
+    testWidgets('in More a button alone in its row is in the middle of it (${role.name})', (tester) async {
+      final user = (await real(tester, () => signIn(role)))!;
+      await real(tester, () => Get.find<AuthService>().setSession(user.copyWith(avatarUrl: '')));
+      await put(tester, NotificationsController.new);
+      await put(tester, ChatListController.new);
+      await put(tester, AroundSchoolController.new);
+      final more = await put(tester, MoreController.new);
+      await real(tester, more.glance.load);
+      await tester.pumpWidget(testApp(home: const MoreView()));
+      await settle(tester);
+      final cells = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Cell', skipOffstage: false);
+      final wide = tester.widget<MediaQuery>(find.byType(MediaQuery).first).data.size.width / 2;
+      var alone = 0;
+      for (final e in cells.evaluate()) {
+        final cell = find.byElementPredicate((x) => x == e, skipOffstage: false);
+        final row = tester.getRect(cell);
+        if (row.width < wide) continue;
+        alone++;
+        final icon = tester.getRect(find.descendant(of: cell, matching: find.byType(Icon, skipOffstage: false), skipOffstage: false).first);
+        // The words themselves: what holds them may be as wide as the row.
+        final words = [
+          for (final t in find.descendant(of: cell, matching: find.byType(Text, skipOffstage: false), skipOffstage: false).evaluate())
+            tester.getRect(find.byElementPredicate((x) => x == t, skipOffstage: false)).right,
+        ].reduce(max);
+        expect((icon.left + words) / 2, moreOrLessEquals(row.center.dx, epsilon: 1));
+      }
+      expect(alone, greaterThan(0), reason: 'Sign out at least');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 
   testWidgets('More lists the pages the dock leaves out, never one the dock has, then You', (tester) async {
     await home(tester);

@@ -343,6 +343,7 @@ export class Hub {
     const vars: Record<string, string> = { ...(row.vars ?? {}) };
     const mail = JSON.parse(vars.__mail ?? '{}') as Mail;
     delete vars.__mail;
+    delete vars.__said;
     if (channel === 'push') {
       const tokens = r.sandbox ? [row.to_addr] : (await this.o.pushTokens?.(row.school_slug, row.to_addr)) ?? [];
       if (!tokens.length) throw new ProviderError('This person has no phone signed in to the app.', true);

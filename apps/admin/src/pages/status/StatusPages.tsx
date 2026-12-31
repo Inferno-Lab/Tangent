@@ -4,6 +4,7 @@ import { useRouteContext, useRouter } from '@tanstack/react-router';
 import type { ShellData } from '@tangent/contracts';
 import { PagesNotFound, closest, useHue, useTheme } from '@tangent/web-ui';
 import { AppContext } from '../../app/context';
+import { keptShell } from '../../app/client';
 
 /** A page that does not exist: the school's pages as a departures board, the address asked for NOT FOUND, the closest ones OPEN. */
 export function NotFoundPage() {
@@ -15,7 +16,7 @@ export function NotFoundPage() {
   const brand = useQuery({ queryKey: ['brand', slug], queryFn: client.api.brand, staleTime: 5 * 60_000, retry: false });
   useHue(brand.data?.hue);
   // The person's own menu (only what they can open), from this visit or their last one; none before they sign in.
-  const shell = qc.getQueryData<ShellData>(['shell']) ?? (() => { try { return JSON.parse(localStorage.getItem(`tangent.admin.${slug}.shell`) ?? 'null') as ShellData | null; } catch { return null; } })();
+  const shell = qc.getQueryData<ShellData>(['shell']) ?? keptShell.read(slug);
   const base = router.basepath === '/' ? '' : router.basepath;
   const go = (path: string) => (app ? app.go(path) : void router.navigate({ to: path as never }));
   const menu = (shell?.menu ?? []).flatMap((g) => g.pages).filter((p) => p.href !== '/').map((p) => ({ label: p.label, path: p.href }));
