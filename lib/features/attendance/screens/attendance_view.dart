@@ -230,7 +230,7 @@ class _YearCard extends StatelessWidget {
     final status = !st.short
         ? null
         : st.excused
-            ? ('attendance.excused'.tr, AppColors.ok)
+            ? ('attendance.excused'.tr, c.okText)
             : switch (st.request) {
                 'pending' => ('attendance.excuse_waiting'.tr, c.ink2),
                 'rejected' => ('attendance.excuse_declined'.trp({'note': st.note}), c.badText),

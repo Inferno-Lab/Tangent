@@ -76,6 +76,11 @@ void main() {
         reason: 'pick another role instead of changing its size or weight');
   });
 
+  // AppColors.ok/late/bad are fills (a dot, a day on the calendar): as words they are too dim on the dark themes.
+  test('a status is written in its text colour', () {
+    expect(_hits(_ui, RegExp(r'(?:AppText\.\w+|copyWith)\([^()]*AppColors\.(?:ok|bad|late)\b')), isEmpty, reason: 'use c.okText, c.lateText or c.badText');
+  });
+
   test('dates are in the person’s language, machine dates are not', () {
     // AppLocale.apply sets the language of every DateFormat; a language passed by hand throws on one intl does not know.
     expect(_hits(features, RegExp(r"DateFormat\('(?!yyyy-MM-dd)[^']*',|DateFormat\.\w+\([^)]")), isEmpty, reason: 'leave the locale out');
