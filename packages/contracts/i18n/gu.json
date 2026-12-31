@@ -4721,5 +4721,10 @@
  "Beside each child on a running trip in the driver’s app: the parents who get the school’s messages, with their number to call. The attendant sees them too. Off: no number reaches the driver’s phone.": "ચાલુ ટ્રિપમાં ડ્રાઇવરની ઍપમાં દરેક બાળક સાથે: સ્કૂલના મેસેજ મેળવતા વાલીઓ અને કૉલ કરવા તેમનો નંબર. અટેન્ડન્ટને પણ દેખાય છે. બંધ હોય ત્યારે કોઈ નંબર ડ્રાઇવરના ફોન સુધી જતો નથી.",
  "The driver marks children on and off the bus": "ડ્રાઇવર બાળકોનું બસમાં ચઢવું અને ઊતરવું માર્ક કરે",
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ડ્રાઇવરની ઍપમાં દરેક બાળકની સામે ચઢ્યા, ઊતર્યા અને ગેરહાજરનાં બટન, અને દર વખતે બાળકના પરિવારને મેસેજ. બંધ હોય ત્યારે ડ્રાઇવર અને અટેન્ડન્ટને ફક્ત દરેક સ્ટોપનાં બાળકોની યાદી દેખાય છે.",
- "Your school does not mark children on and off the bus.": "તમારી સ્કૂલ બાળકોનું બસમાં ચઢવું અને ઊતરવું માર્ક કરતી નથી."
+ "Your school does not mark children on and off the bus.": "તમારી સ્કૂલ બાળકોનું બસમાં ચઢવું અને ઊતરવું માર્ક કરતી નથી.",
+ "Only someone who approves requests": "ફક્ત રિક્વેસ્ટ મંજૂર કરનાર",
+ "This roll is already saved. Ask the school office to correct it.": "આ હાજરી પહેલેથી સેવ થઈ ગઈ છે. સુધારવા માટે સ્કૂલ ઑફિસને કહો.",
+ "Who can change a roll once it is saved": "સેવ થયા પછી હાજરી કોણ બદલી શકે",
+ "Whoever takes the roll too": "હાજરી લેનાર પણ",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "પહેલા વિકલ્પમાં ટીચર દરેક હાજરી ઍપ અને એડમિનમાં એક જ વાર સેવ કરે છે, અને ભૂલ હોય તો ઑફિસ પાસે સુધરાવે છે."
 }

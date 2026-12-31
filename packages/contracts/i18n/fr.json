@@ -442,5 +442,10 @@
  "Yemen": "Yémen",
  "Yes": "Oui",
  "Your data": "Vos données",
- "Zambia": "Zambie"
+ "Zambia": "Zambie",
+ "Only someone who approves requests": "Uniquement une personne qui approuve les demandes",
+ "This roll is already saved. Ask the school office to correct it.": "Cet appel est déjà enregistré. Demandez au bureau de le corriger.",
+ "Who can change a roll once it is saved": "Qui peut modifier un appel une fois enregistré",
+ "Whoever takes the roll too": "Aussi la personne qui fait l’appel",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "Avec le premier choix, l’enseignant enregistre chaque appel une seule fois, dans l’app et dans l’administration, et demande au bureau de corriger une erreur."
 }

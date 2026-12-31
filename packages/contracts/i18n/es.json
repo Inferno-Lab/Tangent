@@ -435,5 +435,10 @@
  "Year-end": "Fin de curso",
  "Yes": "Sí",
  "Your data": "Tus datos",
- "Zimbabwe": "Zimbabue"
+ "Zimbabwe": "Zimbabue",
+ "Only someone who approves requests": "Solo quien aprueba las solicitudes",
+ "This roll is already saved. Ask the school office to correct it.": "Esta lista ya está guardada. Pide a la oficina que la corrija.",
+ "Who can change a roll once it is saved": "Quién puede cambiar una lista ya guardada",
+ "Whoever takes the roll too": "También quien pasa lista",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "Con la primera opción, el docente guarda cada lista una sola vez, en la app y en la administración, y pide a la oficina que corrija un error."
 }

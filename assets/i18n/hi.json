@@ -2181,5 +2181,8 @@
  "home.all_clear_fees": "इस हफ़्ते कोई फ़ीस बाकी नहीं",
  "home.all_clear_homework": "इस हफ़्ते कोई होमवर्क बाकी नहीं",
  "home.all_clear_nothing": "इस हफ़्ते कुछ करना नहीं है",
- "health.give_medicine": "दवाई देनी है"
+ "health.give_medicine": "दवाई देनी है",
+ "teacher.save_title": "अटेंडेंस सेव करें?",
+ "teacher.save_body": "@total में से @here प्रेज़ेंट, @away एब्सेंट। सेव होने के बाद इसे सिर्फ़ स्कूल ऑफ़िस बदल सकता है।",
+ "teacher.saved_body": "कोई गलती दिखी? स्कूल ऑफ़िस से ठीक करने को कहें।"
 }

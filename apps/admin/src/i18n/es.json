@@ -1643,5 +1643,6 @@
  "admin.year_page.the_draft_year_was_removed": "Se quitó el curso en borrador.",
  "admin.year_page.where_goes": "Adónde va {fromName}",
  "admin.year_page.yes": "Sí",
- "admin.year_page.yes_promote": "Sí, promocionar"
+ "admin.year_page.yes_promote": "Sí, promocionar",
+ "admin.attendance_page.saved_ask_office": "Guardado. Para cambiar una marca, pídelo a quien aprueba las solicitudes."
 }

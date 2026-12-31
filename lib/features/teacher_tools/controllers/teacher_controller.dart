@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
@@ -10,6 +11,7 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -196,6 +198,15 @@ class MarkAttendanceController extends GetxController with Loadable {
   /// The children the office approved leave for that day.
   final onLeave = <String>{};
 
+  /// The children whose mark is saved and is now the office's to correct (Attendance → Settings).
+  final fixed = <String>{};
+
+  /// Saving is for good: the teacher is asked first.
+  var savedOnce = false;
+
+  /// Every child's mark is saved for good: the page is read, not marked.
+  bool get done => students.isNotEmpty && students.every((s) => fixed.contains(s.id));
+
   /// The day being marked, as the school writes it: marks queued without signal still go to this day.
   String date = '';
   final saving = false.obs;
@@ -213,10 +224,14 @@ class MarkAttendanceController extends GetxController with Loadable {
       students = await directory.studentsIn(id); // in roll order from the server (roll_no sorts as numbers)
       final now = Clock.now();
       date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      final roll = await Get.find<AttendanceRepository>().rollCall(id, date);
+      final (savedOnce: once, marks: roll) = await Get.find<AttendanceRepository>().rollCall(id, date);
+      savedOnce = once;
       onLeave
         ..clear()
         ..addAll([for (final e in roll.entries) if (e.value.onLeave) e.key]);
+      fixed
+        ..clear()
+        ..addAll([for (final e in roll.entries) if (e.value.fixed) e.key]);
       marks.assignAll({
         for (final e in roll.entries)
           if (SchoolConfig.markOf(e.value.mark ?? here) case final m? when m.key != here) e.key: m.key,
@@ -237,6 +252,7 @@ class MarkAttendanceController extends GetxController with Loadable {
   AttendanceMark markOf(String id) => SchoolConfig.markOf(marks[id] ?? here) ?? SchoolConfig.attendanceMarks.first;
 
   void cycle(String id) {
+    if (fixed.contains(id)) return;
     Haptics.selection();
     final keys = [for (final m in steps) m.key];
     final at = marks[id] == null ? 0 : keys.indexOf(marks[id]!) + 1;
@@ -249,7 +265,7 @@ class MarkAttendanceController extends GetxController with Loadable {
 
   void allPresent() {
     Haptics.medium();
-    marks.removeWhere((id, _) => !onLeave.contains(id));
+    marks.removeWhere((id, _) => !onLeave.contains(id) && !fixed.contains(id));
   }
 
   /// How many children have a mark that means [meaning].
@@ -258,6 +274,17 @@ class MarkAttendanceController extends GetxController with Loadable {
   Future<void> submit() async {
     if (!SchoolConfig.allows('attendance.teacherApp')) return;
     if (saving.value) return;
+    // Saved once: the teacher reads the figures back before they are the office's to change.
+    if (savedOnce &&
+        !await confirmSheet(
+          title: 'teacher.save_title',
+          body: 'teacher.save_body'.trp({'here': '${count('present')}', 'away': '${count('absent')}', 'total': '${students.length}'}),
+          confirm: 'teacher.save_roll',
+          icon: PhosphorIconsRegular.checkCircle,
+          danger: false,
+        )) {
+      return;
+    }
     saving.value = true;
     try {
       final queued = await Get.find<AttendanceRepository>().markDay(date, {

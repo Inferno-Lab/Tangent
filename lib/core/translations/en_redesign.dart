@@ -1979,4 +1979,7 @@ const enRedesign = <String, String>{
   'handover.code_needed': 'Ask for the family’s code.',
   'handover.confirm': 'Hand over',
   'handover.done': 'Handed over, and the family is told',
+  'teacher.save_title': 'Save this roll?',
+  'teacher.save_body': '@here of @total present, @away absent. Once it is saved, only the school office can change it.',
+  'teacher.saved_body': 'Spotted a mistake? Ask the school office to correct it.',
 };

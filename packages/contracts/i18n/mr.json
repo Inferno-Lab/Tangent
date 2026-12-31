@@ -4751,5 +4751,10 @@
  "Beside each child on a running trip in the driver’s app: the parents who get the school’s messages, with their number to call. The attendant sees them too. Off: no number reaches the driver’s phone.": "चालू फेरीत ड्रायव्हरच्या ॲपमध्ये प्रत्येक मुलासोबत: शाळेचे मेसेज मिळणारे पालक आणि कॉल करण्यासाठी त्यांचा नंबर. अटेंडंटलाही दिसतात. बंद असल्यास कोणताही नंबर ड्रायव्हरच्या फोनवर जात नाही.",
  "The driver marks children on and off the bus": "ड्रायव्हर मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करतो",
  "On, Off and Absent beside each child in the driver’s app, and a message to the child’s family each time. Off: the driver and the attendant see only the list of children at each stop.": "ड्रायव्हरच्या ॲपमध्ये प्रत्येक मुलासमोर चढले, उतरले आणि गैरहजर ही बटणे, आणि प्रत्येक वेळी मुलाच्या कुटुंबाला मेसेज. बंद असल्यास ड्रायव्हर आणि अटेंडंटला फक्त प्रत्येक स्टॉपवरील मुलांची यादी दिसते.",
- "Your school does not mark children on and off the bus.": "तुमची शाळा मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करत नाही."
+ "Your school does not mark children on and off the bus.": "तुमची शाळा मुलांचे बसमध्ये चढणे आणि उतरणे मार्क करत नाही.",
+ "Only someone who approves requests": "फक्त विनंत्या मंजूर करणारे",
+ "This roll is already saved. Ask the school office to correct it.": "ही हजेरी आधीच सेव्ह झाली आहे. दुरुस्तीसाठी शाळेच्या ऑफिसला सांगा.",
+ "Who can change a roll once it is saved": "सेव्ह झाल्यावर हजेरी कोण बदलू शकते",
+ "Whoever takes the roll too": "हजेरी घेणारेही",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "पहिल्या पर्यायात शिक्षक प्रत्येक हजेरी अ‍ॅप आणि अ‍ॅडमिनमध्ये एकदाच सेव्ह करतात आणि चूक झाल्यास ऑफिसकडून दुरुस्त करून घेतात."
 }

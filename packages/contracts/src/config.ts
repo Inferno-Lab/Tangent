@@ -299,6 +299,8 @@ export const SchoolSettingsSchema = z.object({
   'timetable.shortDays': z.array(z.object({ day: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']), lessons: z.number().int().min(0).max(20) })).max(7).default([]),
   // One roll call a day, or a morning and an afternoon register (counted as sessions, as schools in England do).
   'attendance.rollBy': z.enum(['classTeacher', 'teachers']).default('classTeacher'),
+  // A mark already saved: changed only by someone who approves requests, or again by whoever takes the roll.
+  'attendance.changeSaved': z.enum(['approver', 'taker']).default('approver'),
   'attendance.registers': z.enum(['day', 'ampm']).default('day'),
   // With two registers: when the afternoon one starts (the app marks whichever it is now).
   'attendance.pmFrom': z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('12:00'),

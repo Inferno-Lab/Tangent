@@ -1628,5 +1628,6 @@
  "admin.year_page.the_draft_year_was_removed": "L’année en brouillon a été supprimée.",
  "admin.year_page.where_goes": "Où va {fromName}",
  "admin.year_page.yes": "Oui",
- "admin.year_page.yes_promote": "Oui, faire passer"
+ "admin.year_page.yes_promote": "Oui, faire passer",
+ "admin.attendance_page.saved_ask_office": "Enregistré. Pour changer une marque, demandez à la personne qui approuve les demandes."
 }

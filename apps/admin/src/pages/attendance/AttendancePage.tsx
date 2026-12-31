@@ -59,6 +59,9 @@ export function AttendancePage() { const app = useApp();
   const canMark = app.user.permissions.includes('attendance.mark') && takesRoll;
   const marks = day.data?.marks ?? [];
   const statusOf = (id: string, saved: string | null) => draft[id] ?? saved;
+  // A mark already saved is the office's to correct where the school says so (attendance.changeSaved); a child not marked yet is not.
+  const fixed = (m: { status: string | null }) => !canMark || (!!day.data?.submitted && !day.data.mayChange && !!m.status);
+  const open = marks.some((m) => !fixed(m));
   const counts = { present: 0, late: 0, absent: 0, none: 0 };
   for (const m of marks) { const s = meaningOf(statusOf(m.studentId, m.status)); if (s === 'present' || s === 'half_day') counts.present++; else if (s === 'late') counts.late++; else if (s === 'absent' || s === 'leave') counts.absent++; else counts.none++; }
   // “Late” shows only where the school marks it (or an older day still holds it).
@@ -106,11 +109,11 @@ export function AttendancePage() { const app = useApp();
                 <i style={{ flex: counts.present, minWidth: 0, background: 'var(--bright)' }} /><i style={{ flex: counts.late, minWidth: 0, background: 'var(--warn-d)' }} />
                 <i style={{ flex: counts.absent, minWidth: 0, background: 'var(--bad-d)' }} /><i style={{ flex: counts.none, minWidth: 0, background: 'var(--deep3)' }} />
               </div>
-              <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--on-deep2)' }}>{!canMark ? (app.user.permissions.includes('attendance.mark') ? t('admin.attendance_page.class_teacher_takes_it', { name: cls?.classTeacherName ?? t('admin.attendance_page.the_class_teacher') }) : t('admin.attendance_page.you_can_look_at_attendance')) : changed ? t('admin.attendance_page.not_saved_yet', { changed }) : day.data?.submitted ? t('admin.attendance_page.submitted_tap_a_letter_to') : counts.none ? t('admin.attendance_page.still_to_mark_before_you', { none: counts.none }) : t('admin.attendance_page.everyone_is_marked_save_to')}</span>
+              <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--on-deep2)' }}>{!canMark ? (app.user.permissions.includes('attendance.mark') ? t('admin.attendance_page.class_teacher_takes_it', { name: cls?.classTeacherName ?? t('admin.attendance_page.the_class_teacher') }) : t('admin.attendance_page.you_can_look_at_attendance')) : changed ? t('admin.attendance_page.not_saved_yet', { changed }) : !open && marks.length ? t('admin.attendance_page.saved_ask_office') : day.data?.submitted ? t('admin.attendance_page.submitted_tap_a_letter_to') : counts.none ? t('admin.attendance_page.still_to_mark_before_you', { none: counts.none }) : t('admin.attendance_page.everyone_is_marked_save_to')}</span>
             </div>
-            {canMark && (
+            {canMark && (open || !marks.length) && (
               <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {marks.length > 0 && <button className="btn ond" onClick={() => setDraft(Object.fromEntries(marks.filter((m) => !m.onLeave && statusOf(m.studentId, m.status) !== 'present').map((m) => [m.studentId, 'present' as const])))}><Icon name="check" className="i" />{t('admin.attendance_page.mark_all_present')}</button>}
+                {marks.length > 0 && <button className="btn ond" onClick={() => setDraft(Object.fromEntries(marks.filter((m) => !fixed(m) && !m.onLeave && statusOf(m.studentId, m.status) !== 'present').map((m) => [m.studentId, 'present' as const])))}><Icon name="check" className="i" />{t('admin.attendance_page.mark_all_present')}</button>}
                 {changed > 0 && <button className="btn ond" onClick={() => setDraft({})}>{t('admin.attendance_page.discard')}</button>}
                 <button className="btn bri" disabled={!changed || save.isPending} onClick={() => save.mutate()}><Icon name="check" className="i" />{save.isPending ? t('admin.attendance_page.saving') : t('admin.attendance_page.save_roll')}</button>
               </div>
@@ -127,9 +130,9 @@ export function AttendancePage() { const app = useApp();
                     <b className="grow cut" style={{ fontSize: 14, fontWeight: 600 }} data-tip={m.onLeave ? t('admin.attendance_page.on_leave_the_office_approved', { name: m.name }) : undefined}>{m.name}
                       {/* What everyone with this child must know (Health). */}
                       {m.alerts.length > 0 && <small style={{ display: 'block', color: 'var(--bad)' }}>{m.alerts.join(', ')}</small>}</b>
-                    <span className="fx" data-ro={!canMark || undefined} role="group" aria-label={t('admin.attendance_page.attendance_for', { name: m.name })} style={{ gap: 4 }}>
+                    <span className="fx" data-ro={fixed(m) || undefined} role="group" aria-label={t('admin.attendance_page.attendance_for', { name: m.name })} style={{ gap: 4 }}>
                       {options.map((o) => (
-                        <button key={o.value} className={`pk ${s === o.value ? o.cls : ''}`} aria-label={o.label} aria-pressed={s === o.value} data-tip={o.label} disabled={!canMark} onClick={() => setDraft({ ...draft, [m.studentId]: o.value })}>{o.key}</button>
+                        <button key={o.value} className={`pk ${s === o.value ? o.cls : ''}`} aria-label={o.label} aria-pressed={s === o.value} data-tip={o.label} disabled={fixed(m)} onClick={() => setDraft({ ...draft, [m.studentId]: o.value })}>{o.key}</button>
                       ))}
                     </span>
                   </div>

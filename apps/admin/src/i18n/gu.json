@@ -4102,5 +4102,6 @@
  "admin.menu.print": "પ્રિન્ટ કરો",
  "admin.visitors.remove_person_q": "{name}ને હટાવવા છે?",
  "admin.visitors.remove_person_body": "હવે તેઓ {student}ને લેવા નહીં આવી શકે. પરિવાર ઇચ્છે તો તેમનું નામ ફરી આપી શકે છે.",
- "admin.syllabus.done_on_date": "{date}એ પૂરું થયું"
+ "admin.syllabus.done_on_date": "{date}એ પૂરું થયું",
+ "admin.attendance_page.saved_ask_office": "સેવ થઈ ગઈ. કોઈ માર્ક બદલવો હોય તો રિક્વેસ્ટ મંજૂર કરનારને કહો."
 }

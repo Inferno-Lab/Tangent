@@ -1655,5 +1655,6 @@
  "admin.year_page.the_draft_year_was_removed": "أُزيل العام المسودة.",
  "admin.year_page.where_goes": "إلى أين يذهب {fromName}",
  "admin.year_page.yes": "نعم",
- "admin.year_page.yes_promote": "نعم، رفّعهم"
+ "admin.year_page.yes_promote": "نعم، رفّعهم",
+ "admin.attendance_page.saved_ask_office": "تم الحفظ. لتغيير علامة، اطلب ذلك ممن يوافق على الطلبات."
 }

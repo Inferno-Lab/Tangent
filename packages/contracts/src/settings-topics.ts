@@ -53,7 +53,7 @@ export const SETTING_TOPICS: Record<string, SettingTopic[]> = localized({
       keys: ['admissions.ageCutoff', 'admissions.ageRules', 'admissions.seats', 'admissions.categories', 'admissions.points'] },
   ],
   attendance: [
-    { key: 'roll', title: 'Taking the roll', help: 'Who takes it, how often a day, when the reminder goes and how long it stays open to change.', keys: ['attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.remindAt', 'attendance.lockAfterDays'] },
+    { key: 'roll', title: 'Taking the roll', help: 'Who takes it, how often a day, when the reminder goes and how long it stays open to change.', keys: ['attendance.rollBy', 'attendance.registers', 'attendance.pmFrom', 'attendance.remindAt', 'attendance.changeSaved', 'attendance.lockAfterDays'] },
     { key: 'marks', title: 'Marks and reasons', help: 'The marks a teacher gives and the reasons families give for an absence.', keys: ['attendance.statuses', 'leave.reasons'] },
     { key: 'families', title: 'Telling families', help: 'Whether a family hears the moment their child is marked absent.', keys: ['attendance.notifyParents'] },
     { key: 'goals', title: 'Goals and warnings', help: 'The attendance the school aims for, and when a student is flagged.', keys: ['attendance.goalPct', 'attendance.persistentPct'] },

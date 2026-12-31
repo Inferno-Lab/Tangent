@@ -32,6 +32,9 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
     draft[s.studentId] ?? p?.marks[s.studentId] ?? (p?.mine && !p.markedBy && !away(s.day) ? 'present' : undefined);
   // Only the students of this lesson: a split class has two in one period.
   const students = (roll.data?.students ?? []).filter((s) => p?.studentIds.includes(s.studentId));
+  // A mark already saved is the office's to correct where the school says so (attendance.changeSaved).
+  const fixed = (id: string) => !p?.mine || (!p.mayChange && !!p.marks[id]);
+  const open = students.some((s) => !fixed(s.studentId));
   const save = useMutation({
     mutationFn: () => app.api.attendance.savePeriod({ classId, date, period: p!.period, slotId: p!.slotId, marks: students.flatMap((s) => { const m = markOf(s); return m ? [{ studentId: s.studentId, status: m }] : []; }) }),
     onSuccess: (next) => { qc.setQueryData(['attendance-periods', classId, date], next); setDraft({}); say(t('admin.period_grid.saved', { label: p!.label })); },
@@ -49,9 +52,10 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
         <span className={`chip ${p.markedBy ? 'g' : 'a'}`}>{p.markedBy ? t('admin.period_grid.marked_by', { markedBy: p.markedBy }) : t('admin.period_grid.not_marked_yet', { teacherName: p.teacherName })}</span>
         <span className="grow"></span>
         {p.mine && changed > 0 && <button className="btn" onClick={() => setDraft({})}>{t('admin.period_grid.discard_changes')}</button>}
-        {p.mine && <button className="btn pri" disabled={save.isPending || (!changed && !!p.markedBy)} onClick={() => save.mutate()}>{save.isPending ? t('admin.period_grid.saving') : t('admin.period_grid.save_period')}</button>}
+        {open && <button className="btn pri" disabled={save.isPending || (!changed && !!p.markedBy)} onClick={() => save.mutate()}>{save.isPending ? t('admin.period_grid.saving') : t('admin.period_grid.save_period')}</button>}
       </div>
       {!p.mine && <p className="help" style={{ margin: '0 24px 12px' }}>{p.teacherName} {t('admin.period_grid.marks_this_period')}</p>}
+      {p.mine && !open && students.length > 0 && <p className="help" style={{ margin: '0 24px 12px' }}>{t('admin.attendance_page.saved_ask_office')}</p>}
       <div className="scroll-x" data-fill="">
         {students.map((s) => {
           const m = markOf(s);
@@ -64,7 +68,7 @@ export function PeriodGrid({ classId, date, say }: { classId: string; date: stri
               </span>
               <span className="mk" role="group" aria-label={t('admin.period_grid.for', { label: p.label, name: s.name })}>
                 {marks.map(({ k, label }) => (
-                  <button key={k} className={MARK[k]} aria-pressed={m === k} disabled={!p.mine} onClick={() => setDraft({ ...draft, [s.studentId]: k })}>{label}</button>
+                  <button key={k} className={MARK[k]} aria-pressed={m === k} disabled={fixed(s.studentId)} onClick={() => setDraft({ ...draft, [s.studentId]: k })}>{label}</button>
                 ))}
               </span>
             </div>

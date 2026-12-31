@@ -341,6 +341,8 @@ export interface AttendanceDay {
   part: RegisterPart;
   parts: RegisterPart[];
   submitted: boolean;
+  /** Whether the person asking may change a mark already saved (attendance.changeSaved); a child not marked yet can always be. */
+  mayChange: boolean;
   /** onLeave: an approved leave covers the day; until the roll is taken its mark is filled in from the leave. */
   /** status: the school's mark (its key); null until the roll is taken. */
   marks: { studentId: string; name: string; rollNo: string; status: string | null; onLeave: boolean;
@@ -371,6 +373,8 @@ export interface PeriodRoll {
     period: number; label: string; startsAt: string; endsAt: string; subject: string; teacherId: string; teacherName: string;
     /** Whether the person asking may mark it: the period's teacher (or its cover), or someone who approves requests. */
     mine: boolean;
+    /** Whether they may change a mark already saved (attendance.changeSaved). */
+    mayChange: boolean;
     markedBy: string | null;
     marks: Record<string, (typeof PERIOD_MARKS)[number]>;
   }[];

@@ -2181,5 +2181,8 @@
  "home.all_clear_fees": "આ અઠવાડિયે કોઈ ફી બાકી નથી",
  "home.all_clear_homework": "આ અઠવાડિયે કોઈ હોમવર્ક બાકી નથી",
  "home.all_clear_nothing": "આ અઠવાડિયે કંઈ કરવાનું નથી",
- "health.give_medicine": "દવા આપવી છે"
+ "health.give_medicine": "દવા આપવી છે",
+ "teacher.save_title": "હાજરી સેવ કરવી છે?",
+ "teacher.save_body": "@total માંથી @here હાજર, @away ગેરહાજર. સેવ થયા પછી ફક્ત સ્કૂલ ઑફિસ જ બદલી શકે છે.",
+ "teacher.saved_body": "કોઈ ભૂલ દેખાઈ? સ્કૂલ ઑફિસને સુધારવા કહો."
 }

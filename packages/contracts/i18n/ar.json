@@ -521,5 +521,10 @@
  "Yes": "نعم",
  "Your data": "بياناتك",
  "Zambia": "زامبيا",
- "Zimbabwe": "زيمبابوي"
+ "Zimbabwe": "زيمبابوي",
+ "Only someone who approves requests": "من يوافق على الطلبات فقط",
+ "This roll is already saved. Ask the school office to correct it.": "تم حفظ هذا الحضور بالفعل. اطلب من مكتب المدرسة تصحيحه.",
+ "Who can change a roll once it is saved": "من يمكنه تغيير الحضور بعد حفظه",
+ "Whoever takes the roll too": "ومن يأخذ الحضور أيضًا",
+ "With the first, a teacher saves each roll once, in the app and in the admin, and asks the office to put a mistake right.": "مع الخيار الأول يحفظ المعلم كل حضور مرة واحدة، في التطبيق وفي لوحة الإدارة، ويطلب من المكتب تصحيح أي خطأ."
 }
