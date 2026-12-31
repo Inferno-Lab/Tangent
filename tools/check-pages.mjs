@@ -228,9 +228,10 @@ async function worker() {
   // Both apps' sign-ins are in place before any page script runs; a token refresh answers with a live token.
   await signInContext(ctx, ...sessions);
   if (lang) await ctx.addInitScript((l) => { try { if (!localStorage.getItem('tangent.language')) localStorage.setItem('tangent.language', JSON.stringify({ lang: l, chosen: true })); } catch {} }, lang);
-  // A phone's or tablet's scrollbar floats over the page and takes no room; a computer's keeps its strip (nest.css, scrollbar-gutter).
-  await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (innerWidth < 1024) document.documentElement.style.scrollbarGutter = 'auto'; }));
   const page = await ctx.newPage();
+  // A phone's or tablet's scrollbar floats over the page and takes no room; a computer's keeps its strip (nest.css, scrollbar-gutter).
+  // Not an init script: those run in frames too, and an email's sandboxed preview (the Test inbox) refuses any script.
+  page.on('domcontentloaded', () => page.evaluate(() => { if (innerWidth < 1024) document.documentElement.style.scrollbarGutter = 'auto'; }).catch(() => undefined));
   // A form saved empty on purpose (--errors) is refused, which is right; a server error never is.
   const refused = (e) => has('--errors') && (/^4\d\d (POST|PUT|PATCH) /.test(e) || /status of 4\d\d/.test(e));
   let errors = [];
