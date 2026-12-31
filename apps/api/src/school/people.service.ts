@@ -1,7 +1,7 @@
 import { createHash, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { RoleError, commitImport, deleteRole, exportRows, newId, kindXlsx, ownKind, previewImport, saveRole } from '@tangent/db';
-import {
+import { itemName,
   PERMISSIONS, PERMISSION_CATALOG, initials, permissionAvailable, type ImportResult, type RoleDefSave,
   type EnquiryCreate, type EnquiryEnrol, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type EnquiryApply, type ApplyInfo, type AdmissionStage, admissionStages, middleStages, papersMissing, gradeChoices, fmtDate, schoolToday, addDays, ageIssue, ageFor, MONTH_DAY, seatPools, seatPlaces, schoolZone, type AdmissionSlotPut, type AdmissionSlotRow, type AgeRule, type SeatRule, type AdmissionCategory, type PointRule, type AdmissionRanking, checkAnswers, type ApplyFileStart, type ApplyResult, type FieldDef, type FormCondition, type CustomValues, type ListItem, type RoleRow, type StaffCreate, type StaffPatch, type StaffRow, type StaffName, type StudentDetail, tx, type SecondParent } from '@tangent/contracts';
 import { hashPassword, readablePassword } from '@tangent/security';
@@ -543,7 +543,7 @@ export class PeopleService {
     if (moving && def?.tellFamily && (cur.phone || cur.email)) {
       const school = (await this.settings.effective(t)).school.name;
       await this.messenger.notify(t, seat ? 'admissions.offer' : 'admissions.stage',
-        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: def.name, date: () => slotAt ? tx('{day} at {time}{place}', { day: fmtDate(slotAt.at, 'day'), time: fmtDate(slotAt.at, 'time'), place: slotAt.place ? ` · ${slotAt.place}` : '' }) : stageOn ? fmtDate(stageOn, 'day') : '', school,
+        [{ to: cur.phone, email: cur.email, vars: { child: cur.childName, stage: () => itemName(def), date: () => slotAt ? tx('{day} at {time}{place}', { day: fmtDate(slotAt.at, 'day'), time: fmtDate(slotAt.at, 'time'), place: slotAt.place ? ` · ${slotAt.place}` : '' }) : stageOn ? fmtDate(stageOn, 'day') : '', school,
           acceptBy: () => offer.by ? tx('Please accept it by {date}.', { date: fmtDate(offer.by, 'day') }) : '' } }]);
     }
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: moving ? 'admission.moved' : 'admission.changed', entity: 'enquiry', entityId: id, detail: { child: cur.childName, to: stage } });
@@ -564,7 +564,7 @@ export class PeopleService {
     const student = await this.students.create(t, { name: e.childName, guardianName: e.guardianName, guardianPhone: e.phone, guardianEmail: e.email ?? '', second: e.second ?? undefined,
       ...brought, ...typed, classId: body.classId, dob: body.dob, custom: { ...brought.custom, ...body.custom } }, { ...user, permissions: user.permissions ?? [] }, e.docs, id);
     await t.pool.query("update enquiries set stage = 'enrolled', student_id = $2, updated_at = now(), stage_at = now() where id = $1", [id, student.id]);
-    if (stages.at(-1)!.tellFamily) await this.messenger.notify(t, 'admissions.stage', [{ to: e.phone, email: e.email, vars: { child: e.childName, stage: stages.at(-1)!.name, date: '', school: (await this.settings.effective(t)).school.name, acceptBy: '' } }]);
+    if (stages.at(-1)!.tellFamily) await this.messenger.notify(t, 'admissions.stage', [{ to: e.phone, email: e.email, vars: { child: e.childName, stage: () => itemName(stages.at(-1)!), date: '', school: (await this.settings.effective(t)).school.name, acceptBy: '' } }]);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'admission.enrolled', entity: 'enquiry', entityId: id, detail: { child: e.childName, admissionNo: student.admissionNo } });
     return student;
   }

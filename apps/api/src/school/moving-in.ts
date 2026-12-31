@@ -6,6 +6,7 @@ import { hashPassword, readablePassword } from '@tangent/security';
 import { ApiError, ZodPipe, forbidden, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Core, CurrentUser, Require } from '../auth/guards.js';
+import { importsSaid } from '@tangent/tenancy';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ENV, type Env } from '../env.js';
 import { pdf, sendPdf, type PdfLine } from './pdf.js';
@@ -176,8 +177,8 @@ export class MovingInController {
 
   /** What Tangent imported, with the totals to check against the old system (undo stays with Tangent). */
   @Get('batches') @Require('setup.write')
-  batches(@Tenant() t: TenantCtx): Promise<ImportBatchRow[]> {
-    return listBatches(t.pool);
+  async batches(@Tenant() t: TenantCtx): Promise<ImportBatchRow[]> {
+    return importsSaid(await listBatches(t.pool));
   }
 
   @Post('uploads') @Require('setup.write')

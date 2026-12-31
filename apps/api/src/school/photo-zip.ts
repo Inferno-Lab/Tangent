@@ -33,7 +33,8 @@ export class PhotoZipService implements OnModuleInit {
 
   async list(t: TenantCtx): Promise<PhotoImportRow[]> {
     const { rows } = await t.pool.query('select * from photo_imports order by created_at desc limit 20');
-    return rows.map((r) => ({ id: r.id, status: r.status, total: r.total, done: r.done, matched: r.matched, unmatched: r.unmatched ?? [], error: r.error, by: r.by_name,
+    return rows.map((r) => ({ id: r.id, status: r.status, total: r.total, done: r.done, matched: r.matched, // The job writes why a file was left out in English, in brackets after its name.
+      unmatched: ((r.unmatched ?? []) as string[]).map((u) => u.replace(/ \(([^()]+)\)$/, (_, why: string) => ` (${tx(why)})`)), error: r.error, by: r.by_name,
       createdAt: r.created_at.toISOString(), doneAt: r.done_at?.toISOString() ?? null }));
   }
 

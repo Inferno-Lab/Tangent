@@ -5,6 +5,7 @@ import { ApiError, ZodPipe } from '@tangent/nest-kit';
 import { requestLanguage, schoolContext } from '@tangent/tenancy';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { keep, said } from './approval-text.js';
 import { HubService } from './hub.service.js';
 import { AuditService } from './support.js';
 import { YearResultsService } from './year-results.service.js';
@@ -24,7 +25,7 @@ export class CardBatches implements OnModuleInit {
   async list(t: TenantCtx): Promise<CardBatchRow[]> {
     const { rows } = await t.pool.query('select * from card_batches order by created_at desc limit 10');
     const names = new Map((await t.pool.query<{ id: string; name: string }>('select id, name from classes')).rows.map((c) => [c.id, c.name]));
-    return rows.map((r) => ({ id: r.id, status: r.status, total: r.class_count, done: r.done, classNames: (r.class_ids as string[]).map((c) => names.get(c) ?? '?'), fileId: r.file_id, error: r.error,
+    return rows.map((r) => ({ id: r.id, status: r.status, total: r.class_count, done: r.done, classNames: (r.class_ids as string[]).map((c) => names.get(c) ?? '?'), fileId: r.file_id, error: r.error && said(r.error),
       by: r.by_name, createdAt: r.created_at.toISOString(), doneAt: r.done_at?.toISOString() ?? null }));
   }
 
@@ -62,7 +63,7 @@ export class CardBatches implements OnModuleInit {
         return { name: `${tx('Report cards')} ${schoolToday()}.pdf`, data: Buffer.from(await out.save()) };
       });
       if (!file) {
-        await s.pool.query("update card_batches set status = 'failed', error = $2, done_at = now() where id = $1", [b.id, tx('None of those classes has a result to print yet.')]);
+        await s.pool.query("update card_batches set status = 'failed', error = $2, done_at = now() where id = $1", [b.id, keep('noCards')]);
         return 'No cards.';
       }
       const r = await this.hubs.hub.resolve('storage', s.id, s.slug);
@@ -73,7 +74,7 @@ export class CardBatches implements OnModuleInit {
       await s.pool.query("update card_batches set status = 'done', file_id = $2, done_at = now() where id = $1", [b.id, fileId]);
       return `${b.class_ids.length} classes.`;
     } catch (e) {
-      await s.pool.query("update card_batches set status = 'failed', error = $2, done_at = now() where id = $1", [b.id, tx('Making the cards stopped. Try again.')]);
+      await s.pool.query("update card_batches set status = 'failed', error = $2, done_at = now() where id = $1", [b.id, keep('cardsStopped')]);
       throw e;
     }
   }

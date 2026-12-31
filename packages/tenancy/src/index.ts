@@ -10,6 +10,7 @@ import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { unseal } from '@tangent/security';
 
 export * from './site.js';
+export * from './said.js';
 
 export interface TenantInfo {
   id: string;

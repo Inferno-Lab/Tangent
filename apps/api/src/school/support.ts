@@ -4,7 +4,7 @@ import { checkSchoolChanges, maySetting, resolveConfig, validateSettingsChanges 
 import { ApiError, forbidden } from '@tangent/nest-kit';
 import type { Registry } from '@tangent/tenancy';
 import { inOwnWords, ownWords, type Vocabulary, signInSteps, taxRateOn, AppSignIn, DEFAULT_APP_SIGN_IN, type AppRoleKey, type SignInRuleNow, formatMessage, tx, type ApprovalKind, TimetableCycle, closedByWeek, closedRules, slotDayOf, slotDays, slotKey, schoolToday, addDays, schoolZone, checkCustom, roundToCurrency, type CustomEntity, type CustomFieldsSetting, type CustomValues, rawOf, toE164, phoneProblem, MESSAGE_EVENTS, SETTINGS_META, auditDetail, schoolMinutes, type AuditRow, type EffectiveConfig, type GradingScale, type GradingScheme, gradeIn, schemeFor, type SchoolSettingsPatch, type SchoolSettingsView, type SettingsDoc, shownFields } from '@tangent/contracts';
-import { approvalText, keep } from './approval-text.js';
+import { approvalText, keep, said } from './approval-text.js';
 import { REGISTRY, type TenantCtx } from '../tenancy/tenant.js';
 import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
@@ -26,7 +26,7 @@ export class AuditService {
     const { rows } = await t.pool.query<{ id: string; at: Date; actor_id: string; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
       // Only what the school's own people did: Tangent's set-up, console changes and its jobs have no user of this school.
       "select a.id, a.at, a.actor_id, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
-    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actorId: r.actor_id, actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
+    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actorId: r.actor_id, actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : { ...r.detail, ...(typeof r.detail?.note === 'string' ? { note: said(r.detail.note) } : {}) }) }));
   }
 }
 

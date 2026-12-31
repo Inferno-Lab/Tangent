@@ -9,7 +9,7 @@ import { HubService } from './hub.service.js';
 import { StreamService } from './stream.service.js';
 import { AuditService, Messenger, SettingsService, announceApproval, classesOf } from './support.js';
 import { forStaff, forStudent, reachSql } from './notice-reach.js';
-import { fmtDate, schoolToday, tx, type NoticeClassReach } from '@tangent/contracts';
+import { schoolToday, tx, type NoticeClassReach } from '@tangent/contracts';
 
 type User = { id: string; name: string; permissions: readonly string[] };
 type Row = {
@@ -127,7 +127,7 @@ export class NoticesService implements OnModuleInit {
     if (status === 'pending') {
       const aid = newId('apr');
       await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'notice',$2,$3,$4,$5,$6,$7)",
-        [aid, b.title, b.publishAt ? keep('writtenByFor', { name: user.name, when: fmtDate(b.publishAt, 'stamp') }) : keep('writtenBy', { name: user.name }), user.name, user.id, id, JSON.stringify({ noticeId: id })]);
+        [aid, b.title, b.publishAt ? keep('writtenByFor', { name: user.name, when: b.publishAt }) : keep('writtenBy', { name: user.name }), user.name, user.id, id, JSON.stringify({ noticeId: id })]);
       await announceApproval(t, aid);
     }
     if (b.publishAt && !needsApproval) await enqueue(this.hubs.hub.o.pool as never, 'notices.publish', t.info.id, { noticeId: id }, new Date(b.publishAt));
@@ -163,7 +163,7 @@ export class NoticesService implements OnModuleInit {
       [id, b.title, b.body, b.audience, b.audience === 'class' ? b.classId : null, b.category, b.pinned, b.needsAck, n.status === 'published' ? null : b.publishAt ?? null, JSON.stringify(b.targets ?? {}), status]);
     await this.attach(t, id, user.id, b.fileIds);
     if (needsApproval) {
-      const line = n.status === 'published' ? keep('changedBy', { name: user.name }) : b.publishAt ? keep('writtenByFor', { name: user.name, when: fmtDate(b.publishAt, 'stamp') }) : keep('writtenBy', { name: user.name });
+      const line = n.status === 'published' ? keep('changedBy', { name: user.name }) : b.publishAt ? keep('writtenByFor', { name: user.name, when: b.publishAt }) : keep('writtenBy', { name: user.name });
       // One request per notice: an open one takes the new words; else a new one, which says whether families hear of it again.
       const open = await t.pool.query("update approvals set title = $2, subtitle = $3, payload = payload || $4 where kind = 'notice' and subject_ref = $1 and status = 'pending'",
         [id, b.title, line, JSON.stringify({ tell: n.status !== 'published' || !!b.tellAgain })]);

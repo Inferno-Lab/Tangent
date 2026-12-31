@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
+import { feeTitle, said } from './approval-text.js';
 import { FilesService } from './files.service.js';
 import { LearningService } from './learning.service.js';
 import { pdf, type PdfLine } from './pdf.js';
@@ -118,7 +119,7 @@ export class DocumentsService {
     const kids = [...new Set(all.map((x) => x.student))];
     const credit = Number((await t.pool.query<{ n: string }>("select coalesce(sum(amount), 0) n from fee_credits where receipt_no = $1 and note = 'paid' and student_id = any($2)", [p.receipt_no, [...new Set(all.map((x) => x.student_id))]])).rows[0]!.n);
     const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }];
-    for (const x of all) lines.push({ as: 'row', text: kids.length > 1 ? `${x.title} · ${x.student}` : x.title, right: fmtMoney(x.amount), bold: true, size: 12 });
+    for (const x of all) lines.push({ as: 'row', text: kids.length > 1 ? `${feeTitle(x.title)} · ${x.student}` : feeTitle(x.title), right: fmtMoney(x.amount), bold: true, size: 12 });
     if (credit > 0) lines.push({ as: 'row', text: tx('Kept as credit for the next bills'), right: fmtMoney(credit), size: 12 });
     const total = all.reduce((a, x) => a + x.amount, 0) + credit;
     if (all.length > 1 || credit > 0) lines.push({ as: 'row', text: tx('Total'), right: fmtMoney(total), bold: true, size: 12 });
@@ -131,12 +132,12 @@ export class DocumentsService {
       lines.push({ text: `${tax.numberLabel} ${tax.number}`, size: 10 });
     }
     const refunded = all.reduce((a, x) => a + x.refunded, 0);
-    if (p.cancelled_at) lines.push({ text: tx(p.status === 'bounced' ? 'The cheque was returned on {day}: {reason}' : 'Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: p.cancel_reason }), bold: true, size: 10 });
+    if (p.cancelled_at) lines.push({ text: tx(p.status === 'bounced' ? 'The cheque was returned on {day}: {reason}' : 'Cancelled on {day}: {reason}', { day: date(p.cancelled_at.toISOString().slice(0, 10)), reason: said(p.cancel_reason) }), bold: true, size: 10 });
     else if (refunded) lines.push({ as: 'row', text: tx('Refunded'), right: `- ${fmtMoney(refunded)}`, size: 10 });
     if (p.status === 'pending') lines.push({ text: tx('Valid once the cheque clears.'), bold: true, size: 10 });
     const method = [listLabel(methods, p.method) || (p.method === 'credit' ? tx('Credit') : p.method), p.reference, p.bank].filter(Boolean).join(' · ');
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), student: kids.join(', '), class: [...new Set(all.map((x) => x.class))].join(', '), admissionNo: [...new Set(all.map((x) => x.admission_no))].join(', '),
-      receiptNo: p.receipt_no, date: date(p.paid_on), title: all.length === 1 ? p.title : tx('{n, plural, one {# fee} other {# fees}}', { n: all.length }), amount: fmtMoney(total), method, reference: p.reference ?? '',
+      receiptNo: p.receipt_no, date: date(p.paid_on), title: all.length === 1 ? feeTitle(p.title) : tx('{n, plural, one {# fee} other {# fees}}', { n: all.length }), amount: fmtMoney(total), method, reference: p.reference ?? '',
       taxName: readReceiptTax(p.tax)?.name ?? 'none', taxNumber: readReceiptTax(p.tax)?.number ?? '' };
     return { name: `${p.receipt_no}.pdf`, ...(await this.render(t, 'receipt', fill, lines, draft, {}, p.student_id)) };
   }
@@ -159,7 +160,7 @@ export class DocumentsService {
        where i.student_id = $1 and p.paid_on between $2 and $3 and p.cancelled_at is null and p.status = 'cleared' and p.amount > p.refunded
          and (case when cardinality($4::text[]) = 0 then i.head <> 'fine' and not exists (select 1 from fee_heads h where h.key = i.head and h.refundable) else i.head = any($4) end) order by p.paid_on, p.receipt_no`, [studentId, span.from, span.to, heads])).rows;
     const lines: PdfLine[] = [{ as: 'th', text: tx('Fee'), right: tx('Amount'), bold: true }];
-    for (const p of paid) lines.push({ as: 'row', text: `${date(p.paid_on)} · ${p.receipt_no} · ${p.title}`, right: fmtMoney(p.amount), size: 11 });
+    for (const p of paid) lines.push({ as: 'row', text: `${date(p.paid_on)} · ${p.receipt_no} · ${feeTitle(p.title)}`, right: fmtMoney(p.amount), size: 11 });
     if (!paid.length) lines.push({ text: tx('Nothing was paid in this year.'), size: 11 });
     const total = paid.reduce((a, p) => a + p.amount, 0);
     const fill = { school: String(v['school.name'] ?? t.info.name), title: ownText(String(v['fees.taxStatementTitle'] ?? 'Fees paid in the year')), student: s.name, admissionNo: s.admission_no, class: s.class,

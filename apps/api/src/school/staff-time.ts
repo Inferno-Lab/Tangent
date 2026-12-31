@@ -6,7 +6,7 @@ import { itemName, listLabel,
 } from '@tangent/contracts';
 import { fileName, newId, xlsx } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
-import { keep, leaveWhen } from './approval-text.js';
+import { keep, leaveWhen, said } from './approval-text.js';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -146,7 +146,7 @@ export class StaffTimeService implements OnModuleInit {
     const p = r.payload;
     return {
       id: r.id, userId: r.subject_ref, name: r.name, type: p.type, typeName: listLabel(types, p.type), from: p.from, to: p.to, halfDay: p.halfDay ?? null,
-      days: Number(p.days), reason: p.reason ?? '', status: r.status, decisionNote: r.decision_note ?? '', decidedBy: r.decided_by_name, createdAt: r.created_at.toISOString(),
+      days: Number(p.days), reason: p.reason ?? '', status: r.status, decisionNote: said(r.decision_note ?? ''), decidedBy: r.decided_by_name, createdAt: r.created_at.toISOString(),
     };
   }
 
@@ -195,8 +195,8 @@ export class StaffTimeService implements OnModuleInit {
     await t.pool.query(
       `insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload, status, decided_by, decided_at, decision_note)
        values ($1,'staff_leave',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [id, keep('staffLeave', { name: person.name, type: type.name }), `${leaveWhen(from, to, b.halfDay)} · ${tx('{n, plural, one {# day} other {# days}}', { n: days })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
-        office ? 'approved' : 'pending', office ? by.id : null, office ? new Date() : null, office ? tx('Recorded by the office') : '']);
+      [id, keep('staffLeave', { name: person.name, type: type.name }), `${leaveWhen(from, to, b.halfDay)} · ${keep('dayCount', { n: String(days) })}`, office ? by.name : person.name, by.id, uid, JSON.stringify(payload),
+        office ? 'approved' : 'pending', office ? by.id : null, office ? new Date() : null, office ? keep('recorded') : '']);
     if (!office) await announceApproval(t, id);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: office ? 'staffLeave.recorded' : 'staffLeave.asked', entity: 'staff_leave', entityId: id, detail: { who: person.name, ...payload } });
     if (office && uid !== by.id) await this.tell(t, uid, payload, 'approved');
@@ -216,7 +216,7 @@ export class StaffTimeService implements OnModuleInit {
     const r = (await t.pool.query<{ subject_ref: string; status: string; payload: LeaveRaw['payload'] }>("select subject_ref, status, payload from approvals where id = $1 and kind = 'staff_leave'", [id])).rows[0];
     if (!r) throw notFound(tx('That leave request'));
     if (r.status !== 'approved' && r.status !== 'pending') throw new ApiError('conflict', tx('Only waiting or approved leave can be cancelled.'));
-    await t.pool.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2, decision_note = $3 where id = $1", [id, by.id, note || tx('Cancelled by the office')]);
+    await t.pool.query("update approvals set status = 'withdrawn', decided_at = now(), decided_by = $2, decision_note = $3 where id = $1", [id, by.id, note || keep('cancelled')]);
     await this.audit.record(t, { actorId: by.id, actorName: by.name, action: 'staffLeave.cancelled', entity: 'staff_leave', entityId: id, detail: { ...r.payload, note } });
     await this.tell(t, r.subject_ref, r.payload, 'cancelled');
     return { ok: true };

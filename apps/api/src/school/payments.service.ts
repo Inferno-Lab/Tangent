@@ -5,6 +5,7 @@ import type { PaymentEvent } from '@tangent/integrations';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { ENV, type Env } from '../env.js';
 import { TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { feeTitle } from './approval-text.js';
 import { BEING_CHECKED } from './billing.js';
 import { FeesService } from './fees.service.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -55,7 +56,7 @@ export class PaymentsService implements OnModuleInit {
     const { rows } = await t.pool.query(
       `select p.id, p.receipt_no, s.name student, i.title, p.amount, p.refunded, p.paid_on::text, p.method, p.provider_payment_id from payments p
        join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id where p.provider_payment_id is not null order by p.created_at desc limit 200`);
-    return rows.map((p) => ({ id: p.id, receiptNo: p.receipt_no, student: p.student, title: p.title, amount: p.amount, refunded: p.refunded, paidOn: p.paid_on, method: p.method, providerPaymentId: p.provider_payment_id }));
+    return rows.map((p) => ({ id: p.id, receiptNo: p.receipt_no, student: p.student, title: feeTitle(p.title), amount: p.amount, refunded: p.refunded, paidOn: p.paid_on, method: p.method, providerPaymentId: p.provider_payment_id }));
   }
 
   private base(): string { return this.env.API_BASE_URL.replace(/\/$/, ''); }
@@ -89,7 +90,7 @@ export class PaymentsService implements OnModuleInit {
     const kids = [...new Set(lines.map((b) => b.student))];
     const link = await r.adapter.payments.createLink(r.ctx, {
       amountMinor: toMinor(amount, t.info.currency), currency: t.info.currency, reference: `${t.info.slug}:${orderId}`,
-      description: `${lines.length === 1 ? lines[0]!.title : tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length })} · ${kids.join(', ')}`.slice(0, 250),
+      description: `${lines.length === 1 ? feeTitle(lines[0]!.title) : tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length })} · ${kids.join(', ')}`.slice(0, 250),
       customer: { name: kids[0]!, phone: who?.phone ?? undefined, email: who?.email ?? undefined }, callbackUrl: `${this.base()}/hooks/paid/${t.info.slug}/${orderId}`,
       expiresAt: new Date(Date.now() + 24 * 3600_000),
     }).catch((e: Error) => { throw new ApiError('school_unavailable', tx('The payment page could not be opened: {message}', { message: e.message })); });
@@ -149,9 +150,9 @@ export class PaymentsService implements OnModuleInit {
        where p.receipt_no = (select receipt_no from payments where id = $1) and ($2::text[] is null or s.id = any($2)) order by p.id = $1 desc, i.due_on, p.id`, [o.payment_id, studentIds])).rows : [];
     const p = lines[0];
     return { id: o.id, status: o.status, receipt: p ? {
-      id: p.id, number: p.receipt_no, installmentId: o.invoice_id, title: lines.length > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length }) : p.title,
+      id: p.id, number: p.receipt_no, installmentId: o.invoice_id, title: lines.length > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: lines.length }) : feeTitle(p.title),
       amount: roundMoney(lines.reduce((a, l) => a + l.amount, 0)), paidOn: p.paid_on, method: p.method, reference: p.reference,
-      lines: lines.length > 1 ? lines.map((l) => ({ title: l.title, student: l.student, amount: l.amount })) : [],
+      lines: lines.length > 1 ? lines.map((l) => ({ title: feeTitle(l.title), student: l.student, amount: l.amount })) : [],
     } : null };
   }
 
@@ -245,7 +246,7 @@ export class PaymentsService implements OnModuleInit {
        where o.claimed_at is not null and ($1::text is null or o.id = $1)
        order by o.status = 'checking' desc, case when o.status = 'checking' then o.claimed_at end, o.decided_at desc limit 200`, [id]);
     const state = { checking: 'checking', failed: 'not_received', review: 'review' } as const;
-    return rows.map((r) => ({ id: r.id, student: (r.students ?? []).join(', '), className: (r.classes ?? []).join(', '), titles: r.titles ?? [], amount: r.amount, utr: r.utr, claimedAt: r.claimed_at.toISOString(),
+    return rows.map((r) => ({ id: r.id, student: (r.students ?? []).join(', '), className: (r.classes ?? []).join(', '), titles: (r.titles ?? []).map(feeTitle), amount: r.amount, utr: r.utr, claimedAt: r.claimed_at.toISOString(),
       status: state[r.status as keyof typeof state] ?? 'received', decidedBy: r.decided_by, decidedAt: r.decided_at?.toISOString() ?? null, note: r.decline_note, receiptNo: r.receipt_no }));
   }
 

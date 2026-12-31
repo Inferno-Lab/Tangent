@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Post, Put, Query, Res, type OnModuleInit } from '@nestjs/common';
-import { CentrePaperPut, ConcernInput, ConcernNote, DEFAULT_CENTRE_PAPERS, DEFAULT_STAFF_MARKS, MenuPut, PRESENT_MARKS, StockGive, StockIn, StockItemPut, addDays, fmtDate, fmtNumber, itemName, papersHeld, presentSql, schoolToday, tx, type AttendanceMarkDef, type CentrePaper, type CentrePaperType,
+import { listLabel, CentrePaperPut, ConcernInput, ConcernNote, DEFAULT_CENTRE_PAPERS, DEFAULT_STAFF_MARKS, MenuPut, PRESENT_MARKS, StockGive, StockIn, StockItemPut, addDays, fmtDate, fmtNumber, itemName, papersHeld, presentSql, schoolToday, tx, type AttendanceMarkDef, type CentrePaper, type CentrePaperType,
   type ConcernFull, type ConcernRow, type InspectionPage, type ListItem, type MenuWeek, type StaffDocType, type StockItem, type StockMove, type StudentPaper } from '@tangent/contracts';
 import { fileName, newId, xlsx, type Job, type XlsxSheet } from '@tangent/db';
 import { ApiError, ZodPipe, asXlsx, forbidden, notFound } from '@tangent/nest-kit';
@@ -7,6 +7,7 @@ import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { CurrentUser, Require, RequireModule } from '../auth/guards.js';
 import { Tenant, TenantService, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
+import { feeTitle } from './approval-text.js';
 import { ownHead } from './billing.js';
 import { filesOf, filesThere, healthAlerts, kidOf, type Actor } from './early-years.js';
 import { HealthService } from './health.service.js';
@@ -277,7 +278,7 @@ export class InspectionService implements OnModuleInit {
     const office = (await t.pool.query<{ phone: string | null; email: string | null }>(`select u.phone, u.email from users u where u.kind = 'staff' and u.status = 'active' and (u.phone is not null or u.email is not null)
       and exists (select 1 from user_roles ur join roles ro on ro.id = ur.role_id where ur.user_id = u.id and ro.permissions ? 'inspection.manage')`)).rows;
     const sent = await this.messenger.notify(t, 'inspection.due', due.flatMap(({ p, left }) => office.map((o) => ({ to: o.phone ?? '', email: o.email,
-      vars: { paper: p.typeName, date: () => fmtDate(p.expiresOn!, 'dayYear'), days: () => (left === 0 ? tx('today') : tx('in {n, plural, one {# day} other {# days}}', { n: left })) } }))));
+      vars: { paper: () => listLabel(types, p.type), date: () => fmtDate(p.expiresOn!, 'dayYear'), days: () => (left === 0 ? tx('today') : tx('in {n, plural, one {# day} other {# days}}', { n: left })) } }))));
     return `${due.length} papers run out soon, ${sent} told`;
   }
 
@@ -315,7 +316,7 @@ export class InspectionService implements OnModuleInit {
       (await q<{ name: string; left: string; given: string; price: string }>("select i.name, coalesce(sum(m.qty), 0) \"left\", coalesce(-sum(m.qty) filter (where m.student_id is not null or m.back_of is not null), 0) given, i.price from stock_items i left join stock_moves m on m.item_id = i.id where i.active group by i.id order by i.name")).map((r) => [r.name, Number(r.left), Number(r.given), Number(r.price)]), { money: [3] });
     if (mods.includes('fees') && may('fees.read')) add(tx('Fees'), [tx('Class'), tx('Name'), tx('Fee'), tx('Due on'), tx('Amount'), tx('Paid'), tx('Left')],
       (await q<{ cls: string; name: string; title: string; due: string; amount: string; paid: string; owed: string }>(`select c.name cls, s.name, i.title, i.due_on::text due, i.amount - i.waived_amount amount, invoice_paid(i) paid, invoice_owed(i) owed from fee_invoices i join students s on s.id = i.student_id and s.status = 'active' join classes c on c.id = s.class_id
-        where i.due_on between $1 and $2 order by c.grade, c.section, s.name, i.due_on`, span)).map((r) => [r.cls, r.name, r.title, r.due, Number(r.amount), Number(r.paid), Number(r.owed)]), { money: [4, 5, 6] });
+        where i.due_on between $1 and $2 order by c.grade, c.section, s.name, i.due_on`, span)).map((r) => [r.cls, r.name, feeTitle(r.title), r.due, Number(r.amount), Number(r.paid), Number(r.owed)]), { money: [4, 5, 6] });
     if (!sheets.length) throw forbidden(tx('You do not have access to this. Ask your principal to change your role.'));
     await this.audit.record(t, { actorId: who.id, actorName: who.name, action: 'inspection.registers', entity: 'inspection' });
     return { name: fileName(tx('Registers'), y.label, schoolToday()), data: xlsx(sheets, await this.settings.look(t)) };

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { nextNumber, newId } from '@tangent/db';
 import { taxRateOn, type ApprovalKind, type ChequeResult, type CreditPayBack, type FeeCredit, type ReceiptCreate, type ReceiptDone, type Concession, type ConcessionPut, type ConcessionRow, type LateRule, fmtDate, schoolCurrency, roundToCurrency, roundMoney, currencyDigits, fmtMoney, addDays, dayName, dayMonth, schoolToday, type FeeHead, type FeeHeadsPut, type FeeSummary, type InvoiceDetail, type InvoiceRow, type PaymentCreate, type ReceiptCancel, type WaiverRequest, type ReceiptTax, receiptTax, tx } from '@tangent/contracts';
 import { ApiError, notFound } from '@tangent/nest-kit';
-import { approvalText, keep } from './approval-text.js';
+import { approvalText, feeTitle, inEnglish, keep, said } from './approval-text.js';
 import { BEING_CHECKED, SIBLINGS_SQL, ownHead, reprice, settleCredit } from './billing.js';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { AuditService, Messenger, SettingsService, announceApproval } from './support.js';
@@ -89,9 +89,9 @@ export class FeesService {
     const paid = Number(sums.paid);
     const outstanding = roundMoney(Number(sums.owed));
     return {
-      id: i.id, studentId: i.student_id, title: i.title, amount: i.amount, full: i.full_amount, concession: i.concession, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
+      id: i.id, studentId: i.student_id, title: feeTitle(i.title), amount: i.amount, full: i.full_amount, concession: i.concession, paid, dueOn: i.due_on, status: outstanding === 0 ? 'paid' : i.due_on < schoolToday() ? 'overdue' : paid ? 'partial' : 'due',
       studentName: i.name, className: i.class_name, head: i.head, headName: tx(i.head_name ?? i.head), waived: i.waived_amount, outstanding,
-      payments: pays.map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: p.amount, refunded: p.refunded, method: p.method, paidOn: p.paid_on, cancelled: !!p.cancelled_at, cancelReason: p.cancel_reason, status: p.status, bank: p.bank, reference: p.reference })),
+      payments: pays.map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: p.amount, refunded: p.refunded, method: p.method, paidOn: p.paid_on, cancelled: !!p.cancelled_at, cancelReason: said(p.cancel_reason ?? ''), status: p.status, bank: p.bank, reference: p.reference })),
       pending: pending && { id: pending.id, title: approvalText({ ...pending, subtitle: '', payload: null }).title },
     };
   }
@@ -105,7 +105,7 @@ export class FeesService {
     if (amount > inv.outstanding) throw new ApiError('validation', tx('At most {p0} is left to pay.', { p0: fmtMoney(inv.outstanding) }), { fields: { amount: tx('At most {p0}.', { p0: fmtMoney(inv.outstanding) }) } });
     const aid = newId('apr');
     await t.pool.query("insert into approvals (id, kind, title, subtitle, requester_name, requested_by, subject_ref, payload) values ($1,'fee_waiver',$2,$3,$4,$5,$6,$7)",
-      [aid, b.cancel ? keep('cancelInvoice', { title: inv.title, name: inv.studentName }) : keep('waive', { amount: fmtMoney(amount), title: inv.title, name: inv.studentName }), b.reason, user.name, user.id, inv.studentId,
+      [aid, b.cancel ? keep('cancelInvoice', { title: inEnglish(inv.title), name: inv.studentName }) : keep('waive', { amount: fmtMoney(amount), title: inEnglish(inv.title), name: inv.studentName }), b.reason, user.name, user.id, inv.studentId,
         JSON.stringify({ invoiceId: id, amount, cancel: b.cancel, reason: b.reason })]);
     await announceApproval(t, aid);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: b.cancel ? 'fee.cancel_asked' : 'fee.waiver_asked', entity: 'invoice', entityId: id, detail: { amount } });
@@ -197,7 +197,7 @@ export class FeesService {
     return rows.map((r) => {
       const net = roundMoney(r.amount - r.waived);
       const paid = roundMoney(Number(r.paid));
-      return { id: r.id, studentId: r.student_id, title: r.title, amount: net, full: r.full, concession: r.concession, paid, dueOn: r.due_on, status: paid >= net ? 'paid' : r.due_on < today ? 'overdue' : paid > 0 ? 'partial' : 'due' };
+      return { id: r.id, studentId: r.student_id, title: feeTitle(r.title), amount: net, full: r.full, concession: r.concession, paid, dueOn: r.due_on, status: paid >= net ? 'paid' : r.due_on < today ? 'overdue' : paid > 0 ? 'partial' : 'due' };
     });
   }
 
@@ -259,7 +259,7 @@ export class FeesService {
       b.lines.forEach((l, i) => {
         const bill = bills.find((x) => x.id === l.invoiceId);
         if (!bill || !family.has(bill.student_id)) fields[`lines.${i}.amount`] = tx('That bill is not this family’s.');
-        else if (bill.owed <= 0) fields[`lines.${i}.amount`] = tx('{title} is already paid.', { title: bill.title });
+        else if (bill.owed <= 0) fields[`lines.${i}.amount`] = tx('{title} is already paid.', { title: feeTitle(bill.title) });
         else if (l.amount > bill.owed + 1e-9) fields[`lines.${i}.amount`] = tx('At most {p0}.', { p0: fmtMoney(bill.owed) });
       });
       // Every bill already paid (a second click, or paid online a moment ago) is a conflict, as the online checkout says it.
@@ -295,7 +295,7 @@ export class FeesService {
     // The receipt goes to whoever gets the bills of each child on it, by email too where the school sends it so.
     const g = await t.pool.query<{ phone: string | null; email: string | null }>('select distinct g.phone, g.email from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = any($1) and sg.gets_bills', [students.length ? students : [b.studentId]]);
     const all = roundMoney(total + b.toCredit);
-    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { receipt: receiptNo, amount: () => fmtMoney(all), title: titles.length === 1 ? titles[0]! : tx('{n, plural, one {# fee} other {# fees}}', { n: titles.length }) } })));
+    await this.messenger.notify(t, 'fees.receipt', g.rows.filter((r) => r.phone || r.email).map((r) => ({ to: r.phone ?? '', email: r.email, vars: { receipt: receiptNo, amount: () => fmtMoney(all), title: () => titles.length === 1 ? feeTitle(titles[0]!) : tx('{n, plural, one {# fee} other {# fees}}', { n: titles.length }) } })));
     return { receiptNo, total: all, credit: b.toCredit, pending: status === 'pending', paymentIds: ids };
   }
 
@@ -355,10 +355,10 @@ export class FeesService {
       else {
         await client.query("update payments set status = 'bounced', refunded = amount, cancelled_at = now(), cancel_reason = $2 where receipt_no = $1", [receiptNo, r.reason]);
         await client.query("insert into fee_credits (id, student_id, amount, receipt_no, note, by_name) select $1, student_id, -sum(amount), $2, 'bounced', $3 from fee_credits where receipt_no = $2 and note = 'paid' group by student_id having sum(amount) <> 0", [newId('fcr'), receiptNo, user.name]);
-        for (const s of new Set(lines.map((l) => l.student_id))) await settleCredit(client, s, tx('Its credit came from cheque {number}, which was returned.', { number: receiptNo }), receiptNo);
+        for (const s of new Set(lines.map((l) => l.student_id))) await settleCredit(client, s, keep('creditBack', { number: receiptNo }), receiptNo);
         const charge = await this.settings.billed(t, 'fine', await this.settings.value<number>(t, 'fees.bounceCharge', 0));
         if (charge > 0) await ownHead(client, 'fine');
-        if (charge > 0) await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [newId('inv'), lines[0]!.student_id, tx('Cheque returned: {number}', { number: receiptNo }), charge, schoolToday()]);
+        if (charge > 0) await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [newId('inv'), lines[0]!.student_id, keep('chequeReturned', { number: receiptNo }), charge, schoolToday()]);
       }
       await client.query('commit');
     } catch (err) {
@@ -430,7 +430,7 @@ export class FeesService {
         if (rule.cap > 0) want = Math.min(want, roundToCurrency(rule.cap - (total - Number(was?.amount ?? 0))));
         if (want <= Number(was?.amount ?? 0) || want <= 0) continue;
         const amount = await this.settings.billed(t, 'fine', want);
-        const label = rule.every === 'once' ? r.title : `${r.title} (${key})`;
+        const title = inEnglish(r.title), label = rule.every === 'once' ? title : `${title} (${key})`;
         const client = await t.pool.connect();
         try {
           await client.query('begin');
@@ -440,7 +440,7 @@ export class FeesService {
           } else {
             const fineId = newId('inv');
             await ownHead(client, 'fine');
-            await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [fineId, r.student_id, tx('Late fee: {title}', { title: label }), amount, day]);
+            await client.query("insert into fee_invoices (id, student_id, head, title, amount, due_on) values ($1,$2,'fine',$3,$4,$5)", [fineId, r.student_id, keep('lateFee', { title: label }), amount, day]);
             await client.query('insert into fee_fines (id, invoice_id, fine_invoice_id, month, amount) values ($1,$2,$3,$4,$5)', [newId('fin'), r.id, fineId, key, want]);
           }
           await client.query('commit');

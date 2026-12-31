@@ -171,7 +171,7 @@ export class TransportService implements OnModuleInit {
     const sent = await this.messenger.notify(t, 'transport.documentDue', due.flatMap((d) => {
       const to = [...office, ...(d.ty.of !== 'attendant' && (d.driver_phone || d.driver_email) ? [{ phone: d.driver_phone, email: d.driver_email }] : [])]
         .filter((p, i, all) => (p.phone || p.email) && all.findIndex((q) => (q.phone ?? q.email) === (p.phone ?? p.email)) === i);
-      const vars = { document: itemName(d.ty), route: d.route, date: () => fmtDate(d.expires_on),
+      const vars = { document: () => itemName(d.ty), route: d.route, date: () => fmtDate(d.expires_on),
         days: () => (d.left === 0 ? tx('today') : tx('in {n, plural, one {# day} other {# days}}', { n: d.left })) };
       return to.map((p) => ({ to: p.phone ?? '', email: p.email, vars }));
     }));

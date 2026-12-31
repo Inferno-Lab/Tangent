@@ -3,7 +3,7 @@ import { newId } from '@tangent/db';
 import { itemName, tx, schoolZone, roundMoney, schoolNow, slotDayOf, slotKey, hasReachedAge, customText, listKey, listLabel, listOptions, SchoolSettingsSchema, DEFAULT_LEAVE_REASONS, type ListItem, type CustomFieldsSetting, type CustomValues, type FieldDef, type AttendanceMarkDef, MESSAGE_EVENTS, addDays, schoolToday, type AttendanceStatus, type NoticeCreate, type PeriodMarksPut, shownFields, presentSql, attendancePct } from '@tangent/contracts';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
 import { schoolContext, type Registry } from '@tangent/tenancy';
-import { keep, leaveWhen } from './approval-text.js';
+import { feeTitle, keep, leaveWhen, said } from './approval-text.js';
 import { REGISTRY, type AuthedUser, type TenantCtx } from '../tenancy/tenant.js';
 import { AttendanceService } from './attendance.service.js';
 import { ApprovalsService } from './approvals.service.js';
@@ -803,14 +803,14 @@ export class FamilyService {
     for (const l of (await t.pool.query<{ receipt_no: string; title: string; student: string; amount: number }>(
       `select p.receipt_no, i.title, s.name student, p.amount::float8 amount from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id
        where p.receipt_no = any($1) and (s.id = $2 or s.id = any($3)) order by p.receipt_no, i.due_on, p.id`, [[...new Set(pay.rows.map((p) => p.receipt_no))], studentId, w.children])).rows) {
-      lines.set(l.receipt_no, [...(lines.get(l.receipt_no) ?? []), { title: l.title, student: l.student, amount: l.amount }]);
+      lines.set(l.receipt_no, [...(lines.get(l.receipt_no) ?? []), { title: feeTitle(l.title), student: l.student, amount: l.amount }]);
     }
     return {
       studentId, academicYear: year,
       // What is left after part payments, so the app shows (and Pay charges) the same amount the checkout will.
-      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.owed) === 0; return { id: i.id, title: i.title, amount: due, balance: roundMoney(Number(i.owed)), dueDate: i.due_on, paid, ...(!paid && checks.has(i.id) ? { check: checks.get(i.id) } : {}), ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
+      installments: inv.rows.map((i) => { const due = i.amount - i.waived_amount; const paid = Number(i.owed) === 0; return { id: i.id, title: feeTitle(i.title), amount: due, balance: roundMoney(Number(i.owed)), dueDate: i.due_on, paid, ...(!paid && checks.has(i.id) ? { check: checks.get(i.id) } : {}), ...(i.full_amount === null ? {} : { full: i.full_amount, concession: i.concession }), ...(paid && i.last ? { paidOn: i.last, method: i.method, reference: i.reference } : {}) }; }),
       // A receipt that paid several bills (brothers' and sisters' too) lists them all, so the family sees what one payment covered.
-      receipts: pay.rows.map((p) => ({ id: p.id, number: p.receipt_no, installmentId: p.invoice_id, title: p.title, amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference,
+      receipts: pay.rows.map((p) => ({ id: p.id, number: p.receipt_no, installmentId: p.invoice_id, title: feeTitle(p.title), amount: p.amount, paidOn: p.paid_on, method: p.method, reference: p.reference,
         lines: (lines.get(p.receipt_no) ?? []).length > 1 ? lines.get(p.receipt_no)! : [] })),
     };
   }
@@ -1169,7 +1169,7 @@ export class FamilyService {
   private leaveJson(r: { id: string; status: string; payload: Record<string, unknown>; created_at: Date; subject_ref: string | null; decision_note?: string | null; decided_by_name?: string | null }, reasons: ListItem[] = [], names = new Map<string, string>()) {
     const p = r.payload;
     const files = ((p.fileIds as string[] | undefined) ?? []).filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! }));
-    return { id: r.id, note: String(p.note ?? ''), files, studentId: String(p.studentId ?? r.subject_ref ?? ''), from: String(p.from ?? ''), to: String(p.to ?? ''), reason: listLabel(reasons, String(p.reason ?? ''), schoolContext.getStore()?.lang ?? 'en'), status: r.status, appliedOn: r.created_at.toISOString().slice(0, 10), ...(p.reviewer || r.decided_by_name ? { reviewedBy: String(p.reviewer || r.decided_by_name) } : {}), ...(p.reviewNote || r.decision_note ? { reviewNote: String(p.reviewNote || r.decision_note) } : {}) };
+    return { id: r.id, note: String(p.note ?? ''), files, studentId: String(p.studentId ?? r.subject_ref ?? ''), from: String(p.from ?? ''), to: String(p.to ?? ''), reason: listLabel(reasons, String(p.reason ?? ''), schoolContext.getStore()?.lang ?? 'en'), status: r.status, appliedOn: r.created_at.toISOString().slice(0, 10), ...(p.reviewer || r.decided_by_name ? { reviewedBy: String(p.reviewer || r.decided_by_name) } : {}), ...(p.reviewNote || r.decision_note ? { reviewNote: said(String(p.reviewNote || r.decision_note)) } : {}) };
   }
 
   async leave(t: TenantCtx, user: AuthedUser, studentId: string) {

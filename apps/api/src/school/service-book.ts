@@ -81,7 +81,7 @@ export class ServiceBookService implements OnModuleInit {
     const sent = await this.messenger.notify(t, 'staff.documentDue', due.flatMap((d) => {
       const to = [...office, { phone: d.phone, email: d.email }]
         .filter((p, i, all) => (p.phone || p.email) && all.findIndex((q) => (q.phone ?? q.email) === (p.phone ?? p.email)) === i);
-      const vars = { name: d.name, document: itemName(d.ty), date: () => fmtDate(d.until, 'dayYear'),
+      const vars = { name: d.name, document: () => itemName(d.ty), date: () => fmtDate(d.until, 'dayYear'),
         days: () => (d.left === 0 ? tx('today') : tx('in {n, plural, one {# day} other {# days}}', { n: d.left })) };
       return to.map((p) => ({ to: p.phone ?? '', email: p.email, vars }));
     }));

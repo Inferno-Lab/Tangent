@@ -4,7 +4,7 @@ import { PROCESS_NEEDS, admissionStages, middleStages, localizedLabels, textLang
 import { schoolContext } from '@tangent/tenancy';
 import { checkSchoolChanges } from '@tangent/config-engine';
 import { ApiError, forbidden, notFound } from '@tangent/nest-kit';
-import { approvalText } from './approval-text.js';
+import { approvalText, keep, said } from './approval-text.js';
 import { filesOf } from './early-years.js';
 import { TenantService, type TenantCtx } from '../tenancy/tenant.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -91,10 +91,10 @@ export class ApprovalsService implements OnModuleInit {
     const lang = schoolContext.getStore()?.lang ?? 'en';
     const cur = steps[Math.min(r.step, steps.length - 1)]!;
     return {
-      step: { name: cur.names?.[lang] || tx(cur.name), at: Math.min(r.step, steps.length - 1) + 1, of: steps.length, done: r.steps_done ?? [] },
+      step: { name: cur.names?.[lang] || tx(cur.name), at: Math.min(r.step, steps.length - 1) + 1, of: steps.length, done: (r.steps_done ?? []).map((d) => ({ ...d, by: said(d.by), note: said(d.note ?? '') })) },
       id: r.id, kind: r.kind, ...approvalText(r), initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
-      ...(r.alone ? { alone: true } : {}), requesterId: r.requested_by, requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
+      ...(r.alone ? { alone: true } : {}), requesterId: r.requested_by, requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: said(r.decision_note ?? ''),
       ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? '') } : {}),
       ...(ids.length ? { files: (await filesOf(t, ids))(ids) } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
@@ -391,7 +391,7 @@ export class ApprovalsService implements OnModuleInit {
       const s = steps[Math.min(r.step, steps.length - 1)]!;
       if (!s.days || Date.now() - r.step_at.getTime() < s.days * 86_400_000) continue;
       if (s.then === 'approve') {
-        await this.decide(t, { id: SYSTEM, name: tx('Time limit'), permissions: [] }, r.id, { decision: 'approve', note: tx('Approved after {days, plural, one {# day} other {# days}} without an answer.', { days: s.days }) });
+        await this.decide(t, { id: SYSTEM, name: keep('timeLimit'), permissions: [] }, r.id, { decision: 'approve', note: keep('approvedAlone', { days: String(s.days) }) });
         approved++;
         continue;
       }
