@@ -82,7 +82,7 @@ class _GlassDockState extends State<GlassDock> with SingleTickerProviderStateMix
               final left = pad + _x.value * slot + (slot - pillW) / 2;
               return Glass(
                 height: 64,
-                radius: AppRadius.card,
+                radius: AppRadius.pill,
                 child: Stack(
                   children: [
                     Positioned(
@@ -92,8 +92,7 @@ class _GlassDockState extends State<GlassDock> with SingleTickerProviderStateMix
                       height: pillH,
                       child: IgnorePointer(
                         child: DecoratedBox(
-                          // 6 inside the bar, so its corner runs level with the bar's.
-                          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.card - 6)),
+                          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.card)),
                         ),
                       ),
                     ),
@@ -182,10 +181,10 @@ class _DockButton extends StatelessWidget {
   }
 }
 
-/// The person's own account, a button of its own beside the dock (and under the rail on a tablet): the bar's shape, a little
-/// smaller, so it stands beside the tabs and not among them.
+/// The person's own account, a button of its own beside the dock (and under the rail on a tablet): as tall as the bar and as
+/// wide as one of its tabs, with the corner of the selected tab, so it reads as one more tab standing apart.
 class GlassAccountButton extends StatelessWidget {
-  const GlassAccountButton({required this.onTap, this.size = 56, this.named = true, super.key});
+  const GlassAccountButton({required this.onTap, this.size = 64, this.named = true, super.key});
 
   final VoidCallback onTap;
   final double size;
@@ -202,7 +201,7 @@ class GlassAccountButton extends StatelessWidget {
       child: Glass(
         width: size,
         height: size,
-        radius: AppRadius.panel,
+        radius: AppRadius.card,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -273,7 +272,7 @@ class _GlassRailState extends State<GlassRail> with SingleTickerProviderStateMix
           child: Glass(
             width: 76,
             height: height,
-            radius: AppRadius.sheet,
+            radius: AppRadius.pill,
             child: Stack(
               children: [
                 Positioned(
@@ -283,7 +282,7 @@ class _GlassRailState extends State<GlassRail> with SingleTickerProviderStateMix
                   height: pill,
                   child: IgnorePointer(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.panel)),
+                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.sheet)),
                     ),
                   ),
                 ),
