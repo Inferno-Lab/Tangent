@@ -198,18 +198,28 @@ export function createHttp(opts: HttpOptions): Http {
       const open = () => {
         const to = new URL(url(path), location.href);
         to.protocol = to.protocol.replace('http', 'ws');
-        ws = new WebSocket(to);
-        // Who is calling goes in the first message: a browser sends no headers with a WebSocket, and an address is logged.
-        ws.onopen = () => (closed ? ws.close() : ws.send(JSON.stringify({ type: 'hello', school: opts.headers?.()['x-school'], token: access ?? opts.tokens.get()?.accessToken ?? '-', ...hello })));
-        ws.onmessage = (e) => { wait = 2000; if (!closed) on(JSON.parse(String(e.data))); };
-        ws.onclose = async (e) => {
-          // 4000 + what the server's routes answered: not yours (403, 423) stays closed.
-          if (e.code === 4403 || e.code === 4423) return;
-          if (e.code === 4401) await refresh();
+        const own = ws = new WebSocket(to);
+        let over = false;
+        const ended = async (status: number) => {
+          if (over) return;
+          over = true;
+          // Not yours (403, 423) stays closed.
+          if (status === 403 || status === 423) return;
+          if (status === 401) await refresh();
           if (closed) return;
           timer = setTimeout(open, wait);
           wait = Math.min(wait * 2, 60_000);
         };
+        // Who is calling goes in the first message: a browser sends no headers with a WebSocket, and an address is logged.
+        ws.onopen = () => (closed ? ws.close() : ws.send(JSON.stringify({ type: 'hello', school: opts.headers?.()['x-school'], token: access ?? opts.tokens.get()?.accessToken ?? '-', ...hello })));
+        ws.onmessage = (e) => {
+          const m = JSON.parse(String(e.data));
+          // Why it ends comes as a message: a proxy may drop the closing code, and the closing itself for a while.
+          if (m.type === 'refused') { own.close(); return void ended(m.status); }
+          wait = 2000;
+          if (!closed) on(m);
+        };
+        ws.onclose = (e) => ended(e.code - 4000);
       };
       open();
       return () => {

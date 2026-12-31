@@ -21,13 +21,20 @@ class ThemeReveal extends StatefulWidget {
 }
 
 class _ThemeRevealState extends State<ThemeReveal> with SingleTickerProviderStateMixin {
-  late final _open = AnimationController(vsync: this, duration: AppMotion.reveal)
-    ..addStatusListener((s) {
-      if (s.isCompleted) setState(_clear);
-    });
+  late final AnimationController _open;
   final _page = GlobalKey();
   ui.Image? _old;
   Offset? _press;
+
+  @override
+  void initState() {
+    super.initState();
+    // Made here, not at its first use: where the theme never changed, that would be as the widget goes, which is too late.
+    _open = AnimationController(vsync: this, duration: AppMotion.reveal)
+      ..addStatusListener((s) {
+        if (s.isCompleted) setState(_clear);
+      });
+  }
 
   @override
   void didUpdateWidget(ThemeReveal old) {

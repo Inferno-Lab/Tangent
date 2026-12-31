@@ -41,6 +41,8 @@ void main() {
             said.add(m);
             if (m['type'] != 'position') return;
             answer == null ? unawaited(ws.close()) : ws.add(jsonEncode({'type': 'sent', 'status': answer}));
+            // The server's goodbye, as Tangent's host passes it on: the message, and nothing of the socket closing.
+            if (answer == 401) ws.add(jsonEncode({'type': 'refused', 'status': 401}));
           });
           return;
         }
@@ -88,13 +90,14 @@ void main() {
     expect([calls, repo.live], [[post], false]);
   });
 
-  test('a sign-in to renew goes as a call, which renews it; a trip that ended is not sent twice', () async {
-    answer = 401;
-    await drive();
-    expect(calls, [post]);
+  test('a trip that ended is not sent twice; a sign-in to renew goes as a call, which renews it, and lets the line go', () async {
     answer = 409;
     await drive();
-    expect(calls, [post]);
+    expect([calls, repo.live], [isEmpty, true]);
+    answer = 401;
+    await drive();
+    await pumpEventQueue();
+    expect([calls, repo.live], [[post], false]);
   });
 
   test('the driver is told who sees the bus: families, the office, or nobody', () {

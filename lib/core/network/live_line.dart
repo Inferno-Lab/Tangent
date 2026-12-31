@@ -38,7 +38,10 @@ class LiveLine {
     ws.listen(
       (raw) {
         final m = jsonDecode('$raw');
-        if (m is Map && m['type'] == 'sent') _done(m['status'] as int?);
+        if (m is! Map) return;
+        if (m['type'] == 'sent') _done(m['status'] as int?);
+        // Its last word (a sign-in to renew, say): the closing itself may reach the phone much later.
+        if (m['type'] == 'refused' && identical(_ws, ws)) close();
       },
       onDone: () => identical(_ws, ws) ? close() : null,
       onError: (Object _) => identical(_ws, ws) ? close() : null,
