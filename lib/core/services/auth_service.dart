@@ -8,6 +8,7 @@ import 'package:tangent/core/services/push_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/theme/tokens.dart';
+import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 
@@ -62,10 +63,20 @@ class AuthService extends GetxService {
     await _storage.write(StorageKeys.activeStudent, studentId);
   }
 
-  Future<void> updateAvatar(String url) async {
-    final current = user.value;
-    if (current == null) return;
-    await setSession(current.copyWith(avatarUrl: url), studentId: activeStudentId.value);
+  /// Reads the signed-in person again: their photo, their children and what their role lets them do, as the school has them
+  /// now (all were kept from the day they signed in). What is saved stays when the school cannot be reached.
+  Future<void> refresh() async {
+    final id = user.value?.id;
+    if (id == null) return;
+    try {
+      final next = AppUser.fromJson(Map<String, dynamic>.from(await Get.find<RemoteDataSource>().get('/me') as Map));
+      // Signed out, or someone else signed in, while it was asked.
+      if (user.value?.id != id || next.id != id) return;
+      final child = activeStudentId.value;
+      await setSession(next, studentId: next.childIds.contains(child) ? child : null);
+    } on AppException {
+      return;
+    }
   }
 
   /// Signs out: forgets the saved session, shows the sign-in screen and drops

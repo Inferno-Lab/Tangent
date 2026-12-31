@@ -71,7 +71,7 @@ export function MessagesPage() {
 function ThreadItem({ t, on, onOpen }: { t: ThreadRow; on: boolean; onOpen: () => void }) {
   return (
     <button className={`mti ${on ? 'on' : ''}`} onClick={onOpen} aria-current={on}>
-      <Avatar name={t.guardianName} size={38} />
+      <Avatar name={t.guardianName} id={t.personId} size={38} />
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b data-tip={t.guardianName}>{t.guardianName}</b><small>{ago(t.lastAt)}</small></span>
         <span className="mts" data-tip={t.subject}>{t.subject}</span>

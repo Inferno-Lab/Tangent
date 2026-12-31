@@ -80,6 +80,12 @@ Teacher _$TeacherFromJson(Map<String, dynamic> json) => Teacher(
       .map((e) => e as String)
       .toList(),
   userId: json['userId'] as String?,
+  designation: json['designation'] as String? ?? '',
+  joinedOn: json['joinedOn'] == null
+      ? null
+      : DateTime.parse(json['joinedOn'] as String),
+  route: json['route'] as String? ?? '',
+  vehicle: json['vehicle'] as String? ?? '',
 );
 
 Map<String, dynamic> _$TeacherToJson(Teacher instance) => <String, dynamic>{
@@ -91,6 +97,10 @@ Map<String, dynamic> _$TeacherToJson(Teacher instance) => <String, dynamic>{
   'phone': instance.phone,
   'avatarUrl': instance.avatarUrl,
   'classIds': instance.classIds,
+  'designation': instance.designation,
+  'joinedOn': ?instance.joinedOn?.toIso8601String(),
+  'route': instance.route,
+  'vehicle': instance.vehicle,
 };
 
 SchoolInfo _$SchoolInfoFromJson(Map<String, dynamic> json) => SchoolInfo(

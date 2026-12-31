@@ -5,7 +5,7 @@ import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, 
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
-import { AddBtn, problem, stamp, useSetting } from '../../app/kit';
+import { AddBtn, Face, problem, stamp, useSetting } from '../../app/kit';
 import { usePageTabs } from '../../app/tabs';
 import { Committee } from './Committee';
 
@@ -118,7 +118,7 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
             <span className="th" />{times.map((tm) => <span key={tm} className="th">{tm}</span>)}
             {teachers.map(([tid, name]) => { const mine = slots.filter((s) => s.teacherId === tid); const c = tintFor(name);
               return [
-                <span key={tid} className="who"><span className="av sm" style={{ background: c.bg, color: c.fg }}>{initials(name)}</span>
+                <span key={tid} className="who"><span className="av sm" style={{ background: c.bg, color: c.fg }}>{initials(name)}<Face id={tid} /></span>
                   <span><b>{name}</b><small>{t('admin.meetings.booked_of', { n: mine.filter((s) => s.state === 'booked').length, of: mine.length })}</small></span></span>,
                 ...times.map((tm) => { const s = mine.find((x) => time(x.startsAt) === tm);
                   if (!s) return <span key={`${tid}${tm}`} />;

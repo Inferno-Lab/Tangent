@@ -111,12 +111,13 @@ export class FamilyService {
 
   async me(t: TenantCtx, user: AuthedUser): Promise<Record<string, unknown>> {
     const w = await this.who(t, user);
+    const face = (await this.files.faces(t, [w.id])).get(w.id) ?? '';
     const c = (await t.pool.query<{ consented_at: Date | null; photo_consent: boolean | null; has_pin: boolean }>('select consented_at, photo_consent, pin_hash is not null and pin_failed < 10 has_pin from users where id = $1', [user.id])).rows[0];
     // A student agrees for themself from the country's age of consent; a younger one is covered by their family (§3.7).
     const consentFor = w.kind === 'student' ? ((await this.ofConsentAge(t, w.children[0])) ? 'self' : 'guardian') : 'self';
     return {
       consentFor,
-      id: w.id, role: w.role, name: w.name, email: w.email ?? '', phone: w.phone ?? '', avatarUrl: '', password: '',
+      id: w.id, role: w.role, name: w.name, email: w.email ?? '', phone: w.phone ?? '', avatarUrl: face, password: '',
       childIds: w.kind === 'guardian' ? w.children : [], ...(w.kind === 'student' ? { studentId: w.children[0] ?? null } : {}), ...(w.kind === 'staff' ? { teacherId: w.id } : {}),
       consentedAt: c?.consented_at?.toISOString() ?? null, photoConsent: c?.photo_consent ?? null,
       // What this person's role lets them do, so the app offers only that (a teacher who cannot pin sees no Pin).
@@ -178,12 +179,12 @@ export class FamilyService {
     return rows.map((r) => ({ id: r.id, kind: r.kind, status: r.status, note: r.note, answer: r.answer, createdAt: r.created_at.toISOString(), answeredAt: r.resolved_at?.toISOString() ?? null }));
   }
 
-  /** A parent sends a new photo of their child (already uploaded as "pending:<student>"); the office approves it first. */
+  /** A new photo of a child, from a parent or the student (already uploaded as "pending:<student>"); the office approves it first. */
   async proposePhoto(t: TenantCtx, user: AuthedUser, studentId: string, fileId: string) {
     const w = await this.who(t, user);
-    this.parentOnly(w);
-    await this.mayStudent(w, studentId, t);
+    if (!w.children.includes(studentId)) throw forbidden(tx('You can send a photo only of your own child.'));
     await this.files.done(t, user.id, fileId);
+    if (!(await t.pool.query("select 1 from files where id = $1 and kind = 'student_photo' and owner_id = $2 and deleted_at is null", [fileId, `pending:${studentId}`])).rowCount) throw notFound('That file');
     const s = (await t.pool.query<{ name: string }>('select name from students where id = $1', [studentId])).rows[0];
     if (!s) throw notFound('That student');
     await t.pool.query("update approvals set status = 'withdrawn', decided_at = now() where kind = 'photo' and subject_ref = $1 and status = 'pending'", [studentId]);
@@ -259,14 +260,14 @@ export class FamilyService {
   }
 
   /** Guardian contact, birth date and address go to the family and to staff whose role reads students; never to the rest. */
-  private studentJson(w: Who, r: { id: string; user_id: string | null; name: string; name_local?: string | null; class_id: string; roll_no: string; admission_no: string | null; dob: string; blood_group: string | null; house: string | null; address: string | null; g_name: string | null; g_phone: string | null; photo: string | null; custom: CustomValues | null }, own: FieldDef[]) {
+  private studentJson(w: Who, r: { id: string; user_id: string | null; name: string; name_local?: string | null; class_id: string; roll_no: string; admission_no: string | null; dob: string; blood_group: string | null; house: string | null; address: string | null; g_name: string | null; g_phone: string | null; photo: string | null; custom: CustomValues | null }, own: FieldDef[], faces: Map<string, string>) {
     const full = w.children.includes(r.id) || (w.kind === 'staff' && w.perms.includes('students.read'));
     // The school's own fields it shows in the app (§3.6.3), named and written in the reader's language; only to those who see the full record.
     const lang = schoolContext.getStore()?.lang ?? 'en';
     const fields = full ? Object.fromEntries(own.map((f) => [f.names?.[lang] || tx(f.label), customText(f, r.custom?.[f.key], lang)]).filter(([, v]) => v)) : {};
     return {
       fields, admissionNo: r.admission_no ?? '', nameLocal: r.name_local ?? '',
-      id: r.id, userId: r.user_id, name: r.name, classId: r.class_id, rollNo: r.roll_no, dob: full ? r.dob : '', bloodGroup: r.blood_group ?? '', house: r.house ?? '', avatarUrl: '',
+      id: r.id, userId: r.user_id, name: r.name, classId: r.class_id, rollNo: r.roll_no, dob: full ? r.dob : '', bloodGroup: r.blood_group ?? '', house: r.house ?? '', avatarUrl: faces.get(r.id) ?? '',
       photoFileId: r.photo, guardianName: full ? r.g_name ?? '' : '', guardianPhone: full ? r.g_phone ?? '' : '', address: full ? r.address ?? '' : '',
     };
   }
@@ -284,7 +285,7 @@ export class FamilyService {
     await this.mayStudent(w, id, t);
     const r = (await t.pool.query(`${this.studentSql} where s.id = $1`, [id])).rows[0];
     if (!r) throw notFound('That student');
-    return this.studentJson(w, r, await this.appFields(t));
+    return this.studentJson(w, r, await this.appFields(t), await this.files.faces(t, [id]));
   }
 
   /**
@@ -296,7 +297,8 @@ export class FamilyService {
     await this.mayClass(t, w, classId);
     const { rows } = await t.pool.query(`${this.studentSql} where s.class_id = $1 and s.status = 'active' order by s.roll_no, s.name`, [classId]);
     const own = await this.appFields(t);
-    const list = rows.map((r) => this.studentJson(w, r, own));
+    const faces = await this.files.faces(t, rows.map((r) => r.id));
+    const list = rows.map((r) => this.studentJson(w, r, own, faces));
     if (w.kind !== 'staff') return list;
     const today = schoolToday();
     const from = (await t.pool.query<{ d: string }>('select starts_on::text d from terms where starts_on <= $1 order by starts_on desc limit 1', [today])).rows[0]?.d ?? addDays(today, -120);
@@ -337,8 +339,9 @@ export class FamilyService {
   private async teacherJson(t: TenantCtx, rows: { id: string; name: string; email: string | null; phone: string | null; subject: string | null }[], contact: boolean) {
     const ids = rows.map((r) => r.id);
     // What they teach or look after, not everything a role with every class opens to them.
+    const faces = await this.files.faces(t, ids);
     const cls = await t.pool.query<{ t: string; c: string }>(`select user_id t, class_id c from (${classReach('$2')}) r where user_id = any($1)`, [ids, schoolToday()]);
-    return rows.map((r) => ({ id: r.id, userId: r.id, name: r.name, subject: r.subject ?? '', email: contact ? r.email ?? '' : '', phone: contact ? r.phone ?? '' : '', avatarUrl: '', classIds: cls.rows.filter((c) => c.t === r.id).map((c) => c.c) }));
+    return rows.map((r) => ({ id: r.id, userId: r.id, name: r.name, subject: r.subject ?? '', email: contact ? r.email ?? '' : '', phone: contact ? r.phone ?? '' : '', avatarUrl: faces.get(r.id) ?? '', classIds: cls.rows.filter((c) => c.t === r.id).map((c) => c.c) }));
   }
 
   private readonly teacherSql = `select u.id, u.name, u.email, u.phone, (select min(ss.subject_id) from staff_subjects ss where ss.user_id = u.id) subject from users u join staff s on s.user_id = u.id where u.status = 'active'`;
@@ -355,7 +358,13 @@ export class FamilyService {
   async teacher(t: TenantCtx, user: AuthedUser, id: string) {
     const { rows } = await t.pool.query<{ id: string; name: string; email: string | null; phone: string | null; subject: string | null }>(`${this.teacherSql} and u.id = $1`, [id]);
     if (!rows[0]) throw notFound('That teacher');
-    return (await this.teacherJson(t, rows.map((r) => ({ ...r, subject: r.subject ? key(r.subject) : null })), user.id === id || (await this.readsStaffContacts(t, user))))[0]!;
+    const out = (await this.teacherJson(t, rows.map((r) => ({ ...r, subject: r.subject ? key(r.subject) : null })), user.id === id || (await this.readsStaffContacts(t, user))))[0]!;
+    if (user.id !== id) return out;
+    // Their own card also says their job, since when, and the bus they drive or ride along on.
+    const own = (await t.pool.query<{ designation: string; joined: string | null; route: string | null; vehicle: string | null }>(
+      `select st.designation, st.joined_on::text joined, r.name route, r.vehicle from staff st
+         left join lateral (select name, vehicle from transport_routes where st.user_id in (driver_user_id, attendant_user_id) order by name limit 1) r on true where st.user_id = $1`, [id])).rows[0];
+    return { ...out, designation: tx(own?.designation ?? ''), joinedOn: own?.joined ?? null, route: own?.route ?? '', vehicle: own?.vehicle ?? '' };
   }
 
   /** The signed-in teacher's own classes (support.ts `classScope`): nobody asks for someone else's. */
@@ -965,11 +974,13 @@ export class FamilyService {
          (select r.name from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = th.assigned_to limit 1) role
        from threads th left join users u on u.id = th.assigned_to left join guardians g on g.id = th.guardian_id left join users su on su.id = th.student_user_id
        where ${sc.where} order by th.last_at desc limit 100`, sc.params);
+    const other = (r: (typeof rows)[number]) => (w.kind === 'staff' ? r.student_user_id ?? r.g_user : r.assigned_to) ?? '';
+    const faces = await this.files.faces(t, rows.map(other).filter(Boolean));
     return rows.map((r) => ({
       id: r.id, title: w.kind === 'staff' ? r.student ?? r.guardian ?? tx('A family') : r.staff ?? tx('School office'), subtitle: r.subject,
       // What the other side is, so the app colours them by role rather than guessing from the subject.
       role: w.kind === 'staff' ? (r.student_user_id ? 'student' : 'parent') : r.assigned_to ? (r.role ?? 'Teacher') : 'office',
-      participantIds: [w.id, ...(w.kind === 'staff' ? [r.student_user_id ?? r.g_user ?? `guardian_${r.id}`] : [r.assigned_to ?? 'school_office'])], avatarUrl: '', online: false,
+      participantIds: [w.id, ...(w.kind === 'staff' ? [r.student_user_id ?? r.g_user ?? `guardian_${r.id}`] : [r.assigned_to ?? 'school_office'])], avatarUrl: faces.get(other(r)) ?? '', online: false,
     }));
   }
 

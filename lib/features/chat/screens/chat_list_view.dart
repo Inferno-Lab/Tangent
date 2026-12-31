@@ -211,6 +211,7 @@ class _ThreadRow extends StatelessWidget {
           children: [
             Avatar(
               thread.title,
+              photo: thread.avatarUrl,
               background: color.fill,
               foreground: color.on,
               ring: thread.online ? color.fill : null,
@@ -285,7 +286,7 @@ class _Suggested extends StatelessWidget {
         width: 64,
         child: Column(
           children: [
-            Avatar(teacher.name, size: 56, background: p.fill, foreground: p.on),
+            Avatar(teacher.name, photo: teacher.avatarUrl, size: 56, background: p.fill, foreground: p.on),
             const SizedBox(height: 6),
             Text(
               tidySeparators('${teacher.name.split(' ').first} · ${subjectName(teacher.subject)}'),
@@ -500,7 +501,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    if (thread != null) Avatar(thread.title, size: 32, background: color.fill, foreground: color.on),
+                    if (thread != null) Avatar(thread.title, photo: thread.avatarUrl, size: 32, background: color.fill, foreground: color.on),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(

@@ -77,15 +77,15 @@ export class OfficeService {
     const from = 'from payments p join fee_invoices i on i.id = p.invoice_id join students s on s.id = i.student_id join classes c on c.id = s.class_id left join users u on u.id = p.recorded_by';
     // One row per receipt: a receipt that paid several bills (a family's, at the desk or online) lists them under one number.
     const [{ rows }, total] = await Promise.all([
-      t.pool.query<{ id: string; receipt_no: string; name: string; class_name: string; title: string; lines: number; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string }>(
-        `select (array_agg(p.id order by p.id))[1] id, p.receipt_no, string_agg(distinct s.name, ', ') "name", string_agg(distinct c.name, ', ') class_name,
+      t.pool.query<{ id: string; receipt_no: string; student_id: string | null; name: string; class_name: string; title: string; lines: number; amount: number; method: string; reference: string | null; paid_on: string; by: string | null; invoice_id: string; cancelled_at: Date | null; cancel_reason: string; status: 'cleared' | 'pending' | 'bounced'; bank: string }>(
+        `select (array_agg(p.id order by p.id))[1] id, p.receipt_no, case when count(distinct s.id) = 1 then min(s.id) end student_id, string_agg(distinct s.name, ', ') "name", string_agg(distinct c.name, ', ') class_name,
            min(i.title) title, count(*)::int lines, sum(p.amount)::float8 amount, min(p.method) method, min(p.reference) reference, min(p.paid_on)::text paid_on,
            min(u.name) "by", (array_agg(p.invoice_id order by p.id))[1] invoice_id, max(p.cancelled_at) cancelled_at, min(p.cancel_reason) cancel_reason, min(p.status) status, min(p.bank) bank
          ${from} ${where} group by p.receipt_no order by min(p.paid_on) desc, p.receipt_no desc limit ${limit} offset ${(page - 1) * limit}`, params),
       t.pool.query<{ n: string }>(`select count(distinct p.receipt_no) n ${from} ${where}`, params),
     ]);
     return {
-      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
+      items: rows.map((r) => ({ id: r.id, receiptNo: r.receipt_no, studentId: r.student_id, studentName: r.name, className: r.class_name, title: r.lines > 1 ? tx('{n, plural, one {# fee} other {# fees}}', { n: r.lines }) : r.title, amount: r.amount, method: r.method, reference: r.reference, paidOn: r.paid_on, recordedBy: r.by ?? tx('Online'), invoiceId: r.invoice_id, cancelled: !!r.cancelled_at, cancelReason: r.cancel_reason, status: r.status, bank: r.bank })),
       total: Number(total.rows[0]!.n), page, limit,
     };
   }
@@ -401,14 +401,14 @@ export class OfficeService {
   // Messages
 
   private threadSql(where = '', extra = ''): string {
-    return `select th.id, th.subject, th.status, th.last_at, g.name guardian, s.name student, c.name class_name, th.assigned_to assigned_id, u.name assigned,
+    return `select th.id, th.subject, th.status, th.last_at, coalesce(th.student_user_id, g.id) person_id, g.name guardian, s.name student, c.name class_name, th.assigned_to assigned_id, u.name assigned,
         lm.body last_body, lm.from_kind last_from, (select count(*) from thread_messages m where m.thread_id = th.id and m.from_kind = 'guardian' and m.read_at is null) unread
       from threads th left join guardians g on g.id = th.guardian_id left join students s on s.id = th.student_id left join classes c on c.id = s.class_id left join users u on u.id = th.assigned_to
         left join lateral (select body, from_kind from thread_messages m where m.thread_id = th.id order by m.created_at desc limit 1) lm on true ${where} order by th.last_at desc ${extra}`;
   }
 
-  private threadRow(r: { id: string; subject: string; status: 'open' | 'closed'; last_at: Date; guardian: string | null; student: string | null; class_name: string | null; assigned_id: string | null; assigned: string | null; last_body: string | null; last_from: 'staff' | 'guardian' | null; unread: string }): ThreadRow {
-    return { id: r.id, subject: r.subject, guardianName: r.guardian ?? 'A family', studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
+  private threadRow(r: { id: string; subject: string; person_id: string | null; status: 'open' | 'closed'; last_at: Date; guardian: string | null; student: string | null; class_name: string | null; assigned_id: string | null; assigned: string | null; last_body: string | null; last_from: 'staff' | 'guardian' | null; unread: string }): ThreadRow {
+    return { id: r.id, subject: r.subject, personId: r.person_id, guardianName: r.guardian ?? 'A family', studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
   }
 
   /** `mine`: only the conversations assigned to this person (staff without whole-school access); null: every one. */

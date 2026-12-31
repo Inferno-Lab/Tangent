@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { uploadFile } from '@tangent/api-client';
 import { fmtDate, tx } from '@tangent/contracts';
-import { EmptyNote, Field, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError } from '@tangent/web-ui';
+import { EmptyNote, Field, FilePick, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
-import { problem } from '../../app/kit';
+import { Avatar, problem } from '../../app/kit';
 import { Card, Page } from '../../app/Page';
 
 /** The signed-in person's own account: who they are here, how the admin reads for them, their password and where they are signed in. */
@@ -18,6 +19,12 @@ export function AccountPage() {
     mutationFn: () => app.api.changePassword({ current: f.current, next: f.next }),
     onSuccess: () => { setF({ current: '', next: '', again: '' }); say(t('admin.account_page.password_changed_every_other_device')); void sessions.refetch(); },
     onError: (e) => { setErr(problem(e)); shake.hit(); },
+  });
+  const qc = useQueryClient();
+  const photo = useMutation({
+    mutationFn: (file: File) => uploadFile(app.api, 'staff_photo', app.user.id, file),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['face', app.user.id] }); say(t('admin.student_files.photo_saved')); },
+    onError: (e) => say((e as Error).message, 'bad'),
   });
   const sessions = useQuery({ queryKey: ['my-sessions'], queryFn: app.api.sessions });
   const end = useMutation({ mutationFn: (id: string) => app.api.endSession(id), onSuccess: () => void sessions.refetch(), onError: (e) => say((e as Error).message, 'bad') });
@@ -35,6 +42,10 @@ export function AccountPage() {
     <Page title={t('admin.account_page.my_account')} sub={app.user.name} toast={toast}>
       <section className="grid" data-even="">
         <Card span="s6" title={t('admin.account_page.you_at_the_school')}>
+          <div className="tgrow">
+            <Avatar name={app.user.name} id={app.user.id} size={56} />
+            <FilePick accept="image/jpeg,image/png,image/webp" className="btn sm" disabled={photo.isPending} onPick={(file) => photo.mutate(file)}>{t('admin.account_page.your_photo')}</FilePick>
+          </div>
           <div className="kv"><span>{t('admin.account_page.name')}</span><b>{app.user.name}</b></div>
           <div className="kv"><span>{t('admin.account_page.signs_in_with')}</span><b>{app.user.email || app.user.phone || '–'}</b></div>
           <div className="kv" style={{ alignItems: 'flex-start' }}><span>{t('admin.account_page.roles', { n: app.user.roleNames.length })}</span><b style={{ textAlign: 'end' }}>{app.user.roleNames.map((r) => tx(r)).join(' · ') || t('admin.account_page.staff')}</b></div>

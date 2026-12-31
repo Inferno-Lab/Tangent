@@ -23,9 +23,33 @@ export function AddBtn({ children, onClick }: { children: ReactNode; onClick: ()
   return <button className="btn pri" onClick={onClick}><Ico d={PLUS} />{children}</button>;
 }
 
-export function Avatar({ name, size = 34 }: { name: string; size?: number }) {
+/** Ids waiting for their photo: everyone drawn in one go is asked for in one request. */
+let asked: { id: string; done: (url: string | null) => void }[] = [];
+const faceOf = (faces: (ids: string[]) => Promise<Record<string, string>>, id: string) => new Promise<string | null>((done) => {
+  asked.push({ id, done });
+  if (asked.length > 1) return;
+  setTimeout(() => {
+    const all = asked;
+    asked = [];
+    for (let i = 0; i < all.length; i += 100) {
+      const part = all.slice(i, i + 100);
+      // Without an answer the letters stay: a photo is never worth an error on the page.
+      void faces([...new Set(part.map((x) => x.id))]).catch(() => ({} as Record<string, string>)).then((urls) => part.forEach((x) => x.done(urls[x.id] ?? null)));
+    }
+  });
+});
+
+/** A person's photo over their letters, inside any `.av`: nothing until it has loaded, and nothing when they have none. `id`: a student, an account or a guardian. */
+export function Face({ id }: { id: string | null | undefined }) {
+  const app = useApp();
+  const url = useQuery({ queryKey: ['face', id], queryFn: () => faceOf(app.api.files.faces, id!), enabled: !!id, staleTime: 50 * 60_000 }).data;
+  const [bad, setBad] = useState('');
+  return url && url !== bad ? <img src={url} alt="" loading="lazy" onError={() => setBad(url)} /> : null;
+}
+
+export function Avatar({ name, id, size = 34 }: { name: string; /** Whose photo to show, when they have one. */ id?: string | null; size?: number }) {
   const t = tintFor(name);
-  return <span className="av" style={{ width: size, height: size, fontSize: Math.round(size * 0.33), background: t.bg, color: t.fg, boxShadow: 'none', flex: 'none' }}>{name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>;
+  return <span className="av" style={{ width: size, height: size, fontSize: Math.round(size * 0.33), background: t.bg, color: t.fg, boxShadow: 'none', flex: 'none' }}>{name.split(' ').map((w) => w[0]).slice(0, 2).join('')}<Face id={id} /></span>;
 }
 
 /** The shared multi-line field (web-ui), kept importable from here. */

@@ -85,14 +85,37 @@ class ProfileController extends GetxController with Loadable {
     }
   }
 
-  Future<void> editPhoto() async {
+  final sendingPhoto = false.obs;
+
+  /// A new photo from the phone's gallery: the person's own, or with [child] the child shown (a student's own is theirs too). A
+  /// student's goes to the office first, as it is printed on their card.
+  Future<void> editPhoto({bool child = false}) async {
+    if (sendingPhoto.value) return;
+    final auth = Get.find<AuthService>();
+    final me = auth.user.value;
+    if (me == null) return;
+    final String? path;
     try {
-      final file = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-      if (file == null) return;
-      await Get.find<AuthService>().updateAvatar(file.path);
-      ToastHelper.show('profile.photo', kind: ToastKind.success);
+      path = (await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1000, maxHeight: 1000))?.path;
     } on Exception {
-      ToastHelper.show('profile.photo_failed', kind: ToastKind.error);
+      return ToastHelper.show('profile.photo_failed', kind: ToastKind.error);
+    }
+    if (path == null) return;
+    sendingPhoto.value = true;
+    try {
+      final directory = Get.find<DirectoryRepository>();
+      if (child || me.role == UserRole.student) {
+        await directory.proposePhoto(student!.id, path);
+        ToastHelper.show('profile.photo_sent', kind: ToastKind.success);
+      } else {
+        await directory.setPhoto(me.role == UserRole.parent ? 'guardian_photo' : 'staff_photo', me.id, path);
+        await auth.refresh();
+        ToastHelper.show('profile.photo', kind: ToastKind.success);
+      }
+    } on AppException catch (e) {
+      showProblem(e);
+    } finally {
+      sendingPhoto.value = false;
     }
   }
 }

@@ -360,7 +360,7 @@ class SiblingRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
-                    Avatar(k.student.name, size: 36, initials: Avatar.siblingInitials(k.student.name, family), background: childColour(k.student.name, family)),
+                    Avatar(k.student.name, photo: k.student.avatarUrl, size: 36, initials: Avatar.siblingInitials(k.student.name, family), background: childColour(k.student.name, family)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

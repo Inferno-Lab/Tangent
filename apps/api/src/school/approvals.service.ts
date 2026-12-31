@@ -85,15 +85,18 @@ export class ApprovalsService implements OnModuleInit {
   }
 
   private async toRow(t: TenantCtx, r: Row, doneText: string, steps: StepDef[]): Promise<ApprovalRow> {
-    const ids = r.kind === 'leave' ? (r.payload as { fileIds?: string[] }).fileIds ?? [] : [];
+    // What the person deciding looks at: a leave's papers, and the new photo itself.
+    const p = r.payload as { fileIds?: string[]; fileId?: string };
+    const ids = r.kind === 'leave' ? p.fileIds ?? [] : r.kind === 'photo' && p.fileId ? [p.fileId] : [];
     const lang = schoolContext.getStore()?.lang ?? 'en';
     const cur = steps[Math.min(r.step, steps.length - 1)]!;
     return {
       step: { name: cur.names?.[lang] || tx(cur.name), at: Math.min(r.step, steps.length - 1) + 1, of: steps.length, done: r.steps_done ?? [] },
       id: r.id, kind: r.kind, ...approvalText(r), initials: initials(r.requester_name), tone: TONE[r.kind], action: ACTION[r.kind], doneText,
       status: r.status, createdAt: r.created_at.toISOString(), decidedAt: r.decided_at?.toISOString() ?? null,
-      ...(r.alone ? { alone: true } : {}), requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
-      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? ''), files: (await filesOf(t, ids))(ids) } : {}),
+      ...(r.alone ? { alone: true } : {}), requesterId: r.requested_by, requesterName: r.requester_name, decidedByName: r.decided_by_name ?? null, decisionNote: r.decision_note ?? '',
+      ...(r.kind === 'leave' ? { note: String((r.payload as { note?: string }).note ?? '') } : {}),
+      ...(ids.length ? { files: (await filesOf(t, ids))(ids) } : {}),
       ...(r.kind === 'settings' ? { changes: Object.entries((r.payload as { changes?: Record<string, unknown> }).changes ?? {})
         .map(([key, after]) => ({ key, before: (r.payload as { before?: Record<string, unknown> }).before?.[key] ?? null, after })) } : {}),
     };

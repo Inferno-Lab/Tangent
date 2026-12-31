@@ -339,7 +339,7 @@ class _ProfileCapsule extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Avatar(name, size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
+            Avatar(name, photo: data?.student.avatarUrl ?? user?.avatarUrl ?? '', size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
             const SizedBox(width: 8),
             Column(
               mainAxisSize: MainAxisSize.min,

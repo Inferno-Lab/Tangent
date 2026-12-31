@@ -303,6 +303,8 @@ export function schoolApi(h: Http) {
       done: (id: string) => h.post<FileRow>(`/v1/files/${id}/done`),
       thumb: (id: string, data: string) => h.post<FileRow>(`/v1/files/${id}/thumb`, { data }),
       url: (id: string, download = false) => h.get<{ url: string }>(`/v1/files/${id}/url`, download ? { download: '1' } : undefined),
+      /** People's photos by their ids (students, accounts, guardians); one without a photo is left out. */
+      faces: (ids: string[]) => h.get<Record<string, string>>('/v1/files/faces', { ids: ids.join(',') }),
       /** The copy a list shows: '' for a video without a picture. */
       small: (id: string) => h.get<{ url: string }>(`/v1/files/${id}/url`, { small: '1' }),
       list: (kind: FileKind, owner: string) => h.get<FileRow[]>('/v1/files', { kind, owner }),

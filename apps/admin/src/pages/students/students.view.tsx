@@ -4,6 +4,7 @@ import { Fragment, type CSSProperties } from "react";
 import { Roll, PageScope, Presence, Segmented, Panel, Icon, EmptyState, EmptyNote } from "@tangent/web-ui";
 import "./students.css";
 import { t as tr } from '@tangent/web-ui';
+import { Face } from '../../app/kit';
 
 export function StudentsView({ v }: { v: any }) {
   return (
@@ -126,7 +127,7 @@ export function StudentsView({ v }: { v: any }) {
                     </button>
                     <div className="who">
                       <span className="av" style={{ background: r.bg, color: r.fg, boxShadow: "none" } as CSSProperties}>
-                        {r.ini}
+                        {r.ini}<Face id={r.id} />
                       </span>
                       <div style={{ minWidth: "0" } as CSSProperties}>
                         <b>{r.n}</b>
@@ -223,7 +224,7 @@ export function StudentsView({ v }: { v: any }) {
             <div className="dh">
               <div className="dtop">
                 <span className="dav" style={{ background: v.d.bg, color: v.d.fg } as CSSProperties}>
-                  {v.d.ini}
+                  {v.d.ini}<Face id={v.d.id} />
                 </span>
                 <div>
                   <div className="fd" style={{ fontSize: "28px", letterSpacing: "-.03em", lineHeight: "1.1" } as CSSProperties}>
@@ -285,7 +286,7 @@ export function StudentsView({ v }: { v: any }) {
                 {v.guardians.map((g: any, $i: number) => (
                 <div className="g" key={$i} style={{ marginTop: $i ? "8px" : "0" } as CSSProperties}>
                   <span className="av" style={{ background: "var(--s1)", color: "var(--ink2)", boxShadow: "none" } as CSSProperties}>
-                    {g.ini}
+                    {g.ini}<Face id={g.id} />
                   </span>
                   <div style={{ flex: "1 1 140px", minWidth: "0" } as CSSProperties}>
                     <b style={{ font: "700 14px var(--fb)" } as CSSProperties}>{g.n}</b>

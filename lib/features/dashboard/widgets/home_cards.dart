@@ -453,6 +453,7 @@ class ChildrenStrip extends StatelessWidget {
                       children: [
                         Avatar(
                           child.student.name,
+                          photo: child.student.avatarUrl,
                           initials: Avatar.siblingInitials(child.student.name, [
                             for (final k in children) k.student.name,
                           ]),

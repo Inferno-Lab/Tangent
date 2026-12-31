@@ -497,6 +497,8 @@ export interface InvoiceListSummary {
 export interface ReceiptRow {
   id: string;
   receiptNo: string;
+  /** Null for a receipt that paid for more than one child. */
+  studentId: string | null;
   studentName: string;
   className: string;
   title: string;
@@ -557,6 +559,8 @@ export interface ReportData {
 export interface ThreadRow {
   id: string;
   subject: string;
+  /** The guardian (or, in a student's own conversation, the student's account), for their photo. */
+  personId: string | null;
   guardianName: string;
   studentName: string | null;
   className: string | null;

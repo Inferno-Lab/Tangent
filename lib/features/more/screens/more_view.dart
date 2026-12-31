@@ -242,7 +242,7 @@ class MoreView extends GetView<MoreController> {
         ('nav.chat', [
           for (final t in threads)
             _Line(
-              leading: Avatar(t.title, size: 44, background: c.spectrumFor('cyan').soft, foreground: c.spectrumFor('cyan').ink),
+              leading: Avatar(t.title, photo: t.avatarUrl, size: 44, background: c.spectrumFor('cyan').soft, foreground: c.spectrumFor('cyan').ink),
               title: t.title,
               line: chat.previews[t.id]?.text ?? t.subtitle,
               q: q,
@@ -250,7 +250,7 @@ class MoreView extends GetView<MoreController> {
             ),
           for (final p in people)
             _Line(
-              leading: Avatar(p.name, size: 44, background: c.subjectFor(p.subject).soft, foreground: c.subjectFor(p.subject).ink),
+              leading: Avatar(p.name, photo: p.avatarUrl, size: 44, background: c.subjectFor(p.subject).soft, foreground: c.subjectFor(p.subject).ink),
               title: p.name,
               line: subjectName(p.subject),
               q: q,

@@ -125,7 +125,7 @@ class _HandOverSheetState extends State<_HandOverSheet> {
                         ring: _person == p ? context.app.brand : null,
                         child: Row(
                           children: [
-                            Face(p.name, photo: p.photo, size: 52),
+                            Avatar(p.name, photo: p.photo, size: 52),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(

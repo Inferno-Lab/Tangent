@@ -23,10 +23,10 @@ export class AuditService {
   }
 
   async list(t: TenantCtx, limit = 300): Promise<AuditRow[]> {
-    const { rows } = await t.pool.query<{ id: string; at: Date; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
+    const { rows } = await t.pool.query<{ id: string; at: Date; actor_id: string; actor_name: string; action: string; entity: string; detail: Record<string, unknown> }>(
       // Only what the school's own people did: Tangent's set-up, console changes and its jobs have no user of this school.
-      "select a.id, a.at, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
-    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
+      "select a.id, a.at, a.actor_id, case when a.actor_name = 'self' then u.name else a.actor_name end actor_name, a.action, a.entity, a.detail from audit_log a join users u on u.id = a.actor_id where a.action <> 'school.created' order by a.at desc limit $1", [limit]);
+    return rows.map((r) => ({ id: r.id, at: r.at.toISOString(), actorId: r.actor_id, actor: r.actor_name, action: r.action, entity: r.entity, detail: auditDetail(r.action.startsWith('approval.') ? { ...r.detail, title: approvalText({ kind: r.entity as ApprovalKind, title: String(r.detail?.title ?? ''), subtitle: '', payload: null }).title } : r.detail ?? {}) }));
   }
 }
 

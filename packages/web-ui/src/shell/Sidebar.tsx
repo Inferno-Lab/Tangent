@@ -31,7 +31,7 @@ export interface SidebarProps {
   header: ReactNode;
   /** The contextual card under the list, on a tall window. */
   promo?: ReactNode;
-  me: { initials: string; name: string; role: string; bg: string; fg: string };
+  me: { initials: string; /** Their photo, over the letters. */ photo?: ReactNode; name: string; role: string; bg: string; fg: string };
   /** What opens from the person's card. One with `on` is a switch: it stays open and shows its state. */
   meMenu: { label: string; icon: IconName; onPress: () => void; on?: boolean }[];
 }
@@ -104,7 +104,7 @@ export function Sidebar({ label, groups, active, onNavigate, header, promo, me, 
           ))}
         </Menu>
         <button ref={meBtn} type="button" className="mebtn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((o) => !o)}>
-          <span className="av" style={{ background: me.bg, color: me.fg }}>{me.initials}</span>
+          <span className="av" style={{ background: me.bg, color: me.fg }}>{me.initials}{me.photo}</span>
           <span className="who"><b>{me.name}</b><small>{me.role}</small></span>
           <Icon name="caretUpDown" size={16} />
         </button>

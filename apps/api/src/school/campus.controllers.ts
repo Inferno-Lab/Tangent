@@ -58,6 +58,10 @@ export class FilesController {
   @Post(':id/thumb') @HttpCode(200)
   thumb(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Body(new ZodPipe(Thumb)) b: z.infer<typeof Thumb>): Promise<FileRow> { return this.files.thumb(t, u, id, b.data); }
 
+  /** People's photos for a list, by their ids (at most 200 at once). */
+  @Get('faces')
+  faces(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Query('ids') ids = ''): Promise<Record<string, string>> { return this.files.facesFor(t, u, [...new Set(ids.split(',').filter(Boolean))].slice(0, 200)); }
+
   @Get(':id/url')
   async url(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser, @Param('id') id: string, @Query('download') dl?: string, @Query('small') small?: string): Promise<{ url: string }> {
     // small: the copy a list shows ('' for a video without a picture).

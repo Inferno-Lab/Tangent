@@ -100,7 +100,7 @@ export function StaffPage() { const app = useApp();
                       <button className="rowbtn" key={r.id} onClick={() => setEditing(r)} aria-label={tr('admin.staff_page.open', { name: r.name })}>
                         <div className="grd rw stf" style={{ '--cols': cols } as React.CSSProperties}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                            <Avatar name={r.name} />
+                            <Avatar name={r.name} id={r.id} />
                             <span style={{ minWidth: 0 }}><b data-tip={r.name} style={{ font: '700 14px var(--fb)', overflowWrap: 'anywhere' }}>{r.name}</b><small style={{ color: 'var(--ink3)', font: '600 12px var(--fb)' }}>{r.designation}{r.department ? ` · ${r.department}` : ''}</small></span>
                           </span>
                           <span className="tgrow hs" style={{ gap: 6 }}>{r.subjects.length ? r.subjects.map((s) => <span className="chip" key={s.id}>{s.name}</span>) : <span style={{ color: 'var(--ink3)', font: '600 13px var(--fb)' }}>–</span>}</span>

@@ -14,8 +14,11 @@ const VIDEOS = ['video/mp4', 'video/quicktime', 'video/webm'];
 const DOCS = [...IMAGES, 'application/pdf'];
 const MB = 1024 * 1024;
 
+/** A person's own picture: one of a kind for each of them. */
+const PORTRAITS: FileKind[] = ['student_photo', 'staff_photo', 'guardian_photo'];
+
 /** What each kind of file may be, how big, which module it belongs to, and the permission that may add one (families: their own). */
-const RULES: Record<FileKind, { mimes: string[]; max: number; module: string; write: string | 'family' | 'console' | 'participant' }> = {
+const RULES: Record<FileKind, { mimes: string[]; max: number; module: string; write: string | 'family' | 'console' | 'participant' | 'self' }> = {
   homework_submission: { mimes: DOCS, max: 15 * MB, module: 'homework.onlineSubmission', write: 'family' },
   homework_attachment: { mimes: DOCS, max: 15 * MB, module: 'homework', write: 'homework.write' },
   notice_attachment: { mimes: DOCS, max: 15 * MB, module: 'notices.attachments', write: 'notices.write' },
@@ -29,6 +32,8 @@ const RULES: Record<FileKind, { mimes: string[]; max: number; module: string; wr
   receipt: { mimes: ['application/pdf'], max: 2 * MB, module: 'fees', write: 'console' },
   report_card: { mimes: ['application/pdf'], max: 5 * MB, module: 'exams', write: 'console' },
   staff_photo: { mimes: IMAGES, max: 5 * MB, module: 'people', write: 'staff.write' },
+  // A parent's own, from the app.
+  guardian_photo: { mimes: IMAGES, max: 5 * MB, module: 'people', write: 'self' },
   visitor_photo: { mimes: IMAGES, max: 5 * MB, module: 'visitors', write: 'visitors.manage' },
   // A photo of someone who collects a child: the family adds it (owner "pickup:<student>"), or the front desk.
   pickup_photo: { mimes: IMAGES, max: 5 * MB, module: 'visitors', write: 'family' },
@@ -129,6 +134,9 @@ export class FilesService implements OnModuleInit {
     const cfg = await this.settings.effective(t);
     if (!cfg.modules.includes(rule.module) && !cfg.features.includes(rule.module)) throw new ApiError('locked', 'This feature is not part of your school’s plan.');
     if (rule.write === 'console') throw forbidden('Only Tangent adds these files.');
+    // Everyone sets their own photo: staff and parents at once, a student's (like a parent's of their child) after the office looks.
+    if ((kind === 'staff_photo' || kind === 'guardian_photo') && ownerId === user.id && (await this.isStaff(t, user.id)) === (kind === 'staff_photo')) return;
+    if (rule.write === 'self') throw forbidden(tx('You can change only your own photo.'));
     // A family's new photo of their own child waits for the office ("pending:<student>") before it is used.
     if (kind === 'student_photo' && ownerId.startsWith('pending:')) {
       if (!(await this.children(t, user.id)).includes(ownerId.slice(8))) throw forbidden('You can send a photo only of your own child.');
@@ -181,10 +189,11 @@ export class FilesService implements OnModuleInit {
 
   /** Whether this person may read a file. */
   private async mayRead(t: TenantCtx, user: AuthedUser, f: { id: string; kind: FileKind; owner_id: string | null }): Promise<void> {
+    if ((f.kind === 'staff_photo' || f.kind === 'guardian_photo') && f.owner_id === user.id) return;
     if (await this.isStaff(t, user.id)) {
       const need: Partial<Record<FileKind, string>> = {
         student_photo: 'students.read', student_document: 'students.read', homework_submission: 'homework.read', gallery: 'gallery.read', chat: 'messages.read',
-        visitor_photo: 'visitors.read', pickup_photo: 'visitors.read', receipt: 'fees.read', report_card: 'exams.read', staff_photo: 'staff.read',
+        visitor_photo: 'visitors.read', pickup_photo: 'visitors.read', receipt: 'fees.read', report_card: 'exams.read', staff_photo: 'staff.read', guardian_photo: 'students.read',
         leave_attachment: 'attendance.read', daily_photo: 'daily.read', observation_photo: 'progress.read', health_photo: 'health.read', centre_paper: 'inspection.read', committee_paper: 'meetings.read',
       };
       // Someone who hands children over at the gate checks the faces of who may collect them.
@@ -203,7 +212,7 @@ export class FilesService implements OnModuleInit {
       // Many classes' cards made at once are the office's, who made them: not one class's teacher's.
       if (f.kind === 'report_card' && f.owner_id?.startsWith('batch:')) { if (!user.permissions.includes('exams.publish')) throw forbidden('You do not have access to this file.'); return; }
       // A child's own files follow their class: staff without whole-school access open them only for the classes they teach.
-      const student = f.kind === 'homework_submission' || f.kind === 'leave_attachment' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card', 'observation_photo', 'health_photo'].includes(f.kind) ? f.owner_id : null;
+      const student = f.kind === 'homework_submission' || f.kind === 'leave_attachment' ? f.owner_id?.split(':')[1] : ['student_photo', 'student_document', 'report_card', 'observation_photo', 'health_photo'].includes(f.kind) ? f.owner_id?.replace(/^pending:/, '') : null;
       if (f.kind === 'daily_photo' && !whole) await maySee(t, user, f.owner_id).catch(() => { throw forbidden('You do not have access to this file.'); });
       if (student && !whole) {
         const cls = (await t.pool.query<{ class_id: string | null }>('select class_id from students where id = $1', [student])).rows[0]?.class_id;
@@ -218,7 +227,8 @@ export class FilesService implements OnModuleInit {
         case 'homework_submission': case 'pickup_photo': case 'leave_attachment': return kids.includes(owner.split(':')[1] ?? '');
         case 'syllabus_attachment': return (await this.settings.value<boolean>(t, 'syllabus.families', false)) && (await t.pool.query('select 1 from syllabus_topics x join students s on s.class_id = x.class_id where x.file_ids ? $1 and s.id = any($2)', [f.id, kids])).rowCount! > 0;
         case 'diary_attachment': return (await t.pool.query('select 1 from diary_entries e join students s on s.class_id = e.class_id where e.file_ids ? $1 and s.id = any($2)', [f.id, kids])).rowCount! > 0;
-        case 'student_photo': case 'student_document': return kids.includes(owner);
+        case 'student_photo': return kids.includes(owner.replace(/^pending:/, ''));
+        case 'student_document': return kids.includes(owner);
         // A child's own day, notes and accidents, once the school shows them to the family.
         case 'daily_photo': return (await t.pool.query('select 1 from daily_reports where file_ids ? $1 and sent_at is not null and student_id = any($2)', [f.id, kids])).rowCount! > 0;
         case 'observation_photo': return kids.includes(owner) && ((await this.settings.value<string>(t, 'progress.notes', 'card')) === 'now'
@@ -313,6 +323,8 @@ export class FilesService implements OnModuleInit {
       await this.markScanned(t.pool, id, null);
     } else await this.scanNow(t, id);
     const now = (await t.pool.query('select * from files where id = $1', [id])).rows[0];
+    // One photo a person: the new one takes the old one's place once it is checked.
+    if (now.status === 'clean' && PORTRAITS.includes(now.kind)) await t.pool.query('update files set deleted_at = now() where kind = $1 and owner_id = $2 and id <> $3 and created_at <= $4 and deleted_at is null', [now.kind, now.owner_id, id, now.created_at]);
     if (now.status === 'infected') throw new ApiError('locked', 'This file failed the virus check and was removed.');
     return this.row(now);
   }
@@ -407,6 +419,37 @@ export class FilesService implements OnModuleInit {
   async photoOf(t: TenantCtx, kind: 'student_photo' | 'staff_photo', ownerId: string): Promise<Buffer | null> {
     const f = (await t.pool.query<{ id: string }>("select id from files where kind = $1 and owner_id = $2 and deleted_at is null and status = 'clean' order by created_at desc limit 1", [kind, ownerId])).rows[0];
     return this.bytes(t, f?.id ?? null);
+  }
+
+  /**
+   * Each person's current photo (its small copy when it has one), by the id asked for: a student, an account or a guardian. Links
+   * last an hour, for lists that stay open. Who may see whom is the caller's to decide (`facesFor` does, for the admin).
+   */
+  async faces(t: TenantCtx, ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const { rows } = await t.pool.query<{ id: string; key: string }>(
+      `select distinct on (p.id) p.id, coalesce(th.storage_key, f.storage_key) key from unnest($1::text[]) p(id)
+         left join guardians g on g.id = p.id left join students s on s.user_id = p.id
+         join files f on f.kind = any($2) and f.owner_id = coalesce(g.user_id, s.id, p.id) and f.status = 'clean' and f.deleted_at is null
+         left join files th on th.id = f.thumb_id and th.status = 'clean' and th.deleted_at is null
+       order by p.id, f.created_at desc`, [ids, PORTRAITS]);
+    if (!rows.length) return new Map();
+    const { s, ctx } = await this.storage(t);
+    return new Map(await Promise.all(rows.map(async (r) => [r.id, await s.presignGet(ctx, r.key, 3600)] as const)));
+  }
+
+  /** The photos of the people this member of staff may see: colleagues, the families they read, and students of their classes. */
+  async facesFor(t: TenantCtx, user: AuthedUser, ids: string[]): Promise<Record<string, string>> {
+    const support = user.id.startsWith('support:');
+    if (!support && !(await this.isStaff(t, user.id))) throw forbidden('You do not have access to this file.');
+    const reads = (...p: string[]) => support || p.some((x) => user.permissions.includes(x));
+    const scope = support ? null : await classScope(t, user);
+    const { rows } = await t.pool.query<{ id: string }>(
+      `select p.id from unnest($1::text[]) p(id) where exists (select 1 from users u where u.id = p.id and u.kind = 'staff')
+         or ($2 and exists (select 1 from guardians g where p.id in (g.id, g.user_id)))
+         or ($3 and exists (select 1 from students s where p.id in (s.id, s.user_id) and ($4::text[] is null or s.class_id = any($4))))`,
+      [ids, reads('students.read', 'messages.read', 'approvals.read'), reads('students.read'), scope]);
+    return Object.fromEntries(await this.faces(t, rows.map((r) => r.id)));
   }
 
   /** The school's logo image itself (for printed receipts and report cards), or null while it has only letters. */

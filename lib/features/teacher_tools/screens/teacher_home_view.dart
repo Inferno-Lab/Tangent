@@ -102,7 +102,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Avatar(t.name, size: 36, background: c.subjectFor(t.subject).fill, foreground: c.subjectFor(t.subject).on),
+                                  Avatar(t.name, photo: t.avatarUrl, size: 36, background: c.subjectFor(t.subject).fill, foreground: c.subjectFor(t.subject).on),
                                   const SizedBox(width: 10),
                                   Flexible(
                                     child: Column(

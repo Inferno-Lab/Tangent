@@ -553,6 +553,7 @@ export interface ApprovalRow {
   createdAt: string;
   decidedAt: string | null;
   /** Who asked, and who decided with the reason they gave (a decline always has one). */
+  requesterId?: string | null;
   requesterName?: string;
   decidedByName?: string | null;
   decisionNote?: string;
@@ -769,6 +770,7 @@ export interface SearchHit {
 export interface AuditRow {
   id: string;
   at: string;
+  actorId: string;
   actor: string;
   action: string;
   entity: string;

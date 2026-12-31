@@ -5,6 +5,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { Dock, MoreSheet, Presence, SchoolHeader, SearchDialog, Sidebar, tintFor, useTheme, useHue, type DockTab, type PaletteHit, Icon, t as tr } from '@tangent/web-ui';
 import type { ShellData } from '@tangent/contracts';
 import { activeNav, adminNav, shortcutTargets } from './nav';
+import { Face } from './kit';
 import { useApp } from './context';
 import { tx } from '@tangent/contracts';
 
@@ -91,7 +92,7 @@ export function useChrome() { const { api, base, slug, user, go, signOut } = use
           {has('ex') && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => goRef.current('/exams')}>{tr('admin.use_chrome.see_the_exam_schedule')}<Icon name="next" /></button>}
         </div>
       )}
-      me={{ initials: user.initials, name: user.name, role: user.roleNames.length > 1 ? tr('admin.use_chrome.role_and_more', { role: tx(user.roleNames[0]!), n: user.roleNames.length - 1 }) : tx(user.roleNames[0] ?? '') || tr('admin.use_chrome.staff'), bg: t.bg, fg: t.fg }}
+      me={{ initials: user.initials, photo: <Face id={user.id} />, name: user.name, role: user.roleNames.length > 1 ? tr('admin.use_chrome.role_and_more', { role: tx(user.roleNames[0]!), n: user.roleNames.length - 1 }) : tx(user.roleNames[0] ?? '') || tr('admin.use_chrome.staff'), bg: t.bg, fg: t.fg }}
       meMenu={[{ label: tr('admin.use_chrome.my_account'), icon: 'profile', onPress: () => goRef.current('/account') }, { label: tr('ui.sidebar.dark'), icon: 'dark', on: theme.theme === 'dark', onPress: theme.toggle }, { label: tr('admin.use_chrome.sign_out'), icon: 'signOut', onPress: signOut }]}
     />
     <Dock tabs={dockTabs} active={dockActive} />

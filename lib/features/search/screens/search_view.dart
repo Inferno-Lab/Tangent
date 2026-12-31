@@ -172,7 +172,7 @@ class _SearchViewState extends State<SearchView> {
                       ..._section('search.scope_people', [
                         for (final x in st)
                           _Result(
-                            leading: Avatar(x.name),
+                            leading: Avatar(x.name, photo: x.avatarUrl),
                             title: markMatch(context, x.name, q),
                             sub: [c.classLabel(x.classId), if (x.rollNo.isNotEmpty) x.rollNo].whereType<String>().join(' · '),
                             trailing: Icon(PhosphorIconsRegular.caretRight, size: 18, color: app.ink3),
@@ -182,6 +182,7 @@ class _SearchViewState extends State<SearchView> {
                           _Result(
                             leading: Avatar(
                               t.name,
+                              photo: t.avatarUrl,
                               background: AppColors.subject(t.subject).fill,
                               foreground: AppColors.subject(t.subject).on,
                             ),
