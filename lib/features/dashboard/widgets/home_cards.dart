@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
@@ -16,15 +17,14 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
-import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/dashboard/screens/dashboard_view.dart';
 import 'package:tangent/features/dashboard/widgets/parent_home.dart' show QuickTiles;
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// The quick buttons under the greeting (console: The app → Quick buttons), for families, as tiles four to a row, and
-/// last "Around school", which opens the school's other pages. The server keeps only buttons of modules the school has.
+/// The quick buttons under the greeting (console: The app → Quick buttons), for families: one row of
+/// four. The server keeps only buttons of modules the school has, and this only what the person may open.
 class QuickRow extends StatelessWidget {
   const QuickRow({super.key});
 
@@ -44,7 +44,7 @@ class QuickRow extends StatelessWidget {
     final day = {for (final p in dayPages()) p.key: (p.title, p.icon, p.route, p.colour)};
     return [
       for (final k in SchoolConfig.quick)
-        if (_buttons[k] ?? day[k] case final b?) (b.$2, b.$1, () => Get.toNamed<void>(b.$3), b.$4),
+        if (_buttons[k] ?? day[k] case final b? when mayOpen(b.$3)) (b.$2, b.$1, () => Get.toNamed<void>(b.$3), b.$4),
     ];
   }
 
@@ -57,132 +57,6 @@ class QuickRow extends StatelessWidget {
       items: _items.take(_shown).toList(),
     ),
   );
-}
-
-/// Quick buttons two to a row: the old Home's chips (an icon and the whole name) grown into Hue's tiles. Every tile leaves
-/// room for a two-line name, so none is cut short and all are one size however many buttons the console picks.
-class QuickGrid extends StatelessWidget {
-  const QuickGrid({required this.items, super.key});
-
-  /// Icon, translation key of the name, and the tap (null shows the button but leaves it off).
-  final List<(IconData, String, VoidCallback?)> items;
-
-  @override
-  Widget build(BuildContext context) {
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < items.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _tile(context, items[i])),
-                const SizedBox(width: 10),
-                Expanded(child: i + 1 < items.length ? _tile(context, items[i + 1]) : const SizedBox.shrink()),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _tile(BuildContext context, (IconData, String, VoidCallback?) item) {
-    final c = context.app;
-    final (icon, key, onTap) = item;
-    return Pressable(
-      onTap: onTap,
-      label: key.tr,
-      child: Opacity(
-        opacity: onTap == null ? .5 : 1,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-          decoration: BoxDecoration(
-            color: c.paper,
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: c.mariSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-                child: Icon(icon, size: 20, color: c.mariText),
-              ),
-              const SizedBox(width: 10),
-              // Room for two lines on every tile, so every row of tiles is one height.
-              Expanded(
-                child: SizedBox(
-                  height: context.linesHeight(context.type.ts, 2),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(key.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.ts.copyWith(color: c.ink)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The school's other pages, each where it belongs: learning on Academics, the day-to-day of school on Home, a teacher's
-/// class work on My classes. Profile keeps to the person. Only modules the school has (console: Modules), and never a
-/// page the console already put in the dock.
-class SchoolLinks extends StatelessWidget {
-  const SchoolLinks(this.place, {required this.title, super.key});
-
-  /// `learning`, `school` or `classes`.
-  final String place;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Obx(() {
-    final role = Get.find<AuthService>().role;
-    final parent = role == UserRole.parent;
-    final student = role == UserRole.student;
-    final teacher = role == UserRole.teacher;
-    bool has(String module, [String? tab]) => SchoolConfig.has(module) && !SchoolConfig.dock.contains(tab ?? module);
-    (IconData, String, VoidCallback?) go(IconData icon, String key, String route) => (icon, key, () => Get.toNamed<void>(route));
-    final day = [for (final p in dayPages().where((p) => p.place == place)) go(p.icon, p.title, p.route)];
-    final items = switch (place) {
-      'learning' => [
-        if (has('diary')) go(PhosphorIconsRegular.notePencil, 'menu.diary', AppRoutes.diary),
-        if (has('library')) go(PhosphorIconsRegular.bookOpen, 'menu.library', AppRoutes.library),
-        if (has('ptm', 'meetings') && !student) go(PhosphorIconsRegular.calendarPlus, 'menu.meetings', AppRoutes.meetings),
-        if (has('certificates') && parent) go(PhosphorIconsRegular.certificate, 'menu.certificates', AppRoutes.certificates),
-        ...day,
-      ],
-      'classes' => [
-        ...day,
-        if (has('diary')) go(PhosphorIconsRegular.notePencil, 'menu.diary', AppRoutes.teacherDiary),
-        if (has('ptm', 'meetings')) go(PhosphorIconsRegular.calendarPlus, 'menu.meetings', AppRoutes.teacherMeetings),
-        if (SchoolConfig.hasFeature('visitors.invites')) go(PhosphorIconsRegular.userPlus, 'menu.invite_visitor', AppRoutes.inviteVisitor),
-        if (has('library')) go(PhosphorIconsRegular.bookOpen, 'menu.library', AppRoutes.library),
-      ],
-      _ => [
-        if (has('notices')) go(PhosphorIconsRegular.megaphone, 'menu.notices', AppRoutes.notices),
-        if (has('events')) go(PhosphorIconsRegular.calendarBlank, 'menu.events', AppRoutes.events),
-        if (has('gallery')) go(PhosphorIconsRegular.image, 'menu.gallery', AppRoutes.gallery),
-        if (has('transport') && !teacher) go(PhosphorIconsRegular.bus, 'menu.transport', AppRoutes.transport),
-        if (!teacher && SchoolConfig.hasFeature('attendance.leave')) go(PhosphorIconsRegular.calendarCheck, 'menu.leave', AppRoutes.leave),
-        if (SchoolConfig.leavesOrCollects && parent) go(PhosphorIconsRegular.doorOpen, 'menu.gate_pass', AppRoutes.gatePass),
-        if (!student && SchoolConfig.hasFeature('school.forms')) go(PhosphorIconsRegular.clipboardText, 'menu.forms', AppRoutes.forms),
-        ...day,
-      ],
-    };
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [SectionLabel(title.tr, top: 24), QuickGrid(items: items)],
-    );
-  });
 }
 
 /// The child's day at school, a line for each of the cards the console puts on Home: the daily report, the diary, what they
@@ -432,9 +306,9 @@ class ChildrenStrip extends StatelessWidget {
                 final child = children[i];
                 final status = child.status;
                 final (label, tone) = switch (status) {
-                  AttendanceStatus.present => ('attendance.present', AppColors.ok),
+                  AttendanceStatus.present => ('attendance.present', c.okText),
                   AttendanceStatus.absent => ('attendance.absent', c.badText),
-                  AttendanceStatus.lateArrival => ('attendance.late', AppColors.late),
+                  AttendanceStatus.lateArrival => ('attendance.late', c.lateText),
                   AttendanceStatus.holiday => ('attendance.holiday', AppColors.off),
                   null => ('attendance.not_marked', AppColors.off),
                 };

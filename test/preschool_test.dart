@@ -25,7 +25,7 @@ import 'package:tangent/features/auth/screens/onboarding_view.dart';
 import 'package:tangent/features/dashboard/widgets/home_welcome.dart';
 import 'package:tangent/features/driver/controllers/driver_controller.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
-import 'package:tangent/features/teacher_tools/screens/teacher_home_view.dart';
+import 'package:tangent/features/teacher_tools/screens/teacher_classes_view.dart';
 import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 

@@ -55,7 +55,8 @@ void main() {
   testWidgets('on a phone it stands level with the dock, at its end, and opens the account', (tester) async {
     await open(tester, UserRole.parent, const Size(360, 640));
     final dock = tester.getRect(find.byType(GlassDock)), me = tester.getRect(button);
-    expect([me.top, me.bottom], [dock.top, dock.bottom]);
+    expect(me.center.dy, dock.center.dy);
+    expect(me.height, lessThan(dock.height), reason: 'a little smaller than the bar it stands beside');
     expect(me.left, greaterThan(dock.right));
     expect(me.right, lessThanOrEqualTo(360));
     final shell = Get.find<ShellController>();

@@ -1,5 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tangent/core/routes/middlewares.dart';
+import 'package:tangent/core/routes/page_access.dart';
 
 void main() {
   test('a page is known by the module it belongs to', () {
@@ -11,5 +13,12 @@ void main() {
     expect(moduleOfRoute('/leave/apply'), 'attendance.leave');
     expect(moduleOfRoute('/settings'), isNull);
     expect(moduleOfRoute('/chatter'), isNull);
+  });
+
+  test('every page says who may open it', () {
+    // Signing in, and what everyone has whatever their role.
+    const everyone = ['/splash', '/onboarding', '/login', '/set-pin', '/shell', '/notifications', '/search', '/profile', '/settings', '/about', '/help', '/design-system'];
+    final paths = RegExp("= '(/[^']*)'").allMatches(File('lib/core/routes/app_routes.dart').readAsStringSync()).map((m) => m[1]!);
+    expect([for (final p in paths) if (!pageListed(p) && !everyone.contains(p)) p], isEmpty, reason: 'add it to _pages in page_access.dart, or here');
   });
 }

@@ -42,11 +42,12 @@ class HomeHeading extends StatelessWidget {
   );
 }
 
-/// Quick tiles four to a row, each an icon on its colour's soft fill over its whole name (two lines when it needs them).
+/// Home's shortcuts: each a low key in its own colour with its name under it. They share the width of their row, up to four in
+/// one (five or six make two rows, all in one on a wide screen), so a row never ends in a gap.
 class QuickTiles extends StatelessWidget {
   const QuickTiles({required this.items, super.key});
 
-  /// Icon, translation key, tap, and the spectrum colour of its tile.
+  /// Icon, translation key, tap, and the spectrum colour of its key.
   final List<(IconData, String, VoidCallback?, String)> items;
 
   @override
@@ -54,48 +55,48 @@ class QuickTiles extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, box) {
-        // Four to a row on a phone; wider screens keep tiles about the same size.
-        final per = (box.maxWidth / 92).floor().clamp(4, 8);
-        final w = (box.maxWidth - 8 * (per - 1)) / per;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [for (final item in items) SizedBox(width: w, child: _tile(context, item))],
+        final per = items.length <= 4 || box.maxWidth >= 560 ? items.length : 3;
+        return Column(
+          children: [
+            for (var at = 0; at < items.length; at += per) ...[
+              if (at > 0) const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, item) in items.skip(at).take(per).indexed) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(child: _key(context, item)),
+                  ],
+                ],
+              ),
+            ],
+          ],
         );
       },
     );
   }
 
-  Widget _tile(BuildContext context, (IconData, String, VoidCallback?, String) item) {
+  Widget _key(BuildContext context, (IconData, String, VoidCallback?, String) item) {
     final c = context.app;
     final (icon, key, onTap, colour) = item;
     final tone = colour == 'brand' ? (c.mariSoft, c.mariText) : (c.spectrumFor(colour).soft, c.spectrumFor(colour).ink);
-    final style = AppText.capB(color: c.ink, height: 1.15);
     return Pressable(
       onTap: onTap,
       label: key.tr,
+      button: true,
       child: Opacity(
         opacity: onTap == null ? .5 : 1,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.panel), border: Border.all(color: c.line)),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: tone.$1, borderRadius: BorderRadius.circular(AppRadius.md)),
-                child: Icon(icon, size: 18, color: tone.$2),
-              ),
-              const SizedBox(height: 8),
-              // Room for two lines on every tile, so a one-line name makes a tile no shorter than its neighbours.
-              SizedBox(
-                height: context.linesHeight(style, 2),
-                child: Text(key.tr, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: style),
-              ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 56,
+              decoration: BoxDecoration(color: tone.$1, borderRadius: BorderRadius.circular(AppRadius.panel)),
+              child: Icon(icon, size: 24, color: tone.$2),
+            ),
+            const SizedBox(height: 6),
+            Text(key.tr, textAlign: TextAlign.center, style: AppText.capB(color: c.ink, height: 1.2)),
+          ],
         ),
       ),
     );

@@ -30,7 +30,7 @@ Each repository file holds one class per area (`academic`, `campus`, `directory`
 
 ## Roles
 
-`UserRole` is student, parent, teacher or driver (students and drivers only where the console turns them on, `app.roles`). The shell (`features/shell`) picks tabs by role and by the school's `app.dock`: families get Home / Academics / Fees / Chat / Profile; teachers get Home / Classes / Notices / Chat / Profile; a driver's Home is the route they drive. Chat threads are stored from the family's side; `threadForMe` swaps the title for the person it names.
+`UserRole` is student, parent, teacher or driver (students and drivers only where the console turns them on, `app.roles`). The shell (`features/shell`) picks tabs by role and by the school's `app.layout`: three at most, then More, and the account button stands beside the bar. Families start with Home / Academics / Chat, students with Home / Homework / Timetable, teachers with Home / Classes / Chat; a driver's Home is the route they drive. What the bar leaves out is in More. Every member of staff but the bus crew is a `teacher` here, so a page also says which permissions it takes: `core/routes/page_access.dart` lists every page's module, roles and permissions, and `mayOpen(route)` is asked before a tile is shown and before a page opens. Chat threads are stored from the family's side; `threadForMe` swaps the title for the person it names.
 
 ## Navigation
 

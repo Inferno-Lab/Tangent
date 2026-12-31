@@ -62,4 +62,5 @@ abstract final class AppRoutes {
   static const teacherReport = '/teacher/report/:classId';
   static const teacherNotice = '/teacher/notice';
   static const teacherRoster = '/teacher/class/:classId';
+  static const teacherClasses = '/teacher/classes';
 }

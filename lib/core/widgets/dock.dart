@@ -82,7 +82,7 @@ class _GlassDockState extends State<GlassDock> with SingleTickerProviderStateMix
               final left = pad + _x.value * slot + (slot - pillW) / 2;
               return Glass(
                 height: 64,
-                radius: 999,
+                radius: AppRadius.card,
                 child: Stack(
                   children: [
                     Positioned(
@@ -92,7 +92,8 @@ class _GlassDockState extends State<GlassDock> with SingleTickerProviderStateMix
                       height: pillH,
                       child: IgnorePointer(
                         child: DecoratedBox(
-                          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(24)),
+                          // 6 inside the bar, so its corner runs level with the bar's.
+                          decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.card - 6)),
                         ),
                       ),
                     ),
@@ -181,12 +182,16 @@ class _DockButton extends StatelessWidget {
   }
 }
 
-/// The person's own account, a round button of its own beside the dock (and under the rail on a tablet, [size] its width).
+/// The person's own account, a button of its own beside the dock (and under the rail on a tablet): the bar's shape, a little
+/// smaller, so it stands beside the tabs and not among them.
 class GlassAccountButton extends StatelessWidget {
-  const GlassAccountButton({required this.onTap, this.size = 64, super.key});
+  const GlassAccountButton({required this.onTap, this.size = 56, this.named = true, super.key});
 
   final VoidCallback onTap;
   final double size;
+
+  /// Named like the dock's tabs; the rail shows icons alone, and so does this under it.
+  final bool named;
 
   @override
   Widget build(BuildContext context) {
@@ -197,13 +202,12 @@ class GlassAccountButton extends StatelessWidget {
       child: Glass(
         width: size,
         height: size,
-        radius: 999,
+        radius: AppRadius.panel,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(PhosphorIconsRegular.userCircle, size: size > 64 ? 24 : 22, color: color),
-            // Named like the dock's tabs; the rail shows icons alone, and so does this under it.
-            if (size <= 64) ...[
+            Icon(PhosphorIconsRegular.userCircle, size: named ? 22 : 24, color: color),
+            if (named) ...[
               const SizedBox(height: 2),
               Text('settings.account'.tr, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: hueText(11, 560, width: 106, height: 1, color: color)),
             ],
@@ -269,7 +273,7 @@ class _GlassRailState extends State<GlassRail> with SingleTickerProviderStateMix
           child: Glass(
             width: 76,
             height: height,
-            radius: 999,
+            radius: AppRadius.sheet,
             child: Stack(
               children: [
                 Positioned(
@@ -279,7 +283,7 @@ class _GlassRailState extends State<GlassRail> with SingleTickerProviderStateMix
                   height: pill,
                   child: IgnorePointer(
                     child: DecoratedBox(
-                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.sheet)),
+                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(AppRadius.panel)),
                     ),
                   ),
                 ),

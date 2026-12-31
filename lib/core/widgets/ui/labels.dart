@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
@@ -210,3 +211,27 @@ Color noticeTone(BuildContext context, String category) {
 
 /// A notice category's name in the school's own words (a category it no longer has keeps its built-in name).
 String noticeLabel(String category) => SchoolConfig.noticeCategory(category)?.name ?? 'notices.cat_$category'.tr;
+
+/// A day as a small calendar leaf.
+class DateLeaf extends StatelessWidget {
+  const DateLeaf(this.date, {super.key});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(color: c.mariSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(DateFormat('EEE').format(date).toUpperCase(), style: context.type.tiny.copyWith(color: c.mariText)),
+          Text('${date.day}', style: context.type.t.copyWith(color: c.mariText, height: 1)),
+        ],
+      ),
+    );
+  }
+}

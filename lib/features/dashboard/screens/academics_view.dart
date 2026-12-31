@@ -15,7 +15,6 @@ import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/dashboard/controllers/academics_controller.dart';
-import 'package:tangent/features/dashboard/widgets/home_cards.dart';
 import 'package:tangent/features/shell/controllers/shell_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -74,8 +73,6 @@ class AcademicsView extends GetView<AcademicsController> {
               ],
             ),
           ),
-          // The child's other learning pages (diary, library, meetings, certificates); on a new school too.
-          const Rise(index: 4, child: SchoolLinks('learning', title: 'academics.more')),
         ],
       );
     });

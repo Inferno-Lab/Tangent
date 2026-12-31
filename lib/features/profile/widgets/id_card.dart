@@ -308,7 +308,11 @@ class _IdBadgeState extends State<IdBadge> with TickerProviderStateMixin {
     children: [
       Text(f.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.tiny(color: on.withValues(alpha: .66))),
       const SizedBox(height: 2),
-      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(f.$2, maxLines: 1, style: AppText.ts(color: on))),
+      // Words take a second line; a number has nowhere to break, so it shrinks instead.
+      if (f.$2.contains(' '))
+        Text(f.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ts(color: on, height: 1.2))
+      else
+        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(f.$2, maxLines: 1, style: AppText.ts(color: on))),
     ],
   );
 

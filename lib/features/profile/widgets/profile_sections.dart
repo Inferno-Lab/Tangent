@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
+import 'package:tangent/core/routes/page_access.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/services/theme_service.dart';
-import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_theme.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
@@ -178,7 +178,7 @@ class ChildFigures extends StatelessWidget {
       final teacher = data.teacherNames[data.schoolClass.classTeacherId] ?? '';
       return _Figures(id: data.student.id, items: [
         if (SchoolConfig.has('attendance'))
-          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : AppColors.ok, () => Get.toNamed<void>(AppRoutes.attendance)),
+          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : context.app.okText, () => Get.toNamed<void>(AppRoutes.attendance)),
         if (SchoolConfig.has('homework')) ('profile.fig_homework', '$homework', null, () => Get.toNamed<void>(AppRoutes.homework)),
         // Fees are the family's: a student is never shown them (the server refuses them too).
         if (SchoolConfig.has('fees') && Get.find<AuthService>().role == UserRole.parent)
@@ -203,7 +203,7 @@ class TeacherFigures extends StatelessWidget {
       return _Figures(id: t.teacher!.id, items: [
         ('profile.fig_classes', '${t.classes.length}', null, () => ShellController.showTab('classes')),
         ('profile.fig_lessons', '$lessons', null, SchoolConfig.has('timetable') ? openTimetable : null),
-        if (SchoolConfig.has('homework'))
+        if (mayOpen(AppRoutes.teacherGrade))
           ('profile.fig_to_grade', '${t.waitingTotal}', t.waitingTotal > 0 ? context.app.lateText : null, () => Get.toNamed<void>(AppRoutes.teacherGrade)),
         if (t.own != null) ('profile.fig_own_class', classLabel(t.own!), null, () => ShellController.showTab('classes')),
       ]);

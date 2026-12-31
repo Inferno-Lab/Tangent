@@ -7,7 +7,7 @@ Keep each change small and complete, and commit each step that works (AGENTS.md,
 1. **Controller** `lib/features/<feature>/controllers/<name>_controller.dart`: `class X extends GetxController with Loadable`; implement `load()` with `run(() async { … }, isEmpty: () => items.isEmpty)`. Derived values go in getters. Never build widgets here.
 2. **Screen** `screens/<name>_view.dart`: `GetView<X>` returning `Obx(() => PageFrame(children: [ViewStateView(state: …, emptyArt: …, emptyTitle: …, emptyBody: …, emptyActions: […], child: …)]))`. Read an observable inside the `Obx`.
 3. **Binding** `bindings/<feature>_binding.dart`: `class XBinding extends Bindings` whose `dependencies()` is `Get.lazyPut(X.new, fenix: true)`. Tab screens bind in `ShellBinding`.
-4. **Route**: constant in `AppRoutes`, entry in `AppPages.pages` with `XBinding()`. Parts and sheets the screens share go in `widgets/`.
+4. **Route**: constant in `AppRoutes`, entry in `AppPages.pages` with `XBinding()`. Its module, its roles and the permissions it takes go in `core/routes/page_access.dart` (`test/route_guard_test.dart` fails otherwise), and a tile or link to it asks `mayOpen(route)`. Parts and sheets the screens share go in `widgets/`.
 5. **Copy**: keys in `en_redesign.dart`; use `'x.y'.tr` or `'x.y'.trp({'name': v})`.
 6. **Test data** if needed: the dataset school (`tools/dataset/school.mjs`, `docs/test-school.md`); a new JSON shape goes in `docs/APP_MODELS.md`.
 7. **Tests**: add the route to `test/screens_smoke_test.dart` (it runs every role at phone, small and tablet sizes).
