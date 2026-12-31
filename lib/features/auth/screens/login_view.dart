@@ -168,7 +168,7 @@ class _PasswordScreen extends StatelessWidget {
                             () => Text.rich(
                               TextSpan(
                                 text: '${'auth.first_time'.tr} ',
-                                children: [TextSpan(text: (controller.rule.pin ? 'auth.set_your_pin' : 'auth.set_your_password').tr, style: AppText.capB(color: c.mariText))],
+                                children: [TextSpan(text: (controller.rule.given ? 'ask.from_school' : controller.rule.pin ? 'auth.set_your_pin' : 'auth.set_your_password').tr, style: AppText.capB(color: c.mariText))],
                               ),
                               style: context.type.cap,
                               textAlign: TextAlign.center,

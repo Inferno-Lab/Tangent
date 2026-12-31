@@ -12,6 +12,7 @@ import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/auth_repository.dart';
+import 'package:tangent/features/auth/widgets/account_sheets.dart';
 import 'package:tangent/features/auth/widgets/password_sheets.dart';
 
 class LoginController extends GetxController {
@@ -80,7 +81,9 @@ class LoginController extends GetxController {
   }
 
   /// "Forgot?" or a first sign-in: a code to the person's phone or email sets their password or PIN, then they sign in with it.
+  /// Where the school hands them out, how to reach it.
   Future<void> forgot() async {
+    if (rule.given) return showAskSchool();
     final set = await showForgotPassword(email.text, pin: rule.pin, by: rule.by);
     if (set == null) return;
     if (set.identifier.isNotEmpty) email.text = set.identifier;
@@ -95,7 +98,8 @@ class LoginController extends GetxController {
       final user = await action();
       await Get.find<AuthService>().setSession(user);
       // Signed in with a code where the role uses a PIN, and none set yet: the PIN comes before Home.
-      final pinFirst = AppConfig.signInFor(user.role.name).pin && !user.hasPin;
+      final rule = AppConfig.signInFor(user.role.name);
+      final pinFirst = rule.pin && !rule.given && !user.hasPin;
       unawaited(Get.offAllNamed<void>(pinFirst ? AppRoutes.setPin : AppRoutes.shell, arguments: pinFirst ? {'afterSignIn': true} : null));
     } on PinNotSet catch (none) {
       // No PIN yet (or its tries are used up): a code sets one, then they are signed in with it.

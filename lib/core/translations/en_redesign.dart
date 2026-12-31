@@ -1986,4 +1986,12 @@ const enRedesign = <String, String>{
   'profile.since': 'At the school since',
   'profile.email': 'Email',
   'profile.photo_sent': 'Photo sent. It shows once the school has checked it.',
+  'ask.title': 'Ask the school',
+  'ask.body': 'The school keeps your phone number and gives out your password or PIN. To change either, or if you forgot it, call or write to the office.',
+  'ask.body_visit': 'The school keeps your phone number and gives out your password or PIN. To change either, or if you forgot it, ask at the school office.',
+  'ask.pin': 'Ask for a new PIN',
+  'ask.password': 'Ask for a new password',
+  'ask.from_school': 'Ask the school for yours',
+  'account.phone': 'Phone number',
+  'account.email': 'Email',
 };

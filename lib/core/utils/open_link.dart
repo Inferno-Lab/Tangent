@@ -25,6 +25,12 @@ Future<void> openWeb(String link, {String failKey = 'errors.cant_open'}) async {
   if (!ok) ToastHelper.show(failKey, kind: ToastKind.error);
 }
 
+/// Calls a number or writes an email in the phone's own app; says so when it has none.
+Future<void> openContact(Uri uri) async {
+  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((Object _) => false);
+  if (!ok) ToastHelper.show('errors.cant_open', kind: ToastKind.error);
+}
+
 /// A file the school attached (homework, a notice), opened outside the app to read or save.
 Future<void> openFile(String? fileId) =>
     fileId == null ? Future.sync(() => ToastHelper.show('common.file_missing')) : openFromServer((r) => r.get('/v1/files/$fileId/url', query: {'download': '1'}));

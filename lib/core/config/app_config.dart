@@ -72,7 +72,7 @@ class AppConfig {
 
 /// How one role signs in to the app: its phone, its email or either; a password or a 6-digit PIN; a code after it, or instead.
 class SignInRule {
-  const SignInRule({this.by = 'both', this.pin = false, this.codeAfter = false, this.codeInstead = false});
+  const SignInRule({this.by = 'both', this.pin = false, this.codeAfter = false, this.codeInstead = false, this.given = false});
 
   factory SignInRule.from(Object? json) {
     final m = json is Map ? json : const <String, dynamic>{};
@@ -81,6 +81,7 @@ class SignInRule {
       pin: m['secret'] == 'pin',
       codeAfter: m['codeAfter'] == true,
       codeInstead: m['codeInstead'] == true,
+      given: m['given'] == true,
     );
   }
 
@@ -90,9 +91,13 @@ class SignInRule {
   final bool codeAfter;
   final bool codeInstead;
 
-  @override
-  bool operator ==(Object other) => other is SignInRule && other.by == by && other.pin == pin && other.codeAfter == codeAfter && other.codeInstead == codeInstead;
+  /// The school makes the password or PIN and hands it over: nobody sets or changes their own, nor the phone or email they sign in
+  /// with, and the app says how to reach the school instead.
+  final bool given;
 
   @override
-  int get hashCode => Object.hash(by, pin, codeAfter, codeInstead);
+  bool operator ==(Object other) => other is SignInRule && other.by == by && other.pin == pin && other.codeAfter == codeAfter && other.codeInstead == codeInstead && other.given == given;
+
+  @override
+  int get hashCode => Object.hash(by, pin, codeAfter, codeInstead, given);
 }

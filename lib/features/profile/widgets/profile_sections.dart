@@ -222,6 +222,7 @@ class AccountCard extends StatelessWidget {
     final c = context.app;
     final user = Get.find<AuthService>().user.value;
     final theme = Get.find<ThemeService>();
+    final rule = signInRule();
     Widget group(String title, List<Widget> rows) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -236,16 +237,19 @@ class AccountCard extends StatelessWidget {
       children: [
         group('profile.account', [
           LinkRow(
-            icon: PhosphorIconsRegular.at,
-            label: 'account.phone_email',
-            detail: (user?.phone.isNotEmpty ?? false) ? user!.phone : user?.email,
+            icon: rule.by == 'phone' ? PhosphorIconsRegular.phone : PhosphorIconsRegular.at,
+            label: contactLabel(rule),
+            detail: rule.by == 'email' || (user?.phone.isEmpty ?? true) ? user?.email : user!.phone,
             onTap: () => unawaited(showContactChange()),
           ),
-          // The person's role signs in with a password or a PIN (console: The app → How each role signs in): change that one.
-          if (user != null && !AppConfig.signInFor(user.role.name).pin)
+          // The person's role signs in with a password or a PIN (console: The app → How each role signs in): change that one, or
+          // ask the school where it hands them out.
+          if (rule.given)
+            LinkRow(icon: PhosphorIconsRegular.password, label: rule.pin ? 'ask.pin' : 'ask.password', onTap: () => unawaited(showAskSchool()))
+          else if (user != null && !rule.pin)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'auth.change_password', onTap: () => unawaited(showChangePassword())),
           LinkRow(icon: PhosphorIconsRegular.bell, label: 'menu.notifications', onTap: () => Get.toNamed<void>(AppRoutes.notifications)),
-          if (user != null && AppConfig.signInFor(user.role.name).pin)
+          if (user != null && rule.pin && !rule.given)
             LinkRow(icon: PhosphorIconsRegular.password, label: 'pin.change', onTap: () => Get.toNamed<void>(AppRoutes.setPin)),
           LinkRow(icon: PhosphorIconsRegular.devices, label: 'account.devices', onTap: () => unawaited(showDevices())),
           LinkRow(icon: PhosphorIconsRegular.shieldCheck, label: 'privacy.title', onTap: () => unawaited(showPrivacy())),

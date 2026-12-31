@@ -5,16 +5,29 @@ import 'package:get/get.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/config/app_config.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 
-/// Settings → Phone and email: a new one is confirmed by a code sent to it (§5.1.3).
-Future<void> showContactChange() => showSheet<void>(const _ContactSheet());
+/// How the person signed in now signs in: their role's rule (console: The app → How each role signs in).
+SignInRule signInRule() => AppConfig.signInFor(Get.find<AuthService>().role?.name ?? '');
+
+/// What a person may change about how they sign in: their phone, their email or either, whichever their role signs in with.
+String contactLabel(SignInRule rule) => switch (rule.by) { 'phone' => 'account.phone', 'email' => 'account.email', _ => 'account.phone_email' };
+
+/// Settings → Phone and email: a new one is confirmed by a code sent to it (§5.1.3). Where the school keeps them, how to reach it.
+Future<void> showContactChange() => signInRule().given ? showAskSchool() : showSheet<void>(const _ContactSheet());
+
+/// Where the school hands out passwords and PINs ([SignInRule.given]): it is the school that changes them, and this says how to
+/// reach it, signed in or not.
+Future<void> showAskSchool() => showSheet<void>(const _AskSchoolSheet());
 
 /// Settings → Signed-in devices: where this account is signed in, each signed out on its own.
 Future<void> showDevices() => showSheet<void>(const _DevicesSheet());
@@ -29,6 +42,60 @@ Future<dynamic> _call(Future<dynamic> Function(RemoteDataSource r) fn) async {
   }
 }
 
+class _AskSchoolSheet extends StatelessWidget {
+  const _AskSchoolSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = AppConfig.schoolPhone;
+    final email = AppConfig.schoolEmail;
+    final c = context.app;
+    Widget way(IconData icon, String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: c.ink3),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(label.tr, style: context.type.cap), Text(value, style: context.type.ts)],
+            ),
+          ),
+        ],
+      ),
+    );
+    return SheetBody(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      footer: phone.isEmpty && email.isEmpty
+          ? Btn('common.close', expand: true, onPressed: () => Get.back<void>())
+          : Row(
+              children: [
+                if (email.isNotEmpty)
+                  Expanded(
+                    child: Btn('help.email', kind: phone.isEmpty ? BtnKind.primary : BtnKind.quiet, icon: PhosphorIconsRegular.envelopeSimple, expand: true, action: () => openContact(Uri(scheme: 'mailto', path: email))),
+                  ),
+                if (email.isNotEmpty && phone.isNotEmpty) const SizedBox(width: 12),
+                if (phone.isNotEmpty)
+                  Expanded(child: Btn('help.call', icon: PhosphorIconsRegular.phone, expand: true, action: () => openContact(Uri(scheme: 'tel', path: phone)))),
+              ],
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('ask.title'.tr, style: context.type.h2),
+          const SizedBox(height: 6),
+          Text((phone.isEmpty && email.isEmpty ? 'ask.body_visit' : 'ask.body').tr, style: context.type.s),
+          const SizedBox(height: 12),
+          if (phone.isNotEmpty) way(PhosphorIconsRegular.phone, 'help.call', phone),
+          if (email.isNotEmpty) way(PhosphorIconsRegular.envelopeSimple, 'help.email', email),
+        ],
+      ),
+    );
+  }
+}
+
 class _ContactSheet extends StatefulWidget {
   const _ContactSheet();
 
@@ -39,7 +106,8 @@ class _ContactSheet extends StatefulWidget {
 class _ContactSheetState extends State<_ContactSheet> {
   final _value = TextEditingController();
   final _code = TextEditingController();
-  var _email = false;
+  final _rule = signInRule();
+  late var _email = _rule.by == 'email';
   String? _challenge;
   var _sentTo = '';
   var _busy = false;
@@ -85,22 +153,25 @@ class _ContactSheetState extends State<_ContactSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('account.phone_email'.tr, style: context.type.h2),
+        Text(contactLabel(_rule).tr, style: context.type.h2),
         const SizedBox(height: 6),
         Text(_challenge == null ? 'account.phone_email_body'.tr : 'auth.code_sent_to'.trp({'to': _sentTo}), style: context.type.s),
         const SizedBox(height: 20),
         if (_challenge == null) ...[
-          GlassSegmented(
-            labels: const ['account.new_phone', 'account.new_email'],
-            index: _email ? 1 : 0,
-            flat: true,
-            semanticLabel: 'account.phone_email'.tr,
-            onChanged: (i) => setState(() {
-              _email = i == 1;
-              _value.clear();
-            }),
-          ),
-          const SizedBox(height: 20),
+          // Only what the role signs in with; a choice only where either will do.
+          if (_rule.by == 'both') ...[
+            GlassSegmented(
+              labels: const ['account.new_phone', 'account.new_email'],
+              index: _email ? 1 : 0,
+              flat: true,
+              semanticLabel: 'account.phone_email'.tr,
+              onChanged: (i) => setState(() {
+                _email = i == 1;
+                _value.clear();
+              }),
+            ),
+            const SizedBox(height: 20),
+          ],
           Field(
             // The key changes with the kind, so switching clears the other kind's message.
             key: ValueKey(_email),

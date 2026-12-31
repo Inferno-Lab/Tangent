@@ -13,12 +13,12 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/translations/languages.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
-import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
@@ -26,22 +26,11 @@ import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/features/chat/controllers/chat_controller.dart';
 import 'package:tangent/features/profile/widgets/profile_sections.dart' show LinkRow;
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 
 /// Text size slider runs 85% to 125%.
 double _scaleOf(double t) => .85 + t * .40;
 double _tOf(double scale) => ((scale - .85) / .40).clamp(0, 1);
-
-Future<void> _launch(Uri uri) async {
-  try {
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      ToastHelper.show('errors.cant_open', kind: ToastKind.error);
-    }
-  } on Exception {
-    ToastHelper.show('errors.cant_open', kind: ToastKind.error);
-  }
-}
 
 Future<void> signOut() async {
   final ok = await confirmSheet(
@@ -371,7 +360,7 @@ class _AboutViewState extends State<AboutView> {
         icon: PhosphorIconsRegular.mapPin,
         title: s.address,
         sub: 'about.maps'.tr,
-        onTap: () => _launch(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${s.name}, ${s.address}'})),
+        onTap: () => openContact(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${s.name}, ${s.address}'})),
       ),
     if (s.officeHours.isNotEmpty || s.principal.isNotEmpty)
       _Fact(
@@ -384,10 +373,10 @@ class _AboutViewState extends State<AboutView> {
         icon: PhosphorIconsRegular.phone,
         title: s.phone,
         sub: s.email.isEmpty ? null : s.email,
-        onTap: () => _launch(Uri(scheme: 'tel', path: s.phone)),
+        onTap: () => openContact(Uri(scheme: 'tel', path: s.phone)),
       )
     else if (s.email.isNotEmpty)
-      _Fact(icon: PhosphorIconsRegular.envelopeSimple, title: s.email, onTap: () => _launch(Uri(scheme: 'mailto', path: s.email))),
+      _Fact(icon: PhosphorIconsRegular.envelopeSimple, title: s.email, onTap: () => openContact(Uri(scheme: 'mailto', path: s.email))),
   ];
 
   @override
@@ -573,7 +562,7 @@ class _HelpViewState extends State<HelpView> {
     if (thread != null) {
       unawaited(Get.toNamed<void>('/chat/${thread.id}'));
     } else if (_phone.isNotEmpty) {
-      unawaited(_launch(Uri(scheme: 'tel', path: _phone)));
+      unawaited(openContact(Uri(scheme: 'tel', path: _phone)));
     }
   }
 
@@ -601,7 +590,7 @@ class _HelpViewState extends State<HelpView> {
           'help.call',
           AppColors.subject('science').fill,
           AppColors.white,
-          () => phone.isEmpty ? null : _launch(Uri(scheme: 'tel', path: phone)),
+          () => phone.isEmpty ? null : openContact(Uri(scheme: 'tel', path: phone)),
         ),
       if (email.isNotEmpty || loading)
         (
@@ -609,7 +598,7 @@ class _HelpViewState extends State<HelpView> {
           'help.email',
           AppColors.subject('maths').fill,
           AppColors.white,
-          () => email.isEmpty ? null : _launch(Uri(scheme: 'mailto', path: email)),
+          () => email.isEmpty ? null : openContact(Uri(scheme: 'mailto', path: email)),
         ),
     ];
     return PageFrame(
@@ -693,7 +682,7 @@ class _HelpViewState extends State<HelpView> {
           expand: true,
           onPressed: email.isEmpty
               ? null
-              : () => _launch(
+              : () => openContact(
                   Uri(
                     scheme: 'mailto',
                     path: email,
