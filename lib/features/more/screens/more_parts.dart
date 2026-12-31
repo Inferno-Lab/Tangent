@@ -266,7 +266,7 @@ class _Lead extends StatelessWidget {
   }
 }
 
-/// The rest of a group: two to a row on one card, ruled like a timetable. An odd last one takes the whole row.
+/// The rest of a group: two to a row on one card, ruled like a timetable. An odd last one takes the whole row, centred in it.
 class _Cells extends StatelessWidget {
   const _Cells({required this.tiles, required this.colour});
 
@@ -288,7 +288,7 @@ class _Cells extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _Cell(tiles[i], tone.ink)),
+                    Expanded(child: _Cell(tiles[i], tone.ink, centred: i + 1 == tiles.length)),
                     if (i + 1 < tiles.length)
                       Expanded(
                         child: DecoratedBox(
@@ -307,11 +307,14 @@ class _Cells extends StatelessWidget {
 }
 
 class _Cell extends StatelessWidget {
-  const _Cell(this.tile, this.colour, {this.text});
+  const _Cell(this.tile, this.colour, {this.text, this.centred = false});
 
   final MoreTile tile;
   final Color colour;
   final Color? text;
+
+  /// Alone in its row: in the middle of it, not at one end with the rest empty.
+  final bool centred;
 
   @override
   Widget build(BuildContext context) => Pressable(
@@ -322,10 +325,12 @@ class _Cell extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
+        mainAxisAlignment: centred ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
           Icon(tile.icon, size: 24, color: colour),
           const SizedBox(width: 12),
-          Expanded(
+          Flexible(
+            fit: centred ? FlexFit.loose : FlexFit.tight,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +378,7 @@ class _You extends StatelessWidget {
               ),
               DecoratedBox(
                 decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
-                child: _Cell(MoreTile(PhosphorIconsRegular.signOut, 'common.logout'.tr, () => unawaited(signOut())), c.badText, text: c.badText),
+                child: _Cell(MoreTile(PhosphorIconsRegular.signOut, 'common.logout'.tr, () => unawaited(signOut())), c.badText, text: c.badText, centred: true),
               ),
             ],
           ),

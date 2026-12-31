@@ -96,7 +96,7 @@ class _Figures extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    Widget cell((String, String, Color?, VoidCallback?) f) {
+    Widget cell((String, String, Color?, VoidCallback?) f, {bool alone = false}) {
       final (label, value, tone, onTap) = f;
       return Pressable(
         onTap: onTap,
@@ -104,7 +104,7 @@ class _Figures extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: alone ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
@@ -139,8 +139,8 @@ class _Figures extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // An odd last figure takes the whole row rather than leave half of it empty.
-                        Expanded(child: cell(four[i])),
+                        // An odd last figure takes the whole row, in the middle of it, rather than leave half of it empty.
+                        Expanded(child: cell(four[i], alone: i + 1 == four.length)),
                         if (i + 1 < four.length) ...[VerticalDivider(width: 1, thickness: 1, color: c.line), Expanded(child: cell(four[i + 1]))],
                       ],
                     ),
