@@ -179,5 +179,7 @@
  "vocab.exam.one": "امتحان",
  "vocab.exam.many": "امتحانات",
  "vocab.bus.one": "حافلة",
- "vocab.bus.many": "حافلات"
+ "vocab.bus.many": "حافلات",
+ "ui.use_login.ask_the_school": "مدرستك هي التي تعطي كلمات المرور. اطلب واحدة جديدة: {who}",
+ "ui.use_login.the_office": "مكتب المدرسة"
 }

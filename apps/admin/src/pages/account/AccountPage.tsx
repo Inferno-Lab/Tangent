@@ -4,7 +4,8 @@ import { uploadFile } from '@tangent/api-client';
 import { fmtDate, tx } from '@tangent/contracts';
 import { EmptyNote, Field, FilePick, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
-import { Avatar, problem } from '../../app/kit';
+import { useGivesSecrets } from '../../app/GiveSignIns';
+import { Avatar, problem, useSchoolConfig } from '../../app/kit';
 import { Card, Page } from '../../app/Page';
 
 /** The signed-in person's own account: who they are here, how the admin reads for them, their password and where they are signed in. */
@@ -15,6 +16,9 @@ export function AccountPage() {
   const [f, setF] = useState({ current: '', next: '', again: '' });
   const [err, setErr] = useState<Record<string, string>>({});
   const shake = useShake();
+  const gives = useGivesSecrets();
+  const office = useSchoolConfig()?.school;
+  const contact = [office?.phone, office?.email].filter(Boolean).join(' · ');
   const change = useMutation({
     mutationFn: () => app.api.changePassword({ current: f.current, next: f.next }),
     onSuccess: () => { setF({ current: '', next: '', again: '' }); say(t('admin.account_page.password_changed_every_other_device')); void sessions.refetch(); },
@@ -60,7 +64,7 @@ export function AccountPage() {
           </div>
         </Card>
         <Card span="s6" title={t('admin.account_page.password')}>
-          <div className={`stack ${shake.cls}`}>
+          {gives ? <EmptyNote icon="lock" title={t('admin.give.kept_by_school')} body={t('admin.give.ask_for_new', { who: contact || t('admin.give.the_office') })} /> : <div className={`stack ${shake.cls}`}>
             <Field label={t('admin.account_page.current_password')} type="password" value={f.current} onChange={set('current')} error={err.current} autoComplete="current-password" />
             <Field label={t('admin.account_page.new_password')} type="password" value={f.next} onChange={set('next')} error={err.next} hint={t('admin.account_page.at_least_8_characters')} autoComplete="new-password" />
             <Field label={t('admin.account_page.new_password_again')} type="password" value={f.again} onChange={set('again')} error={err.again} autoComplete="new-password" />
@@ -68,7 +72,7 @@ export function AccountPage() {
             <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
               <button className="btn pri" disabled={change.isPending} onClick={go}>{change.isPending ? t('admin.account_page.changing') : t('admin.account_page.change_password')}</button>
             </div>
-          </div>
+          </div>}
         </Card>
         <Card span="s12" title={t('admin.account_page.where_you_are_signed_in')}
           chip={others > 0 ? <button className="btn sm" disabled={everywhere.isPending} onClick={() => confirmFirst({ title: t('admin.account_page.sign_out_everywhere_q'), body: t('admin.account_page.every_device_signs_in_again'), yes: t('admin.account_page.sign_out_on_every_device') }, () => everywhere.mutate())}>{t('admin.account_page.sign_out_on_every_device')}</button> : undefined}>

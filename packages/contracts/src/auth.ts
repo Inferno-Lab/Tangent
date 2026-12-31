@@ -30,6 +30,28 @@ export function easyPin(pin: string): boolean {
 }
 export type LoginRequest = z.infer<typeof LoginRequest>;
 
+/** Who the school makes passwords and PINs for (security.schoolGivesSecrets): each parent, each student with an app of their own, staff. */
+export const SIGN_IN_WHO = ['family', 'student', 'staff'] as const;
+export type SignInWho = (typeof SIGN_IN_WHO)[number];
+export interface SignInPerson {
+  /** A guardian's, a student's or a staff member's id. */
+  id: string;
+  name: string;
+  /** Whose parent, which class, what they do. */
+  about: string;
+  /** The phone or email they sign in with. */
+  signsInWith: string;
+  /** They already have the password or PIN they need. */
+  has: boolean;
+  signedIn: boolean;
+  /** Why none can be made for them; empty when one can. */
+  why: string;
+}
+export const SignInsGive = z.object({ who: z.enum(SIGN_IN_WHO), ids: z.array(z.string().min(1).max(60)).min(1).max(40) });
+export type SignInsGive = z.infer<typeof SignInsGive>;
+/** What was made, said once: the school keeps only a hash of it. */
+export interface SignInGiven { id: string; name: string; about: string; signsInWith: string; password: string | null; pin: string | null }
+
 /** Step one succeeds with a challenge; the code goes to the user's phone or email (or the sandbox inbox on test). */
 export const LoginChallenge = z.object({
   challengeId: z.string(),

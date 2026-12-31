@@ -1,4 +1,5 @@
 import type {
+  SignInGiven,
   ActionRequest, ActionRow, LoginChallenge, AuditRow, BackupRow, RestoreDrillRow, ChangeRequestRow, ConfigPatch, ConfigTemplateRow, EffectiveConfig, RoleDef, RoleDefSave, SchoolConfig, BlueprintInput, BlueprintRow, BuildRow, ConsoleLoginResponse, ConsoleTokens, ConsoleUserRow, ErrorGroup, FleetSummary, FlagRow, InvoiceRowC, LoginRequest,
   CellCreate, CellPatch, PackPart, ImportRunRow, ComplianceCreate, ComplianceRow, ComplianceUpdate, DataRequestAcross, MigrationRow, PlanRow, PlanSave, SubprocessorRow, RoleTemplate, SchoolType, SchoolDetailsPatch, SchoolPrice, PolicyDoc, VaultView, VaultItem, VaultItemInput, VaultItemSave, VaultRow, VaultField, RevenueView, OwedView, CostsView, CostSettings, SchoolHealthRow, WeeklySummary, DealRow, DealInput, RenewalRow, InvoicePayment, PolicySaved, TeamAnswer, SessionRow, AuditCheck, ProvisionRunRow, ReleaseRow, SandboxMessage, SchoolDetail, SchoolRow, StepKey, SupportSessionRow, SupportToken, VerifyRequest, WizardDraftRow,
   SchoolImage, WizardPayload, WizardReview, EntitlementRow, ImportBatchRow, ImportInput, ImportPreview, MigrationView, ReadinessMark, UploadRow,
@@ -66,6 +67,7 @@ export function consoleApi(h: Http) {
       saveRole: (schoolId: string, roleId: string, b: RoleDefSave) => h.put<RoleDef[]>(`${base}/schools/${schoolId}/roles/${roleId}`, b),
       deleteRole: (schoolId: string, roleId: string) => h.del<RoleDef[]>(`${base}/schools/${schoolId}/roles/${roleId}`),
       setStaffRole: (schoolId: string, userId: string, roleId: string) => h.put<void>(`${base}/schools/${schoolId}/staff/${userId}/role`, { roleId }),
+      giveStaffPassword: (schoolId: string, userId: string) => h.post<SignInGiven>(`${base}/schools/${schoolId}/staff/${userId}/password`, {}),
       resetStaffAuthenticator: (schoolId: string, userId: string) => h.post<ActionRow>(`${base}/schools/${schoolId}/staff/${userId}/authenticator/reset`, {}),
       templates: () => h.get<ConfigTemplateRow[]>(`${base}/config-templates`),
       saveTemplate: (schoolId: string, name: string) => h.post<ConfigTemplateRow[]>(`${base}/config-templates`, { schoolId, name }),

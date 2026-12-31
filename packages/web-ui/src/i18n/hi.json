@@ -841,5 +841,7 @@
  "vocab.exam.many": "एग्ज़ाम",
  "vocab.bus.one": "बस",
  "vocab.bus.many": "बसें",
- "ui.scene.messages.b": "पेरेंट को लिखें"
+ "ui.scene.messages.b": "पेरेंट को लिखें",
+ "ui.use_login.ask_the_school": "पासवर्ड आपका स्कूल देता है। नया माँगें: {who}",
+ "ui.use_login.the_office": "स्कूल ऑफ़िस"
 }

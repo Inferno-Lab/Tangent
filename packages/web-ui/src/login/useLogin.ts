@@ -36,6 +36,8 @@ export interface LoginController {
   submitCode: (challengeId: string, code: string) => Promise<string>;
   /** "Forgot it?": sends a code to the person's phone or email. Without it the link says who can help. */
   resetStart?: (identifier: string) => Promise<Challenge>;
+  /** Where the school hands out passwords itself: "Forgot it?" says whom to ask, and no code is sent. */
+  askSchool?: string;
   resetFinish?: (challengeId: string, code: string, password: string) => Promise<void>;
   /** Called when the person presses the button on the last step. */
   enter: () => void;
@@ -129,6 +131,7 @@ export function useLogin(c: LoginController, themeCls: string) {
   };
 
   const forgot = async () => {
+    if (c.askSchool !== undefined) { setForgotNote(tr('ui.use_login.ask_the_school', { who: c.askSchool || tr('ui.use_login.the_office') })); return; }
     if (!c.resetStart) { setForgotNote(tr('ui.use_login.ask_a_super_admin_to')); return; }
     clear();
     if (!email.trim()) return bad(() => setEmErr(tr('ui.use_login.type_your_email_or_phone')));

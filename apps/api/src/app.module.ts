@@ -62,6 +62,7 @@ import { FollowupsController, FollowupsService } from './school/followups.servic
 import { CommitteeController, CommitteeService } from './school/committee.service.js';
 import { BranchesController, BranchesService } from './school/branches.service.js';
 import { FamilySyllabusController, SyllabusController, SyllabusService } from './school/syllabus.service.js';
+import { SignInsController, SignInsService } from './school/sign-ins.service.js';
 import { FamilyMeetingsController, MeetingsController, MeetingsService } from './school/meetings.service.js';
 import { FamilyVisitorsController, VisitorsController, VisitorsService } from './school/visitors.service.js';
 import { FamilyStandingController, FamilyYearResultsController, TeacherAreasController, YearResultsController, YearResultsService } from './school/year-results.service.js';
@@ -99,7 +100,7 @@ export class AppModule {
       controllers: [
         FamilyAccountController, FormsController, FamilyFormsController, PhotoZipController, CardBatchesController, ReportSchedulesController,
         StaffTimeController, FamilyStaffTimeController, ServiceBookController, FamilyServiceBookController, PayrollController, FamilyPayrollController, DiaryController, FamilyDiaryController, SyllabusController, FamilySyllabusController, DailyController, FamilyDailyController, ProgressNotesController, ProgressController, FamilyProgressController, ChildHealthController, FamilyHealthController,
-        DaycareController, FamilyDaycareController, MenuController, FamilyMenuController, StockController, InspectionController, FollowupsController, CommitteeController, BranchesController, EventResultsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
+        DaycareController, FamilyDaycareController, MenuController, FamilyMenuController, StockController, InspectionController, FollowupsController, CommitteeController, BranchesController, EventResultsController, SignInsController, MeetingsController, FamilyMeetingsController, VisitorsController, FamilyVisitorsController,
         CertificatesController, FamilyCertificatesController, FamilyCorrectionsController, YearResultsController, FamilyYearResultsController, FamilyStandingController, TeacherAreasController, OptionsController, FamilyOptionsController,
         AuthController, MeController, ClassesController, StudentsController, AttendanceController, FeesController, ApprovalsController, NoticesController,
         TimetableController, DashboardController, SettingsController, HealthController, LearningController, PeopleController, OfficeController, FamilyController, ErrorsController, I18nController, ChangeRequestsController, SetupController, MovingInController,
@@ -113,7 +114,7 @@ export class AppModule {
         Shutdown,
         TenantService, AuthService, AuditService, Messenger, SettingsService, StudentsService, AttendanceService, FeesService, ApprovalsService, TimetableService, DashboardService, MetricsService, LearningService, PeopleService, OfficeService, FamilyService, StreamService, LiveSocket, ChatService, NoticesService, SweepService, ErrorReports, SetupService, MovingInService,
         HubService, FilesService, PaymentsService, DocumentsService, LibraryService, FormsService, PhotoZipService, CardBatches, ReportSchedules, TransportService, GalleryService, YearService,
-        StaffTimeService, ServiceBookService, PayrollService, DiaryService, SyllabusService, DailyService, ProgressService, HealthService, DaycareService, MenuService, StockService, InspectionService, FollowupsService, CommitteeService, BranchesService, EventResultsService, CorrectionsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
+        StaffTimeService, ServiceBookService, PayrollService, DiaryService, SyllabusService, DailyService, ProgressService, HealthService, DaycareService, MenuService, StockService, InspectionService, FollowupsService, CommitteeService, BranchesService, EventResultsService, CorrectionsService, SignInsService, MeetingsService, VisitorsService, CertificatesService, YearResultsService, OptionsService, BirthdaysService,
         // Order matters: find the school, then the person, then what they may do.
         { provide: APP_GUARD, useClass: TenantGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

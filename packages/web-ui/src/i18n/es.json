@@ -178,5 +178,7 @@
  "vocab.exam.one": "examen",
  "vocab.exam.many": "exámenes",
  "vocab.bus.one": "autobús",
- "vocab.bus.many": "autobuses"
+ "vocab.bus.many": "autobuses",
+ "ui.use_login.ask_the_school": "Tu escuela da las contraseñas. Pide una nueva: {who}",
+ "ui.use_login.the_office": "la oficina de la escuela"
 }

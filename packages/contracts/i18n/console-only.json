@@ -1083,6 +1083,7 @@
  "This school already has an agreement waiting to be signed.",
  "This school is already being set up.",
  "This school is still being set up.",
+ "This school’s people set their own password with a code. Turn on “The school gives out passwords and PINs” first.",
  "This school’s plan does not include {p0}. Change it on the school’s Plan and modules tab first.",
  "This serves Tangent itself, so it is a Tangent-wide connection.",
  "This step is required and cannot be skipped.",

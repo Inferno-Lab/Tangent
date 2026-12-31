@@ -841,5 +841,7 @@
  "vocab.exam.many": "પરીક્ષાઓ",
  "vocab.bus.one": "બસ",
  "vocab.bus.many": "બસો",
- "ui.scene.messages.b": "વાલીને લખો"
+ "ui.scene.messages.b": "વાલીને લખો",
+ "ui.use_login.ask_the_school": "પાસવર્ડ તમારી સ્કૂલ આપે છે. નવો માગો: {who}",
+ "ui.use_login.the_office": "સ્કૂલ ઑફિસ"
 }

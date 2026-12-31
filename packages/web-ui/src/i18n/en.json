@@ -841,5 +841,7 @@
  "vocab.exam.one": "exam",
  "vocab.exam.many": "exams",
  "vocab.bus.one": "bus",
- "vocab.bus.many": "buses"
+ "vocab.bus.many": "buses",
+ "ui.use_login.ask_the_school": "Your school gives out the passwords. Ask for a new one: {who}",
+ "ui.use_login.the_office": "the school office"
 }

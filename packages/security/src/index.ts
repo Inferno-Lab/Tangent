@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, timingSafeEqual, randomInt } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
@@ -38,6 +38,13 @@ export function sha256(value: string): string {
 /** A random URL-safe token, `bytes` of entropy. */
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
+}
+
+/** A password to read off paper and type: lower-case letters and digits that do not look alike, in fours, `min` characters at least. */
+export function readablePassword(min = 8): string {
+  const from = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const chars = Array.from({ length: Math.max(12, min) }, () => from[randomInt(from.length)]).join('');
+  return chars.replace(/(.{4})(?=.)/g, '$1-');
 }
 
 /** A random numeric code of `digits` length, without modulo bias. */

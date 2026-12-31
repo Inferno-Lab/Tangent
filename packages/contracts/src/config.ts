@@ -120,6 +120,8 @@ export const AppSignInRule = z.object({
   codeInstead: z.boolean().default(false),
 });
 export type AppSignInRule = z.infer<typeof AppSignInRule>;
+/** A role's rule as it applies now: `given` when the school hands out the passwords and PINs itself (security.schoolGivesSecrets), so no code is ever sent. */
+export type SignInRuleNow = AppSignInRule & { given?: boolean };
 export const DEFAULT_SIGN_IN_RULE: AppSignInRule = { with: 'both', secret: 'password', codeAfter: false, codeInstead: false };
 export const DEFAULT_APP_SIGN_IN: Record<AppRoleKey, AppSignInRule> = Object.fromEntries(APP_ROLE_KEYS.map((r) => [r, DEFAULT_SIGN_IN_RULE])) as Record<AppRoleKey, AppSignInRule>;
 // One choice for the whole app ('password' or 'pin') was saved before each role had its own: it reads as that for every role.
@@ -138,10 +140,11 @@ export const signInTakes = (rule: AppSignInRule, identifier: string, has: { emai
  * How a role signs in, said to the person (the letters home, the invite): the identifier the rule takes, how the first
  * password or PIN is set, and a code after or instead, as the console set them. `phoneEnd`: the last digits of their phone.
  */
-export function signInSteps(rule: AppSignInRule, phoneEnd = ''): string {
+export function signInSteps(rule: SignInRuleNow, phoneEnd = ''): string {
   const id = rule.with === 'email' ? tx('Sign in with the email the school has for you.')
     : rule.with === 'phone' ? (phoneEnd ? tx('Sign in with your phone number ending {phoneEnd}.', { phoneEnd }) : tx('Sign in with the phone number the school has for you.'))
     : phoneEnd ? tx('Sign in with your phone number ending {phoneEnd} or the email the school has for you.', { phoneEnd }) : tx('Sign in with the phone number or email the school has for you.');
+  if (rule.given) return [id, rule.secret === 'pin' ? tx('The school gives you your 6-digit PIN.') : tx('The school gives you your password.')].join(' ');
   return [id,
     rule.secret === 'pin' ? tx('The first time, tap “Set your PIN” and type the code we send you.') : tx('The first time, tap “Set your password” and type the code we send you.'),
     rule.codeAfter && tx('Each time you sign in, we also send you a code to type.'),
@@ -341,6 +344,8 @@ export const SchoolSettingsSchema = z.object({
   'security.twoFactor': z.boolean().default(true),
   /** Staff who can change settings, people or refunds confirm sign-in with an authenticator app, not a text to their phone. */
   'security.staffAuthenticator': z.boolean().default(true),
+  /** The office makes everyone's password or PIN and hands it over: no code is ever sent, so no text messages are needed to sign in. */
+  'security.schoolGivesSecrets': z.boolean().default(false),
   'security.passwordMinLength': z.number().int().min(8).max(64).default(8),
   'security.webSessionDays': z.number().int().min(1).max(30).default(7),
   'security.appSessionDays': z.number().int().min(1).max(90).default(30),
@@ -728,7 +733,7 @@ export interface SchoolBrand {
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
   /** How each role signs in to the app (app.signIn), and the roles that use the app (app.roles), so the sign-in page asks right. */
-  signIn: Record<AppRoleKey, AppSignInRule>;
+  signIn: Record<AppRoleKey, SignInRuleNow>;
   roles: AppRoleKey[];
   /** The sign-in page always asks who is signing in (app.askRole), not only where the roles sign in differently. */
   askRole: boolean;

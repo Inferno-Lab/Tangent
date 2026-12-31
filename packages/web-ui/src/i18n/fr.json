@@ -178,5 +178,7 @@
  "vocab.exam.one": "examen",
  "vocab.exam.many": "examens",
  "vocab.bus.one": "bus",
- "vocab.bus.many": "bus"
+ "vocab.bus.many": "bus",
+ "ui.use_login.ask_the_school": "Votre école donne les mots de passe. Demandez-en un nouveau : {who}",
+ "ui.use_login.the_office": "le secrétariat de l’école"
 }

@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query, type OnModuleInit } from '@nestjs/common';
 import { activeFeatures, activeModules, catalogueName, changeEntitlement, featureOn, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
-  ConfigPatch, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart, type SchoolType,
-  type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig } from '@tangent/contracts';
+  AppSignIn, ConfigPatch, DEFAULT_APP_SIGN_IN, easyPin, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart, type SchoolType,
+  type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig, type SignInGiven } from '@tangent/contracts';
 import { ListInUse, movedOn, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
+import { hashPassword, randomCode, readablePassword } from '@tangent/security';
 import { z } from 'zod';
 import { Actions } from './actions.js';
 import { Db, Me, Needs, type ConsoleUser } from './core.js';
@@ -301,6 +302,31 @@ export class ConfigService implements OnModuleInit {
     await this.db.audit(by, 'staff.authenticator_reset', 'school', schoolId, { userId });
   }
 
+  /**
+   * A school that hands out passwords itself (security.schoolGivesSecrets) has no code to set the first one with, and an only
+   * administrator cannot make their own: Tangent makes theirs, said once here and written in both logs. Whoever was signed in is signed out.
+   */
+  async giveStaffPassword(schoolId: string, by: string, userId: string): Promise<SignInGiven> {
+    const given = await this.school(schoolId, async (p) => {
+      const { values } = await this.values(p);
+      if (values['security.schoolGivesSecrets'] !== true) throw new ApiError('conflict', 'This school’s people set their own password with a code. Turn on “The school gives out passwords and PINs” first.');
+      const u = (await p.query<{ name: string; email: string | null; phone: string | null; designation: string }>(
+        "select u.name, u.email, u.phone, s.designation from users u join staff s on s.user_id = u.id where u.id = $1 and u.kind = 'staff' and u.status = 'active'", [userId])).rows[0];
+      if (!u) throw notFound('That person');
+      const signIn = AppSignIn.safeParse(values['app.signIn'] ?? {}).data ?? DEFAULT_APP_SIGN_IN;
+      const password = readablePassword(Number(values['security.passwordMinLength'] ?? 8));
+      let pin: string | null = null;
+      if (signIn.teacher.secret === 'pin') do pin = randomCode(6); while (easyPin(pin));
+      await p.query(`update users set password_hash = $2, pin_hash = coalesce($3, pin_hash), pin_failed = 0, failed_logins = 0, locked_until = null, secret_given_at = now(),
+        invited_at = coalesce(invited_at, now()), token_version = token_version + 1 where id = $1`, [userId, await hashPassword(password), pin && await hashPassword(pin)]);
+      await p.query('update sessions set revoked_at = now() where user_id = $1 and revoked_at is null', [userId]);
+      await p.query("insert into audit_log (id, actor_name, action, entity, entity_id, detail) values ($1,'Tangent','auth.given','staff',$2,$3)", [newId('aud'), userId, JSON.stringify({ people: 1, names: u.name })]);
+      return { id: userId, name: u.name, about: u.designation, signsInWith: u.email ?? u.phone ?? '', password, pin };
+    });
+    await this.db.audit(by, 'staff.password_given', 'school', schoolId, { userId });
+    return given;
+  }
+
   // Templates: one school's setup, applied to others.
 
   async templates(): Promise<ConfigTemplateRow[]> {
@@ -446,6 +472,11 @@ export class ConfigController {
   @Post('schools/:id/staff/:userId/authenticator/reset') @HttpCode(200) @Needs('schools.configure')
   async resetStaffAuthenticator(@Me() me: ConsoleUser, @Param('id') id: string, @Param('userId') userId: string): Promise<ActionRow> {
     return this.actions.request(me, { action: 'staff.authenticator', schoolId: id, params: { userId, name: await this.config.staffName(id, userId) }, dryRun: false });
+  }
+
+  @Post('schools/:id/staff/:userId/password') @HttpCode(200) @Needs('schools.configure')
+  giveStaffPassword(@Me() me: ConsoleUser, @Param('id') id: string, @Param('userId') userId: string): Promise<SignInGiven> {
+    return this.config.giveStaffPassword(id, me.email, userId);
   }
 
   @Get('config-templates') @Needs('schools.read')

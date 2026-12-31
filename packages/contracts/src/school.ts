@@ -770,7 +770,8 @@ export interface SearchHit {
 export interface AuditRow {
   id: string;
   at: string;
-  actorId: string;
+  /** Whose photo to show; the console's own log has none. */
+  actorId?: string;
   actor: string;
   action: string;
   entity: string;

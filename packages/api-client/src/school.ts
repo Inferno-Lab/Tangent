@@ -7,6 +7,7 @@ import type { CardBatchRow, SeatingInput, SeatingOptions, ChequeResult, CreditPa
   AttendanceDayPut, PeriodMarksPut, PeriodRoll, GalleryReportRow, ApprovalDecision, ApprovalKind, ApprovalRow, AssignFee, AttendanceDay, AuditRow, ClassInfo, SubjectRow, ContactReveal, CoverRequest, TimetableGenerate, TimetableGenerated, CoverRow, LessonOn, DashboardData, EffectiveConfig, FeeHead, FeeHeadsPut, FeeSummary, ImportResult, InvoiceRow,
   LoginChallenge, LoginRequest, LoginResponse, MessageRequest, NoticeClassReach, NoticeCreate, NoticeRow, Paged, PaymentCreate, SearchHit, SchoolSettingsPatch, SchoolSettingsView, SessionUser, SettingsResponse, ShellData, SlotPatch, StudentCreate, StudentDetail,
   StudentRow, StudentSummary, StudentViews, TeacherLoad, TeacherOption, TimetableView, TokenPair, VerifyRequest,
+  SignInGiven, SignInPerson, SignInsGive, SignInWho,
   Activation, ImportBatchRow, SetupSection, UploadCreate, UploadRow,
   AlbumInput, AlbumRow, BookInput, BookRow, CopyPut, CopyRow, ScannedBook, BusRouteInput, BusRouteRow, TransportDocsPut, FileKind, FileRow, FileStart, FileUpload, GiveBack, IssueInput, LeaverInput, LibraryView, LoanRow, NewYearInput, OnlinePaymentRow, PhotoRow,
   PromotionInput, PromotionPreview, ReconRow, UpiCheckRow, UpiDecide, RefundRequest, RefundRow, RiderInput, SchoolChannels, TransportView, YearView,
@@ -264,6 +265,11 @@ export function schoolApi(h: Http) {
       save: (kind: string, row: Record<string, string>) => h.put<SetupSection[]>(`/v1/setup/${kind}`, { row }),
       remove: (kind: string, id: string) => h.del<SetupSection[]>(`/v1/setup/${kind}/${encodeURIComponent(id)}`),
       applyFee: (id: string) => h.post<{ created: number }>(`/v1/setup/fee_structures/${id}/apply`),
+    },
+    /** Passwords and PINs the school makes itself (security.schoolGivesSecrets). */
+    signIns: {
+      list: (who: SignInWho, classId?: string) => h.get<SignInPerson[]>('/v1/sign-ins', { who, ...(classId ? { classId } : {}) }),
+      give: (b: SignInsGive) => h.post<SignInGiven[]>('/v1/sign-ins', b),
     },
     movingIn: {
       uploads: () => h.get<UploadRow[]>('/v1/moving-in/uploads'),
