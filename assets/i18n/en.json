@@ -1789,6 +1789,7 @@
  "settings.hw_reminders": "Homework reminders",
  "settings.hw_reminders_hint": "The evening before it is due",
  "settings.language": "Language",
+ "settings.language_offline": "The language needs the internet to change. Connect, then pick it again.",
  "settings.large": "Large",
  "settings.light": "Light",
  "settings.logout_body": "To come back, you sign in again the way you did the first time. Saved receipts and downloaded files stay on this phone.",

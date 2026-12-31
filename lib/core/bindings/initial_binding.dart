@@ -33,6 +33,8 @@ class InitialBinding extends Bindings {
     if (Get.isRegistered<ConnectivityService>()) {
       // What the school refused (a day locked meanwhile) is said, not dropped quietly.
       Get.find<ConnectivityService>().onBackOnline.add(() async {
+        // Opened without a signal, the app runs on its last copy of the school's set-up until now.
+        if (SchoolConfig.stale.value) unawaited(SchoolConfig.load());
         final r = await remote.client.flushOutbox();
         if (r.refused.isNotEmpty) ToastHelper.show('teacher.attendance_not_sent'.trp({'reason': r.refused.first.tr}), kind: ToastKind.error);
       });

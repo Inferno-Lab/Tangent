@@ -765,6 +765,7 @@ const enRedesign = <String, String>{
   'settings.theme_auto': 'Auto',
   'settings.text_size': 'Text size',
   'settings.language': 'Language',
+  'settings.language_offline': 'The language needs the internet to change. Connect, then pick it again.',
   'settings.comfort': 'Comfort & alerts',
   'settings.motion': 'Reduce motion',
   'settings.motion_hint': 'Crossfades instead of springs',

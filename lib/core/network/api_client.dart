@@ -153,7 +153,8 @@ class ApiClient {
 
   static final _quiet = RegExp(r'^/v1/auth/|/(position|typing|read|link|calendar-link|order|devices|prefs)$|/devices/');
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) => _send('GET', path, query: query);
+  /// [language]: asked for ahead of a change of language, which waits for the answer (ThemeService.setLocale).
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, String? language}) => _send('GET', path, query: query, language: language);
 
   Future<dynamic> post(String path, Map<String, dynamic> body, {Map<String, dynamic>? query}) => _send('POST', path, query: query, body: body);
 
@@ -218,11 +219,14 @@ class ApiClient {
     return Uri.parse('$_base$full').replace(queryParameters: q.isEmpty ? null : q);
   }
 
-  Future<dynamic> _send(String method, String path, {Map<String, dynamic>? query, Map<String, dynamic>? body, bool retried = false, bool canQueue = true}) async {
+  Future<dynamic> _send(String method, String path, {Map<String, dynamic>? query, Map<String, dynamic>? body, bool retried = false, bool canQueue = true, String? language}) async {
     if (_base.isEmpty || _school.isEmpty) throw const AppException('errors.remote_unconfigured');
     // Only signing in needs no token: signing out, a new password and the rest of /v1/auth are the signed-in person's.
     final open = _public.hasMatch(path);
     final uri = _uri(path, query);
+    // Every answer is in a language, so its kept copy is that language's: one kept in Hindi never fills an English screen.
+    final lang = language ?? _language;
+    final kept = '$lang|$uri';
     final client = appHttpClient(timeout: _timeout);
     final started = Clock.now();
     final hasToken = _storage.read<String>(StorageKeys.accessToken) != null;
@@ -231,7 +235,7 @@ class ApiClient {
       final req = await client.openUrl(method, uri).timeout(_timeout);
       req.headers
         ..set('x-school', _school)
-        ..set('accept-language', _language)
+        ..set('accept-language', lang)
         ..set('accept', 'application/json');
       final token = _storage.read<String>(StorageKeys.accessToken);
       if (token != null && !open) req.headers.set('authorization', 'Bearer $token');
@@ -246,8 +250,10 @@ class ApiClient {
       _logResponse(method: method, uri: uri, status: res.statusCode, ms: ms, body: text);
       if (res.statusCode >= 200 && res.statusCode < 300) {
         if (method == 'GET' && _cacheable(uri.path)) {
-          unawaited(_storage.writeCache(uri.toString(), jsonEncode({'at': Clock.now().toIso8601String(), 'body': text})));
+          unawaited(_storage.writeCache(kept, jsonEncode({'at': Clock.now().toIso8601String(), 'body': text})));
         }
+        // The person changed the language while this was on its way: asked again in the one they read now.
+        if (method == 'GET' && language == null && lang != _language) return await _send(method, path, query: query);
         if (Get.isRegistered<ConnectivityService>()) Get.find<ConnectivityService>().lastSynced.value = null;
         // A change on the server: every open screen reloads, as after a write to the sample data. Not for sign-in, the
         // bus's position, typing, read receipts, share links or a saved preference, which change nothing on screen.
@@ -255,7 +261,7 @@ class ApiClient {
         return json;
       }
       if (res.statusCode == 401 && !open && !retried && await _renew()) {
-        return await _send(method, path, query: query, body: body, retried: true, canQueue: canQueue);
+        return await _send(method, path, query: query, body: body, retried: true, canQueue: canQueue, language: language);
       }
       if (res.statusCode == 401 && !open) {
         await clearTokens();
@@ -284,7 +290,7 @@ class ApiClient {
       ]);
       // No network: the last copy of this screen's data, said to be from then; attendance waits to be sent.
       if (method == 'GET' && _cacheable(uri.path)) {
-        final saved = await _storage.readCache(uri.toString());
+        final saved = await _storage.readCache(kept);
         if (saved != null) {
           final copy = jsonDecode(saved) as Map<String, dynamic>;
           if (Get.isRegistered<ConnectivityService>()) {

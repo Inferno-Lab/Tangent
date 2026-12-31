@@ -1427,6 +1427,7 @@
  "settings.hw_reminders": "होमवर्क रिमाइंडर",
  "settings.hw_reminders_hint": "जमा करने से एक शाम पहले",
  "settings.language": "भाषा",
+ "settings.language_offline": "भाषा बदलने के लिए इंटरनेट चाहिए। कनेक्ट करके फिर से चुनें।",
  "settings.large": "बड़ा",
  "settings.light": "लाइट",
  "settings.logout_body": "वापस आने के लिए पहली बार की तरह फिर साइन इन करना होगा। सेव की हुई रसीदें और डाउनलोड की फ़ाइलें इसी फ़ोन में रहेंगी।",

@@ -19,6 +19,7 @@ import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
+import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
@@ -54,7 +55,13 @@ class SettingsView extends StatelessWidget {
       final mode = theme.mode.value;
       // Only the languages the school offers (admin: Profile → The app → Languages offered), each by its own name.
       final offered = [for (final code in SchoolConfig.languages) if (kLanguageNames.containsKey(code)) code];
-      final lang = offered.indexOf(theme.locale.value.languageCode);
+      // The one just picked shows at once; it goes back if the phone cannot get it.
+      final reading = theme.turningTo.value ?? theme.locale.value.languageCode;
+      final lang = offered.indexOf(reading);
+      Future<void> read(String code) async {
+        if (!await theme.setLocale(Locale(code))) ToastHelper.show('settings.language_offline', kind: ToastKind.error);
+      }
+
       // Reminders are for whom they remind: homework for families, fees for parents, each where the school has it.
       final role = Get.find<AuthService>().role;
       final family = role == UserRole.parent || role == UserRole.student;
@@ -146,7 +153,7 @@ class SettingsView extends StatelessWidget {
                 droplet: c.ink,
                 dropletText: c.chalk,
                 semanticLabel: 'settings.language'.tr,
-                onChanged: (i) => theme.setLocale(Locale(offered[i])),
+                onChanged: (i) => unawaited(read(offered[i])),
               )
             else
               EduCard(
@@ -156,18 +163,18 @@ class SettingsView extends StatelessWidget {
                   children: [
                     for (final code in offered)
                       Pressable(
-                        selected: code == theme.locale.value.languageCode,
+                        selected: code == reading,
                         label: kLanguageNames[code],
                         onTap: () {
                           Haptics.selection();
-                          unawaited(theme.setLocale(Locale(code)));
+                          unawaited(read(code));
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           child: Row(
                             children: [
                               Expanded(child: Text(kLanguageNames[code]!, style: context.type.b)),
-                              if (code == theme.locale.value.languageCode) Icon(AppIcons.check, size: 18, color: c.brand),
+                              if (code == reading) Icon(AppIcons.check, size: 18, color: c.brand),
                             ],
                           ),
                         ),

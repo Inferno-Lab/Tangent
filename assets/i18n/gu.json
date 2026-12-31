@@ -1427,6 +1427,7 @@
  "settings.hw_reminders": "હોમવર્ક રિમાઇન્ડર",
  "settings.hw_reminders_hint": "જમા કરવાની આગલી સાંજે",
  "settings.language": "ભાષા",
+ "settings.language_offline": "ભાષા બદલવા માટે ઇન્ટરનેટ જોઈએ. કનેક્ટ કરીને ફરી પસંદ કરો.",
  "settings.large": "મોટું",
  "settings.light": "લાઇટ",
  "settings.logout_body": "પાછા આવવા પહેલી વારની જેમ ફરી સાઇન ઇન કરવું પડશે. સેવ કરેલી રસીદો અને ડાઉનલોડ કરેલી ફાઇલો આ ફોનમાં જ રહેશે.",

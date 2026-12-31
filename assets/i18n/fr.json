@@ -727,6 +727,7 @@
  "settings.hw_reminders": "Rappels de devoirs",
  "settings.hw_reminders_hint": "La veille au soir de l’échéance",
  "settings.language": "Langue",
+ "settings.language_offline": "Il faut internet pour changer de langue. Connectez-vous, puis choisissez-la de nouveau.",
  "settings.large": "Grand",
  "settings.light": "Clair",
  "settings.look": "Apparence",

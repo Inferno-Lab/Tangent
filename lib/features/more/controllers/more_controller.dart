@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/theme_service.dart';
 import 'package:tangent/features/dashboard/controllers/around_school_controller.dart';
 import 'package:tangent/features/search/controllers/search_controller.dart' show AppSearchController;
 
@@ -25,13 +26,16 @@ class MoreController extends GetxController {
       // Null is a sign-out: nobody is left to ask for.
       if (id != null) unawaited(glance.load());
     });
+    // The lines and the search hold the school's words as the server wrote them, in the language read until now.
+    _language = ever(Get.find<ThemeService>().locale, (_) => unawaited(reload()));
   }
 
-  Worker? _child;
+  Worker? _child, _language;
 
   @override
   void onClose() {
     _child?.dispose();
+    _language?.dispose();
     super.onClose();
   }
 

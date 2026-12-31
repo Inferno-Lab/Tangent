@@ -43,9 +43,9 @@ class _Without extends RemoteDataSource {
   String? off;
 
   @override
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, String? language}) {
     if (off != null && _paths[off]!.hasMatch(path)) throw const AppException('not part of the plan', status: 423);
-    return super.get(path, query: query);
+    return super.get(path, query: query, language: language);
   }
 }
 

@@ -750,6 +750,7 @@
  "settings.hw_reminders": "تذكيرات الواجبات",
  "settings.hw_reminders_hint": "مساء اليوم السابق للاستحقاق",
  "settings.language": "اللغة",
+ "settings.language_offline": "يحتاج تغيير اللغة إلى الإنترنت. اتصل ثم اخترها مرة أخرى.",
  "settings.large": "كبير",
  "settings.light": "فاتح",
  "settings.look": "المظهر",

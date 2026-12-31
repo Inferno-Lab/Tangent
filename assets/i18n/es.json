@@ -743,6 +743,7 @@
  "settings.hw_reminders": "Recordatorios de deberes",
  "settings.hw_reminders_hint": "La tarde antes del vencimiento",
  "settings.language": "Idioma",
+ "settings.language_offline": "Para cambiar el idioma se necesita internet. Conéctate y elígelo de nuevo.",
  "settings.large": "Grande",
  "settings.light": "Claro",
  "settings.look": "Aspecto",

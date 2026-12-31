@@ -42,9 +42,7 @@ class SchoolProfileService {
       // Every colour of the app as the console set it, kept for the next start.
       if (json['palette'] is Map) await storage.write(StorageKeys.palette, json['palette']);
     } on Object {
-      // Offline or the school's server is down: the last copy, so the app still looks like the school.
-      final kept = storage.read<Map<dynamic, dynamic>>(StorageKeys.schoolProfile);
-      if (kept != null) apply(Map<String, dynamic>.from(kept));
+      // Offline or the school's server is down: the copy [start] applied stays, so the app still looks like the school.
     } finally {
       client.close(force: true);
     }
@@ -81,7 +79,11 @@ class SchoolProfileService {
     if (roles is List && roles.isNotEmpty) AppConfig.appRoles = roles.map((r) => '$r').toList();
     AppConfig.schoolPhone = '${json['phone'] ?? ''}'.trim();
     AppConfig.schoolEmail = '${json['email'] ?? ''}'.trim();
-    final privacy = json['privacy'];
+    applyPrivacy(json['privacy']);
+  }
+
+  /// The school's privacy notice, in the reader's language: the brand's before the sign-in, the school's set-up after it.
+  static void applyPrivacy(Object? privacy) {
     if (privacy is Map) {
       AppConfig.privacyNotice = '${privacy['notice'] ?? ''}'.trim();
       AppConfig.privacyOfficer = [privacy['officerName'], privacy['officerEmail'], privacy['officerPhone']]

@@ -1774,6 +1774,7 @@
  "settings.hw_reminders": "होमवर्क आठवणी",
  "settings.hw_reminders_hint": "देय होण्याच्या आदल्या संध्याकाळी",
  "settings.language": "भाषा",
+ "settings.language_offline": "भाषा बदलण्यासाठी इंटरनेट लागते. कनेक्ट करून पुन्हा निवडा.",
  "settings.large": "मोठा",
  "settings.light": "फिका",
  "settings.logout_body": "परत येण्यासाठी पहिल्यांदा केले तसेच पुन्हा साइन इन करा. सेव्ह केलेल्या पावत्या आणि डाउनलोड केलेल्या फाइल या फोनवरच राहतात.",
