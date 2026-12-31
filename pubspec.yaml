@@ -1,7 +1,7 @@
 name: tangent
 description: Tangent — a school app for students, parents, and teachers.
 publish_to: 'none'
-version: 2.0.7+217
+version: 2.0.8+218
 
 environment:
   sdk: ^3.11.5
