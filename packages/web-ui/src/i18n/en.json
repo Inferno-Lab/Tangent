@@ -616,6 +616,7 @@
  "ui.empty_card.something_went_wrong_on_this": "Something went wrong on this page",
  "ui.empty_card.it_has_been_reported_try": "It has been reported to Tangent. Try again, or open another page from the menu.",
  "ui.empty_card.try_again": "Try again",
+ "ui.not_yet.did_not_load": "That did not load",
  "ui.login.enroll.title": "Add an authenticator app",
  "ui.login.enroll.then_type": "Then type the 6-digit code the app shows",
  "ui.login.enroll.open_app": "Open the app",

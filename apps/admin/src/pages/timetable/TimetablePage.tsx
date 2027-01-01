@@ -59,10 +59,11 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   const weekly = !data?.days.some((d) => d.week || d.n);
   const classList = classes.data ?? [];
 
-  if (tt.isError && !data) { return (
+  const failed = [classes, tt].find((q) => q.isError && !q.data);
+  if (failed) { return (
       <PageScope page="timetable">
         <main className="mn"><header className="hd"><div><h1>{tr('admin.timetable_page.timetable')}</h1></div></header>
-          <div><EmptyCard error title={tr('admin.timetable_page.timetable')} chip={{ text: tr('admin.timetable_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('admin.timetable_page.that_didn_t_load')} body={(tt.error as Error).message} actions={<button className="btn pri" onClick={() => void tt.refetch()}>{tr('admin.timetable_page.try_again')}</button>} /></div>
+          <div><EmptyCard error title={tr('admin.timetable_page.timetable')} chip={{ text: tr('admin.timetable_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('admin.timetable_page.that_didn_t_load')} body={failed.error!.message} actions={<button className="btn pri" onClick={() => void failed.refetch()}>{tr('admin.timetable_page.try_again')}</button>} /></div>
         </main>
       </PageScope>
     );

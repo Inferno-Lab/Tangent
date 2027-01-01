@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, type CertificateRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -53,7 +53,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
       <div style={{ width: 220 }}><Field placeholder={t('admin.certificates.search_example')} label={t('admin.certificates.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {state === 'register' && <button className="btn sm" onClick={() => void openPdf(app.api.certificates.register()).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.certificates.print_the_register')}</button>}
     </div>} title={state === 'pending' ? t('admin.certificates.waiting_for_a_decision') : t('admin.certificates.issue_register')}>
-      {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
+      {!list.data ? <NotYet q={list} /> : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
         <div key={c.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
             <b style={{ font: '700 14px/1.3 var(--fb)' }}>{c.duplicate ? t('admin.certificates.duplicate_of', { type: c.typeName }) : c.typeName} · {c.studentName}</b>

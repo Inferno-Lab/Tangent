@@ -18,7 +18,7 @@ export function DailyPage() { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const writes = app.user.permissions.includes('daily.write');
-  const { classId, picker, loading } = useClassFilter();
+  const { classId, picker, loading, error } = useClassFilter();
   const [date, setDate] = useState(schoolToday());
   const key = ['daily', classId, date];
   const q = useQuery({ queryKey: key, queryFn: () => app.api.daily.page(classId, date), enabled: !!classId });
@@ -29,7 +29,7 @@ export function DailyPage() { const app = useApp();
   const here = d?.students.filter((s) => s.present !== false) ?? [];
   return (
     <Page title={t('admin.daily.title')} sub={d?.sendAt ? t('admin.daily.sub_at', { time: d.sendAt }) : t('admin.daily.sub')} toast={toast} loading={loading || (q.isLoading && !!classId)}
-      error={q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : null}
+      error={error ?? (q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : null)}
       filters={<div className="fend">{picker}<DateField compact label={t('admin.kit.day')} value={date} max={schoolToday()} min={addDays(schoolToday(), -365)} onChange={(v) => v && setDate(v)} /></div>}
       actions={writes && here.length ? <>
         {unsent.length > 0 && <button className="btn" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.daily.send_q', { n: unsent.length }), body: t('admin.daily.send_body'), yes: t('admin.kit.send') }, () => send.mutate())}>{t('admin.daily.send')}</button>}

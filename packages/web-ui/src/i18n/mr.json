@@ -24,6 +24,7 @@
  "ui.empty_card.something_went_wrong_on_this": "या पानावर काहीतरी चुकले",
  "ui.empty_card.this_page": "हे पान",
  "ui.empty_card.try_again": "पुन्हा प्रयत्न करा",
+ "ui.not_yet.did_not_load": "हे लोड झाले नाही",
  "ui.empty_state.hide": "हे लपवा",
  "ui.fields.at_least": "{min}+",
  "ui.fields.calendar": "दिनदर्शिका",

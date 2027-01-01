@@ -16,7 +16,7 @@ export function ProgressPage() { const app = useApp();
   const { toast, say } = useToast();
   const { tab, tabs } = usePageTabs('/progress');
   const can = (p: Permission) => app.user.permissions.includes(p);
-  const { classId, picker, loading } = useClassFilter();
+  const { classId, picker, loading, error } = useClassFilter();
   const [term, setTerm] = useState('');
   const key = ['progress', 'page', classId, term];
   const q = useQuery({ queryKey: key, queryFn: () => app.api.progress.page(classId, term || undefined), enabled: !!classId });
@@ -32,7 +32,7 @@ export function ProgressPage() { const app = useApp();
   const d = q.data, due = d?.students.filter((s) => !s.sentAt && rated(d, s) > 0).length ?? 0, any = d?.students.some((s) => rated(d, s) > 0);
   return (
     <Page title={t('admin.progress.title')} sub={t('admin.progress.sub')} toast={toast} tabs={tabs} loading={loading || (q.isLoading && !!classId) || (tab === 'observations' && notes.isLoading && !!classId)}
-      error={q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : notes.isError && !notes.data ? { message: notes.error.message, retry: () => void notes.refetch() } : null}
+      error={error ?? (q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : notes.isError && !notes.data ? { message: notes.error.message, retry: () => void notes.refetch() } : null)}
       filters={<>{picker}{tab !== 'observations' && (d?.terms.length ?? 0) > 1 && <Select compact aria-label={t('admin.progress.term')} value={d!.termId} onChange={setTerm} options={d!.terms.map((x) => ({ value: x.id, label: x.name }))} />}</>}
       actions={tab === 'observations' ? can('progress.write') && d?.students.length ? <AddBtn onClick={() => setNoting(true)}>{t('admin.progress.write_note')}</AddBtn> : undefined
         : any ? <><button className="btn" disabled={busyFor(print, undefined)} onClick={() => print.mutate(undefined)}><Icon name="print" />{t('admin.progress.print_all')}</button>

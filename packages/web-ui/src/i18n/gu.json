@@ -392,6 +392,7 @@
  "ui.empty_card.something_went_wrong_on_this": "આ પેજ પર કંઈક ગડબડ થઈ",
  "ui.empty_card.it_has_been_reported_try": "Tangent ને જણાવી દેવાયું છે. ફરી પ્રયત્ન કરો, અથવા મેનુમાંથી બીજું પેજ ખોલો.",
  "ui.empty_card.try_again": "ફરી પ્રયત્ન કરો",
+ "ui.not_yet.did_not_load": "આ લોડ ન થયું",
  "ui.login.enroll.title": "ઑથેન્ટિકેટર ઍપ ઉમેરો",
  "ui.login.enroll.then_type": "પછી ઍપમાં દેખાતો 6 આંકડાનો કોડ નાખો",
  "ui.login.enroll.open_app": "ઍપ ખોલો",

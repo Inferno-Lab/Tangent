@@ -18,7 +18,7 @@ import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { auditPage, settled } from './lib/audit.mjs';
+import { auditPage, early, settled, watchEmpty } from './lib/audit.mjs';
 import { adminPaths as pages, consolePaths } from './lib/pages.mjs';
 import * as scans from './lib/scans.mjs';
 import { SCHOOL, adminKey, call, consoleKey, manifest, signInContext } from './dataset/session.mjs';
@@ -128,6 +128,7 @@ const openersIn = (page, root) => page.evaluate(([sel, o, n, words]) => {
 }, [root, OPENS.source, NEVER.source, Object.fromEntries(toEnglish)]).catch(() => []);
 const press = async (page, root, op) => {
   const at = page.locator(root).last();
+  await page.evaluate(() => { window.__gone = []; }).catch(() => undefined);
   await (op.row !== undefined ? at.locator('.rw, tr').nth(op.row) : at.locator('button').nth(op.i)).click({ timeout: 2000 }).catch(() => undefined);
   await page.waitForTimeout(450);
 };
@@ -136,6 +137,7 @@ async function popups(page, url, deeper = false) {
   const note = (where, name, found) => { for (const f of found) out.push(`${where}: ${name}${f}`); };
   /** Everything checked in the popup on top. */
   const look = async (label, op) => {
+    note(`popup from ${label}`, 'empty too early: ', await early(page).catch(() => []));
     note(`popup from ${label}`, '', await auditPage(page).catch(() => []));
     await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
     // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
@@ -229,6 +231,7 @@ async function worker() {
   // Both apps' sign-ins are in place before any page script runs; a token refresh answers with a live token.
   await signInContext(ctx, ...sessions);
   if (lang) await ctx.addInitScript((l) => { try { if (!localStorage.getItem('tangent.language')) localStorage.setItem('tangent.language', JSON.stringify({ lang: l, chosen: true })); } catch {} }, lang);
+  await ctx.addInitScript(watchEmpty);
   const page = await ctx.newPage();
   // A phone's or tablet's scrollbar floats over the page and takes no room; a computer's keeps its strip (nest.css, scrollbar-gutter).
   // Not an init script: those run in frames too, and an email's sandboxed preview (the Test inbox) refuses any script.
@@ -261,8 +264,10 @@ async function worker() {
         await new Promise((r) => setTimeout(r, 50));
       }
     }).catch(() => undefined);
+    const soon = await early(page).catch(() => []);
     const over = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })).catch(() => ({ sw: 0, cw: 0 }));
     const found = await auditPage(page).catch(() => []);
+    for (const f of soon) found.push(`empty too early: ${f}`);
     if (over.sw > over.cw + 1) found.unshift(`page scrolls sideways: ${over.sw} > ${over.cw}`);
     const noted = [];
     for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch(() => [])) noted.push(`${s}: ${f}`);

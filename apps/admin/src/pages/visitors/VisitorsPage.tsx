@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_ID_TYPES, DEFAULT_VISITOR_PURPOSES, listOptions, schoolInstant, schoolToday, type CustomFieldsSetting, type CustomValues, type GatePassRow, type ListItem, type VisitorInput, type VisitorRow, shownFields } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, ErrorLine, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { AreaField, CustomFieldInputs, DateField, Dialog, EmptyNote, EmptyState, ErrorLine, Field, FilePick, PhoneField, SelectField, TimeField, useShake, t, busyFor, confirmFirst, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Photo, StudentPick, dateLabel, openPdf, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -69,7 +69,7 @@ function Visitors({ view, desk, say }: { view: 'today' | 'expected'; desk: boole
         <button className="btn sm" disabled={code.trim().length < 4 || find.isPending} onClick={() => find.mutate()}>{t('admin.visitors.arrived')}</button>
       </>}
     </div>} title={view === 'today' ? t('admin.visitors.on_site_today') : t('admin.visitors.expected')}>
-      {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={view === 'today' ? t('admin.visitors.nobody_on_site') : t('admin.visitors.nobody_expected')}
+      {!list.data ? <NotYet q={list} /> : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={view === 'today' ? t('admin.visitors.nobody_on_site') : t('admin.visitors.nobody_expected')}
         body={view === 'today' ? t('admin.visitors.nobody_on_site_body') : t('admin.visitors.nobody_expected_body')} /></div> : rows.map((v) => (
         <div key={v.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 200 }}>
@@ -169,7 +169,7 @@ function Passes({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
   if (list.data && !rows.length && day === schoolToday()) return <EmptyState scene="passes" />;
   return (
     <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<DateField compact label={t('admin.visitors.day')} value={day} onChange={(v) => v && setDay(v)} />}>
-      {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={t('admin.visitors.no_gate_passes')} body={t('admin.visitors.no_gate_passes_body')} /></div> : rows.map((g) => (
+      {!list.data ? <NotYet q={list} /> : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="shield" title={t('admin.visitors.no_gate_passes')} body={t('admin.visitors.no_gate_passes_body')} /></div> : rows.map((g) => (
         <div key={g.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
             <b style={{ font: '700 14px/1.3 var(--fb)' }}>{g.studentName} · {g.className}</b>
@@ -318,7 +318,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
       <StudentPick label={t('admin.visitors.student')} value={student} onChange={setStudent} />
       {student && (
         <div className="stack" style={{ marginTop: 10, gap: 0 }}>
-          {!(people.data ?? []).length ? <EmptyNote icon="people" title={t('admin.visitors.nobody_named')} /> : (people.data ?? []).map((p) => (
+          {!people.data ? <NotYet q={people} rows={2} /> : !people.data.length ? <EmptyNote icon="people" title={t('admin.visitors.nobody_named')} /> : people.data.map((p) => (
             <div key={p.id} className="rw" style={{ display: 'flex', gap: 8, alignItems: 'center', height: 'auto', minHeight: 44, padding: '4px 0', flexWrap: 'wrap' }}>
               {p.photoFileId && <Photo id={p.photoFileId} alt={p.name} size={42} />}
               <span style={{ flex: 1 }}>{p.name} · {p.relation}{p.phone ? ` · ${p.phone}` : ''}</span>
@@ -330,7 +330,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
       )}
     </Card>
     {today.data && !today.data.length ? <EmptyState scene="pickup" /> : <Card title={t('admin.visitors.collected_today')} style={{ padding: 0 }}>
-      {(today.data ?? []).map((p) => (
+      {!today.data ? <NotYet q={today} /> : today.data.map((p) => (
         <div key={p.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 44, padding: '6px 20px' }}>
           <b style={{ flex: 1 }}>{p.studentName} · {p.className}</b>
           <span>{p.name}</span><small className="help" style={{ margin: 0 }}>{time(p.at)}{p.byCode ? ` · ${t('admin.visitors.with_the_code')}` : ''}</small>
@@ -359,7 +359,7 @@ function Late({ desk, say }: { desk: boolean; say: Say }) { const app = useApp()
       </Card>
     )}
     {list.data && !list.data.length ? <EmptyState scene="latecomers" /> : <Card title={t('admin.visitors.late_today')} style={{ padding: 0 }}>
-      {(list.data ?? []).map((l) => (
+      {!list.data ? <NotYet q={list} /> : list.data.map((l) => (
         <div key={l.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 44, padding: '6px 20px' }}>
           <b style={{ flex: 1 }}>{l.studentName} · {l.className}</b><span>{time(l.at)}</span>{l.reason && <small className="help" style={{ margin: 0 }}>{l.reason}</small>}
         </div>

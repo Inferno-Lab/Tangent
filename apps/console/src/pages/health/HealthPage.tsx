@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Segmented, tintFor, EmptyState, EmptyNote, Icon, t as tr, busyFor } from '@tangent/web-ui';
+import { Segmented, tintFor, EmptyState, EmptyNote, Icon, t as tr, busyFor, NotYet } from '@tangent/web-ui';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -134,7 +134,7 @@ export function HealthPage() { const app = useApp();
           <section className="card" style={{ gap: 14 }}>
             <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.health_page.restore_drills')}</h2><small>{tr('console.health_page.once_a_week_a_fresh')}</small><span className="sp"></span>
               <button className="btn sm" onClick={() => drill.mutate()} disabled={drill.isPending}>{drill.isPending ? tr('console.health_page.restoring') : tr('console.health_page.run_a_drill_now')}</button></div>
-            {!(drills.data ?? []).length ? <EmptyNote icon="refresh" title={tr('console.health_page.no_drill_has_run_yet')} body={tr('console.health_page.a_restore_drill_brings_a')} /> : (
+            {!drills.data ? <NotYet q={drills} rows={2} /> : !drills.data.length ? <EmptyNote icon="refresh" title={tr('console.health_page.no_drill_has_run_yet')} body={tr('console.health_page.a_restore_drill_brings_a')} /> : (
               <div className="ccs" style={{ '--cn': Math.min(4, (drills.data ?? []).length) } as React.CSSProperties}>
                 {(drills.data ?? []).slice(0, 4).map((d) => (
                   <div key={d.id} className="cc" style={{ gap: 6 }}>
@@ -192,7 +192,7 @@ function Jobs({ say }: { say: (m: string, tone?: 'bad') => void }) { const app =
       <div className="ch" style={{ padding: '20px 24px 12px', flexWrap: 'wrap', gap: 8 }}><h2>{tr('console.health_page.background_work')}</h2><span className="sp"></span>
         <span className="tag xs">{tr('console.health_page.n_waiting', { n: n('queued') })}</span><span className="tag xs info">{tr('console.health_page.n_running', { n: n('running') })}</span>
         <span className={`tag xs ${n('failed') ? 'bad' : 'ok'}`}>{n('failed') ? tr('console.health_page.failed_2', { failed: n('failed') }) : tr('console.health_page.nothing_failed')}</span></div>
-      {jobs.isError ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="alert" title={tr('console.health_page.could_not_load')} body={(jobs.error as Error).message} /></div>
+      {!jobs.data ? <NotYet q={jobs} />
         : !list.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="time" title={tr('console.health_page.no_job_has_run_in')} body={tr('console.health_page.background_work_for_each_school')} /></div> : (
           <div style={{ '--cols': 'minmax(0,1fr) auto' } as React.CSSProperties} className={shown.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
             {shown.map((j) => (

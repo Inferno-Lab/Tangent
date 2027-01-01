@@ -392,6 +392,7 @@
  "ui.empty_card.something_went_wrong_on_this": "इस पेज पर कुछ गड़बड़ हो गई",
  "ui.empty_card.it_has_been_reported_try": "Tangent को बता दिया गया है। फिर से करें, या मेन्यू से दूसरा पेज खोलें।",
  "ui.empty_card.try_again": "फिर से करें",
+ "ui.not_yet.did_not_load": "यह लोड नहीं हुआ",
  "ui.login.enroll.title": "ऑथेंटिकेटर ऐप जोड़ें",
  "ui.login.enroll.then_type": "फिर ऐप में दिख रहा 6 अंकों का कोड डालें",
  "ui.login.enroll.open_app": "ऐप खोलें",

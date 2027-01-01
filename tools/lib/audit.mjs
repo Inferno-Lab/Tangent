@@ -4,6 +4,27 @@
  */
 export const settled = (page, timeout = 20000) => page.waitForFunction(() => !document.querySelector('.skc') && [...document.querySelectorAll('h1,[role=heading][aria-level="1"]')].some((h) => h.getClientRects().length), null, { timeout }).catch(() => undefined);
 
+/** Run before a page's own scripts: remembers every empty state taken away again, for `early` to read. */
+export const watchEmpty = () => {
+  if (self !== top) return;
+  const EMPTY = '.es-host,article.es,.en';
+  window.__gone = [];
+  new MutationObserver((changes) => {
+    for (const { removedNodes } of changes) for (const n of removedNodes) {
+      // A popup that closes takes its empty states with it, as it should.
+      if (n.nodeType !== 1 || n.matches('.mod,.drw,.sheet,dialog,.popm')) continue;
+      for (const e of [n, ...n.querySelectorAll(EMPTY)]) if (e.matches(EMPTY)) window.__gone.push(((e.shadowRoot ?? e).querySelector('h2,h3,b')?.textContent ?? '').trim());
+    }
+  }).observe(document, { childList: true, subtree: true });
+};
+/** Empty states a page drew while it was loading and then took away: “No students yet” before the students have come. */
+export const early = (page) => page.evaluate(() => {
+  const now = [...document.querySelectorAll('.es-host,article.es,.en')].map((e) => ((e.shadowRoot ?? e).querySelector('h2,h3,b')?.textContent ?? '').trim());
+  const gone = [...new Set(window.__gone ?? [])].filter((t) => !now.includes(t));
+  window.__gone = [];
+  return gone.map((t) => `“${t}” showed before the data had come, then went away: wait for the data (a skeleton) before saying it is empty`);
+});
+
 // Finds things that run past the window, or past a parent that clips them, so they cannot be reached or read.
 export const auditPage = (page) => page.evaluate(() => {
     const out = [];

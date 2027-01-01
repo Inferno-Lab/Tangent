@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EventResults as Results, EventRow } from '@tangent/contracts';
-import { Dialog, EmptyNote, Field, FormError, Icon, SelectField, t, useShake } from '@tangent/web-ui';
+import { Dialog, EmptyNote, Field, FormError, Icon, SelectField, t, useShake, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { StudentPick, problem, useHouses } from '../../app/kit';
@@ -60,7 +60,7 @@ export function EventResults({ event, canWrite, onClose, say }: { event: EventRo
           <div className="lbl" style={{ marginBottom: 6 }}>{t('admin.event_results.house_places')}</div>
           {q.data!.houses.map((h) => <div key={h.house} className="kv"><span>{houseName(h.house)}</span><b>{t('admin.event_results.places', { first: h.places[0], second: h.places[1], third: h.places[2] })}</b></div>)}
         </div>}
-        {q.isLoading ? null : !list.length ? <EmptyNote icon="star" title={t('admin.event_results.none_yet')} body={canWrite ? t('admin.event_results.none_yet_body') : undefined} />
+        {!q.data ? <NotYet q={q} /> : !list.length ? <EmptyNote icon="star" title={t('admin.event_results.none_yet')} body={canWrite ? t('admin.event_results.none_yet_body') : undefined} />
           : <div className="lscroll" style={{ maxHeight: '46vh' }}><div className="stack">{items.map((it) => <div key={it} className="stack">
             <div className="lbl">{it || t('admin.event_results.the_event')}</div>
             {list.map((r, i) => (r.item !== it ? null : canWrite
