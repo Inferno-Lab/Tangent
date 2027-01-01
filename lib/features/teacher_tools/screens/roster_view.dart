@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
@@ -12,7 +13,6 @@ import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/teacher_tools/controllers/roster_controller.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// A class's students for its teachers: roll number, name, and each student's record on a tap (house, guardian to call).
 class RosterView extends GetView<RosterController> {
@@ -103,7 +103,7 @@ class StudentSheet extends StatelessWidget {
       footer: s.guardianPhone.isEmpty
           ? null
           : Btn('teacher.call_guardian', expand: true, icon: PhosphorIconsRegular.phone,
-              onPressed: () => unawaited(launchUrl(Uri(scheme: 'tel', path: s.guardianPhone)))),
+              onPressed: () => unawaited(openContact(Uri(scheme: 'tel', path: s.guardianPhone)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

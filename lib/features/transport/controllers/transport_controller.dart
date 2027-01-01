@@ -4,9 +4,9 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/live_stream.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/loadable.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class TransportController extends GetxController with Loadable, LiveListen {
   @override
@@ -50,6 +50,6 @@ class TransportController extends GetxController with Loadable, LiveListen {
   Future<void> callDriver() async {
     final phone = route?.call?.phone;
     if (phone == null) return;
-    await launchUrl(Uri(scheme: 'tel', path: phone));
+    await openContact(Uri(scheme: 'tel', path: phone));
   }
 }

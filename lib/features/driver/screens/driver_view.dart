@@ -7,6 +7,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
@@ -439,7 +440,7 @@ class _RiderRow extends StatelessWidget {
             ),
           for (final p in rider.calls)
             Pressable(
-              onTap: () => unawaited(controller.call(p.phone)),
+              onTap: () => unawaited(openContact(Uri(scheme: 'tel', path: p.phone))),
               label: 'driver.call'.trp({'name': p.name, 'child': rider.name}),
               excludeSemantics: true,
               child: Container(
