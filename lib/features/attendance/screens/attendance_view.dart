@@ -40,14 +40,15 @@ class AttendanceView extends GetView<AttendanceController> {
         actions: [
           Glass(
             height: 44,
-            width: 200,
+            // Room for "September 2026" on one line.
+            width: 224,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               children: [
                 _MonthArrow(
                   icon: PhosphorIconsBold.caretLeft,
                   label: 'attendance.prev_month',
-                  onTap: () => controller.shiftMonth(-1),
+                  onTap: controller.canGoBack ? () => controller.shiftMonth(-1) : null,
                 ),
                 Expanded(
                   child: Text(
@@ -148,11 +149,11 @@ class _Body extends StatelessWidget {
         Rise(
           index: 1,
           child: Text(
-            (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trp({
+            (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trn(controller.holidays, {
                   'p': '${s.present}',
                   'a': '${s.absent}',
                   'l': '${s.lateCount}',
-                  'h': '${s.holiday}',
+                  'h': '${controller.holidays}',
                 }) +
                 (thisMonth ? ' ${'attendance.so_far'.tr}' : ''),
             style: context.type.s,

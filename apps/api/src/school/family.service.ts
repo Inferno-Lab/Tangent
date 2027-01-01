@@ -403,7 +403,7 @@ export class FamilyService {
     await this.mayStudent(await this.who(t, user), studentId, t);
     const { rows } = await t.pool.query<{ date: string; status: AttendanceStatus; code: string | null; on_leave: boolean }>(
       `select d.date::text date, d.status, d.code, exists (select 1 from approvals a where a.kind = 'leave' and a.status = 'approved' and a.payload->>'studentId' = $1
-         and d.date between (a.payload->>'from')::date and (a.payload->>'to')::date) on_leave from attendance_days d where d.student_id = $1 and d.date >= $2 order by d.date`, [studentId, addDays(schoolToday(), -120)]);
+         and d.date between (a.payload->>'from')::date and (a.payload->>'to')::date) on_leave from attendance_days d where d.student_id = $1 and d.date >= $2 order by d.date`, [studentId, await this.settings.attendanceFrom(t)]);
     // The app draws each day by what the mark means and names it the school's way.
     const used = await this.settings.value<AttendanceMarkDef[]>(t, 'attendance.statuses', []);
     const name = (r: { status: string; code: string | null }) => { const m = used.find((x) => x.key === (r.code ?? r.status)) ?? used.find((x) => x.meaning === r.status); return m ? itemName(m) : ''; };

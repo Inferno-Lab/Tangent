@@ -168,11 +168,18 @@ export class SettingsService {
     return (date) => why(date) !== null;
   }
 
-  /** The dates from two weeks back to two months ahead the school is closed for students, for the apps' calendars and Home. */
+  /** The first day a family's attendance goes back to: the school year's, and early in a new year the last four months. */
+  async attendanceFrom(t: TenantCtx): Promise<string> {
+    const began = (await t.pool.query<{ d: string }>('select starts_on::text d from academic_years where current limit 1')).rows[0]?.d;
+    const back = addDays(schoolToday(), -120);
+    return began && began < back ? began : back;
+  }
+
+  /** The dates the school is closed for students, as far back as attendance goes and two months ahead, for the apps' calendars and Home. */
   async closedDates(t: TenantCtx): Promise<string[]> {
     const closed = await this.closed(t);
     const out: string[] = [];
-    for (let d = addDays(schoolToday(), -14); d <= addDays(schoolToday(), 60); d = addDays(d, 1)) if (closed(d)) out.push(d);
+    for (let d = await this.attendanceFrom(t); d <= addDays(schoolToday(), 60); d = addDays(d, 1)) if (closed(d)) out.push(d);
     return out;
   }
 

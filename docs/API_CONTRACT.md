@@ -75,7 +75,7 @@ The family API answers the raw array (or a single object) today. When a route st
 
 | Method | Call |
 | --- | --- |
-| `AttendanceRepository.forStudent` | `GET /students/:studentId/attendance` → attendance[] |
+| `AttendanceRepository.forStudent` | `GET /students/:studentId/attendance` → attendance[], the school year so far (never less than four months) |
 | `summary` | Derived on the client from `forStudent`. No extra route. |
 | `todayForClass` | `GET /attendance/today?students=id,id` → `{ "stu_aarav": "present" }` |
 | `standing` | `GET /attendance/standing?studentId=` → `{ "terms": [{ "name", "workingDays", "present" }], "workingDays", "present", "pct", "minPct", "short", "excused", "request": { "status", "note" } \| null, "canAsk" }`: the year against the minimum to sit the finals (`exams.structures`) |

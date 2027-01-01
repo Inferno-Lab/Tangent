@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/loadable.dart';
+import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
@@ -28,7 +29,18 @@ class AttendanceController extends GetxController with Loadable {
 
   AttendanceSummary get summary => AttendanceSummary.from(monthDays);
 
+  /// The closed days of the month on screen, up to today: what the calendar draws as a holiday (the school sends marks alone).
+  int get holidays {
+    final f = focused.value;
+    final now = Clock.now();
+    final past = f.year == now.year && f.month == now.month ? now.day : DateTime(f.year, f.month + 1, 0).day;
+    return List.generate(past, (i) => DateTime(f.year, f.month, i + 1)).where((d) => isClosedDay(d) && on(d) == null).length;
+  }
+
   int get streak => attendanceStreak(days);
+
+  /// Back to the month of the first mark: one before it has nothing to say but "0 present", which would be untrue.
+  bool get canGoBack => days.any((d) => d.date.isBefore(DateTime(focused.value.year, focused.value.month)));
 
   bool get canGoForward {
     final now = Clock.now();

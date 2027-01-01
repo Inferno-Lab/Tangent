@@ -208,6 +208,18 @@ describe('learning', () => {
       await h.setSettings({ 'homework.handInWith': ['photo', 'text'] });
     }
   });
+  it('gives a family the marks of the whole school year, and the app every day the school was closed in it', async () => {
+    const [year] = await h.schoolSql<{ from: string }>('select starts_on::text "from" from academic_years where current');
+    const from = addDays(schoolToday(), -200), long = addDays(from, 3), off = addDays(from, 5);
+    await h.schoolSql('update academic_years set starts_on = $1 where current', [from]);
+    const [cls] = await h.schoolSql<{ id: string }>('select class_id id from students where id = $1', [aarav]);
+    await h.schoolSql("insert into attendance_sessions (id, class_id, date, part) values ('ses_yearstart1', $1, $2, 'day') on conflict do nothing", [cls!.id, long]);
+    await h.schoolSql("insert into attendance_marks (session_id, student_id, status) select id, $1, 'present' from attendance_sessions where class_id = $2 and date = $3 on conflict do nothing", [aarav, cls!.id, long]);
+    await h.schoolSql("insert into events (id, title, kind, audience, starts_at) values ('evt_yearstart1', 'Founders’ Day', 'holiday', 'everyone', $1::date)", [off]);
+    expect((await f(parent, `/students/${aarav}/attendance`)).json.map((d: any) => d.date)).toContain(long);
+    expect((await h.call('GET', '/v1/config', { token: parent })).json.closed).toContain(off);
+    await h.schoolSql('update academic_years set starts_on = $1 where current', [year!.from]);
+  });
   it('lets a teacher mark attendance, and the family sees it and is told', async () => {
     const marked = await post(teacher, '/attendance', { [aarav]: 'absent' });
     expect(marked.status, JSON.stringify(marked.json)).toBe(200);
