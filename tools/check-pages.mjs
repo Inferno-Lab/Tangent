@@ -80,7 +80,8 @@ const scope = has('--changed') ? changedScope() : null;
 if (only !== 'console') {
   const key = await adminKey();
   sessions.push(key);
-  let paths = [...pages, '/apply', '/nope'];
+  // No menu lists what a person sees before they are signed in.
+  let paths = [...pages, '/login', '/apply', '/nope'];
   if (scope) {
     const known = new Set(paths.map((p) => p.split('/')[1]));
     const all = scope.allAdmin || [...scope.admin].some((a) => ![...known].some((k) => k && (k.startsWith(a.replace(/s$/, '')) || a.startsWith(k))));
@@ -91,7 +92,7 @@ if (only !== 'console') {
 if (only !== 'admin') {
   const c = await consoleKey();
   sessions.push(c.key);
-  let paths = consolePaths(c.school);
+  let paths = [...consolePaths(c.school), '/login', '/join?token=checked', '/join'];
   if (scope) {
     const known = new Set(paths.map((p) => p.split('/')[1]));
     const all = scope.allConsole || [...scope.console].some((a) => ![...known].some((k) => k && (k.startsWith(a.replace(/s$/, '')) || a.startsWith(k))));
@@ -310,6 +311,7 @@ if (val('--as')) {
 } else await round();
 await browser.close();
 const secs = Math.round((Date.now() - started) / 1000);
-for (const line of await steady([jobs.find((j) => j.name.startsWith('admin') && !/apply|nope/.test(j.name)), jobs.find((j) => j.name.startsWith('console'))].filter(Boolean))) { console.log(`✗ ${line}`); problems++; }
+const signedIn = (app) => jobs.find((j) => j.name.startsWith(app) && !/apply|nope|login|join/.test(j.name));
+for (const line of await steady([signedIn('admin'), signedIn('console')].filter(Boolean))) { console.log(`✗ ${line}`); problems++; }
 console.log(`\n${problems ? `${problems} page views with problems` : 'All pages clean'}${SCANS.length ? `; ${scanned} with scan notes` : ''} (${loads} loads in ${secs}s)`);
 process.exit(problems || (has('--strict') && scanned) ? 1 : 0);
