@@ -47,4 +47,21 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('joel@example.com'), findsOneWidget);
   });
+
+  test('whoever signs in next on the phone finds no search and no lesson of the last person', () async {
+    Get.testMode = true;
+    addTearDown(Get.reset);
+    final storage = Get.put(
+      StorageService(
+        memory: {
+          StorageKeys.recentSearches: ['Aarav'],
+          StorageKeys.lessonsEnd: {'mon': 905},
+        },
+      ),
+    );
+    final auth = Get.put(AuthService(storage));
+    auth.user.value = const AppUser(id: 'u', role: UserRole.teacher, name: 'Joel', email: '', phone: '', avatarUrl: '', password: '', childIds: []);
+    await auth.signOut();
+    expect([storage.read<Object>(StorageKeys.recentSearches), storage.read<Object>(StorageKeys.lessonsEnd)], [null, null]);
+  });
 }
