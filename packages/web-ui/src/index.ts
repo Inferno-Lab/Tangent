@@ -16,6 +16,7 @@ export * from './shell/Sidebar';
 export * from './TangentIcon';
 export * from './tangent-mark';
 export * from './login/LoginPage';
+export { LoginFrame } from './login/LoginFrame';
 export * from './tints';
 export * from './rowFill';
 export * from './Palette';

@@ -31,6 +31,7 @@ await flow('preschool: the menu holds what a preschool runs and nothing of exams
 
 await flow('preschool: a teacher’s sign-in on the web is told to use the app', {}, async (p) => {
   await p.goto(A('/login'), { waitUntil: 'networkidle' });
+  await expectVisible(p.locator('.pnl.blocks'), 'a preschool’s picture, its building blocks');
   await p.getByLabel('Email or phone number').fill(people.otherTeacher.email);
   await p.locator('#lg-pw').fill(STAFF_PASSWORD);
   await p.getByRole('button', { name: /^Sign in/ }).click();

@@ -192,7 +192,7 @@ export class MeController {
     return {
       ...cfg.school, logoUrl: await this.files.logoUrl(t), logoId: await this.settings.value<string>(t, 'brand.logoFileId', ''),
       splash: { ground: await this.settings.value<SplashGround>(t, 'app.splashGround', 'school'), tagline: await this.settings.value<boolean>(t, 'app.splashTagline', true), poweredBy: await this.settings.value<boolean>(t, 'app.splashPoweredBy', true) }, hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
-      privacy: cfg.privacy,
+      privacy: cfg.privacy, scene: cfg.modules.includes('daily') && !cfg.modules.includes('timetable') ? 'blocks' : 'day',
       signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
       askRole: await this.settings.value<boolean>(t, 'app.askRole', false),

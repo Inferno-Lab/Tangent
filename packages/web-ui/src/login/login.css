@@ -3,47 +3,99 @@
 
 .pg-login .lgrid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);min-height:calc(100dvh - 24px)}
 @media (max-width:900px){.pg-login .lgrid{grid-template-columns:minmax(0,1fr)}}
-.pg-login .pnl{position:relative;overflow:hidden;color:var(--on-deep);padding:32px 40px 40px;display:flex;flex-direction:column;background:var(--deep);border-radius:0 0 0 0}
-.pg-login .orb{position:absolute;border-radius:50%;pointer-events:none}
-.pg-login .o1{width:520px;height:520px;inset-inline-end:-190px;top:-200px;animation:drift1 14s ease-in-out infinite alternate}
-.pg-login .o2{width:460px;height:460px;inset-inline-start:-170px;bottom:-190px;animation:drift2 17s ease-in-out infinite alternate}
-.pg-login .o3{width:300px;height:300px;inset-inline-start:34%;top:30%;animation:drift1 19s ease-in-out infinite alternate-reverse}
-.pg-login .cons .o1{background:radial-gradient(closest-side,color-mix(in srgb,var(--brand) 22%,transparent),transparent)}
-@keyframes drift1{to{transform:translate(-40px,50px) scale(1.12)}}
-@keyframes drift2{to{transform:translate(50px,-40px) scale(1.08)}}
+/* The left side: a picture of its own for a school, a preschool and the console. Everything in it is sized in em, and one em follows
+   the panel, so the whole picture grows and shrinks as one. Only transforms and opacity move, so it runs off the page's own thread. */
+.pg-login .pnl{position:relative;overflow:hidden;container-type:size;display:flex;flex-direction:column;justify-content:space-between;padding:32px 40px 40px;background:var(--pg);color:var(--pt);
+  --pg:var(--deep);--pt:var(--on-deep)}
 .pg-login .pb{position:relative;display:flex;align-items:center;gap:12px;font:700 17px var(--fd);letter-spacing:-.02em}
 .pg-login .pb .lg{background:var(--on-deep);color:var(--deep);box-shadow:none}
-.pg-login .cons .pb .lg{background:var(--brand);color:var(--on-brand)}
-.pg-login .stage{position:relative;flex:1;min-height:420px}
-.pg-login .fc{position:absolute;background:var(--on-deep);color:var(--deep);border-radius:24px;padding:20px 20px;box-shadow:0 30px 60px -24px color-mix(in srgb,var(--deep) 45%,transparent)}
-.pg-login .fc small{font:700 12px var(--fb);color:color-mix(in srgb,var(--deep) 65%,var(--on-deep))}
-.pg-login .fc .n{font:700 38px/1 var(--fd);letter-spacing:-.04em;display:flex;align-items:baseline;margin-top:6px}
-.pg-login .fc .n i{font:700 17px var(--fb);font-style:normal;opacity:.45;margin-inline-start:2px}
-.pg-login .cons .fc{background:color-mix(in srgb,var(--deep) 88%,var(--on-deep));color:var(--on-deep);box-shadow:0 30px 60px -24px color-mix(in srgb,var(--deep) 70%,transparent);border:1px solid color-mix(in srgb,var(--on-deep) 10%,transparent)}
-.pg-login .cons .fc small{color:color-mix(in srgb,var(--on-deep) 55%,transparent)}
-.pg-login .fa{inset-inline-start:0;top:30px;width:236px;rotate:-3deg}
-.pg-login .fb{inset-inline-end:0;top:110px;width:248px;rotate:2.5deg}
-.pg-login .mp{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:12px}
-.pg-login .mp i{flex:1;border-radius:6px 6px 6px 6px;background:color-mix(in srgb,var(--brand) 28%,var(--on-deep));clip-path:polygon(0 22%,50% 0,100% 22%,100% 100%,0 100%)}
-.pg-login .mp i.hi{background:var(--brand)}
-.pg-login .cons .mp i{background:color-mix(in srgb,var(--brand) 30%,var(--deep))}
-.pg-login .pr{height:10px;border-radius:6px;background:color-mix(in srgb,var(--brand) 10%,var(--on-deep));margin-top:12px;overflow:hidden}
-.pg-login .pr b{display:block;height:100%;border-radius:6px;background:var(--brand);animation:fillw var(--t3) .4s var(--e) both}
-.pg-login .cons .pr{background:color-mix(in srgb,var(--on-deep) 12%,transparent)}
-.pg-login .tst{position:absolute;inset-inline-start:34px;top:300px;display:flex;align-items:center;gap:10px;background:var(--deep);color:var(--on-deep);border-radius:999px;padding-block:10px 10px;padding-inline:10px 20px;font:700 13px var(--fb);box-shadow:0 20px 40px -16px color-mix(in srgb,var(--deep) 60%,transparent);animation:lgToast 7s var(--e) infinite;opacity:0}
-.pg-login .cons .tst{background:var(--on-deep);color:var(--deep)}
-.pg-login .tst span{width:28px;height:28px;border-radius:50%;background:var(--ok);color:var(--on-deep);display:grid;place-items:center}
-@keyframes lgToast{0%,6%{opacity:0;transform:translateY(16px) scale(.9)}12%,68%{opacity:1;transform:none}78%,100%{opacity:0;transform:translateY(-10px) scale(.96)}}
-.pg-login .bird{position:absolute;inset-inline-start:50%;bottom:-10px;width:250px;margin-inline-start:-70px}
-.pg-login .ph1{position:relative;font:700 38px/1.1 var(--fd);letter-spacing:-.035em;max-width:430px;margin:0}
-.pg-login .ph2{position:relative;margin:10px 0 0;font:500 15px/1.5 var(--fb);opacity:.82;max-width:420px}
+.pg-login .ptx{position:relative;animation:laUp var(--t3) var(--e) both}
+.pg-login .ph1{font:700 40px/1.1 var(--fd);letter-spacing:-.035em;max-width:470px;margin:0;text-wrap:balance}
+.pg-login .ph2{margin:12px 0 0;font:500 15px/1.5 var(--fb);opacity:.82;max-width:420px;text-wrap:balance}
+.la{position:absolute;inset:0;overflow:hidden;font-size:min(1.57cqw,1.24cqh);user-select:none}
+.la i,.la span{display:block}
+@keyframes laUp{from{opacity:0;transform:translateY(14px)}}
+
+/* A school: the day flows past "now", lessons light up as they begin and the register is marked down the classes. */
+.pg-login .pnl.day{--pg:color-mix(in oklab,var(--brand) 58%,var(--deep))}
+@media not print{.pg-login.dark .pnl.day{--pg:var(--brand-soft)}}
+.la-day{position:absolute;inset-inline:0;top:max(12em,96px);height:45em;animation:laIn calc(var(--t3)*2) var(--e) both}
+.la-run{position:absolute;inset-block:0;inset-inline-start:61%;width:0;animation:laRun var(--loop) linear infinite;will-change:transform}
+.la-past{position:absolute;inset-block:0;inset-inline-start:0;width:61%;overflow:hidden}
+.la-past .la-run{inset-inline-start:100%}
+.la-copy{position:absolute;inset-block:0;width:0}
+.la-c,.la-b{position:absolute;border-radius:1.5em;background:color-mix(in oklab,var(--on-deep) 9%,var(--pg));color:color-mix(in oklab,var(--on-deep) 62%,var(--pg))}
+.la-c{height:calc((100% - 4em)/6);padding-inline:1.6em 1.3em;display:flex!important;align-items:center;justify-content:space-between;gap:.6em;white-space:nowrap}
+.la-c b{font:650 1.35em/1.2 var(--fb)}
+.la-b{inset-block:0;display:grid!important;place-items:center;background:color-mix(in oklab,var(--on-deep) 4%,var(--pg))}
+.la-b b{font:650 1.3em/1 var(--fb);writing-mode:vertical-rl;rotate:180deg}
+.la-past .la-c{background:var(--on-deep);color:var(--lk,var(--pg))}
+.la-past .la-c.k1{background:color-mix(in oklab,var(--brand) 26%,var(--on-deep))}
+.la-past .la-c.k2{background:color-mix(in oklab,var(--brand) 46%,var(--on-deep))}
+.la-past .la-b{background:color-mix(in oklab,var(--on-deep) 16%,var(--pg));color:color-mix(in oklab,var(--on-deep) 86%,var(--pg))}
+.la-c i{flex:none;width:2.3em;height:2.3em;border-radius:50%;display:grid!important;place-items:center;background:var(--pg);color:var(--on-deep);animation:laTick var(--loop) var(--at) linear infinite backwards}
+.la-c i.on{animation:none}
+.la-c i svg{width:1.35em;height:1.35em}
+.la-now{position:absolute;inset-inline-start:61%;top:-2em;bottom:-2em;width:.3em;margin-inline-start:-.15em;border-radius:1em;background:var(--bright)}
+.la-now::before{content:"";position:absolute;inset-inline-start:50%;top:-.5em;width:1.3em;height:1.3em;margin-inline-start:-.65em;border-radius:50%;background:inherit}
+@keyframes laRun{to{transform:translateX(var(--len))}}
+@keyframes laTick{0%{transform:scale(0);animation-timing-function:cubic-bezier(.3,1.6,.5,1)}1.1%,97%{transform:scale(1)}97.1%,100%{transform:scale(0)}}
+@keyframes laIn{from{opacity:0;transform:translateX(7em)}}
+
+/* A preschool: a light room, a table, and blocks that become a house, a boat and a rocket. */
+.pg-login .pnl.blocks{--pg:var(--brand-soft);--pt:var(--ink)}
+.la-blocks{position:absolute;inset:0}
+.la-table{position:absolute;inset-inline:0;top:58em;bottom:0;background:var(--brand-soft2)}
+.la-set{position:absolute;inset-inline-start:53%;top:58em}
+.la-k{position:absolute;--k:color-mix(in oklab,var(--c,var(--heat4)) 86%,var(--on-deep));background:var(--k);color:var(--k);will-change:transform;animation:laDrop calc(var(--t3)*2) calc(var(--i)*60ms) cubic-bezier(.3,1.35,.5,1) both}
+.la-k.sun{--k:var(--warn)}
+.la-k.disc{border-radius:50%}.la-k.sq{border-radius:1.4em}.la-k.cube,.la-k.beam{border-radius:.9em}
+.la-k.half{border-radius:10em 10em .9em .9em}.la-k.quarter{border-radius:10em .9em .9em .9em}
+.la-k.roof,.la-k.arch{background:none}.la-k svg{display:block;width:100%;height:100%;fill:currentColor}
+@keyframes laDrop{from{opacity:0;translate:0 -16em}}
+
+/* The console: one line runs round every school's wheel and turns them all, on the ink in the colours made for a dark ground. */
+.la-fleet{position:absolute;inset-inline-start:50%;top:0}
+.la-line{position:absolute;inset-inline-start:-120em;top:0;width:240em;height:80em;overflow:visible}
+.la-line path{fill:none;stroke:var(--on-deep);stroke-width:.9;stroke-linejoin:round;stroke-dasharray:1;animation:laDraw calc(var(--t3)*5) linear both}
+.la-w{position:absolute;animation:laGrow calc(var(--t3)*1.5) var(--in) cubic-bezier(.3,1.4,.5,1) backwards,laPop var(--every) var(--at) infinite;will-change:transform}
+.la-w svg{display:block;width:100%;height:100%;animation:laTurn linear infinite;will-change:transform}
+.la-w circle{fill:var(--c)}.la-w path{fill:var(--ci)}.la-w path.d{fill:var(--cs)}
+.la-beads{animation:laFade var(--t3) calc(var(--t3)*5) var(--es) both}
+.la-bead{position:absolute;inset-inline-start:-1.25em;top:-1.25em;width:2.5em;height:2.5em;border-radius:50%;background:var(--on-deep);will-change:transform}
+@keyframes laDraw{from{stroke-dashoffset:1}}
+@keyframes laGrow{from{scale:0}}
+@keyframes laPop{0%,10%,100%{transform:none}3.5%{transform:scale(1.07)}}
+@keyframes laTurn{to{transform:rotate(1turn)}}
+@keyframes laFade{from{opacity:0}}
+
+/* Less motion: each picture as it first stands. */
+@media (prefers-reduced-motion:reduce){.pg-login .ptx,.la *{animation:none!important}.la-beads{display:none}.la-run{transform:translateX(-9em)}}
+
+/* One column: the picture is a band above the form, so the form is on the first screen. It starts under the name and fits what is left. */
+@media (max-width:900px){
+  .pg-login .pnl{height:232px;padding:20px}
+  .pg-login .ptx{display:none}
+  .la{font-size:calc((100cqh - 28px)/45)}
+  .la-fleet{top:calc(68px - 12em)}
+  .la-table,.la-set{top:calc(68px + 42em)}
+  /* three classes instead of six, so the lessons can be read */
+  .la-day{top:68px;font-size:calc((100cqh - 48px)/22.1)}
+  .la-c.low{display:none!important}
+  .la-b{bottom:auto;height:22.1em}
+  .la-now{bottom:auto;height:25.5em}
+}
+@media (min-width:600px) and (max-width:900px){.pg-login .pnl{height:300px}}
+@media (max-width:900px) and (max-height:500px){.pg-login .pnl{height:80px}.la{display:none}}
+
 /* The language picker, the form and the footer are in one column, never placed over each other: the code step with an authenticator QR is tall. */
 .pg-login .form{display:flex;flex-direction:column;gap:24px;padding:28px 56px 24px;position:relative}
+@media (max-width:380px){.pg-login .form{padding-inline:40px}}
 .pg-login .fw{width:100%;max-width:410px;margin:auto;display:flex;flex-direction:column;gap:16px}
 .pg-login .fw h1{margin:0;font:700 38px/1.1 var(--fd);letter-spacing:-.035em}
 .pg-login .fw .sub{margin:8px 0 0;font:500 15px/1.5 var(--fb);color:var(--ink2)}
 .pg-login .top{align-self:flex-end;max-width:100%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;align-items:center}
-.pg-login .lang{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;max-width:100%;padding:4px;border-radius:22px;background:var(--s2)}
+.pg-login .lang{display:inline-flex;flex-wrap:wrap;row-gap:4px;justify-content:flex-end;max-width:100%;padding:4px;border-radius:22px;background:var(--s2)}
 .pg-login .lang button{height:30px;padding:0 12px;border:0;border-radius:999px;background:none;font:700 12px var(--fb);color:var(--ink3);cursor:pointer;transition:background var(--t2) var(--es),color var(--t2) var(--es)}
 .pg-login .lang button.on{background:var(--s1);color:var(--ink);box-shadow:var(--sh1)}
 .pg-login .eye{border:0;background:none;color:var(--ink3);cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background var(--t2) var(--es),color var(--t2) var(--es)}
@@ -63,13 +115,16 @@
 @keyframes car{0%,20%{opacity:1}50%,70%{opacity:0}100%{opacity:1}}
 .pg-login .otp input{position:absolute;inset:0;opacity:0;cursor:text;font-size:15px}
 .pg-login .done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.pg-login .okt{width:64px;height:64px;border-radius:20px;background:var(--ok-s);color:var(--ok-i);display:grid;place-items:center;margin-bottom:8px}
 .pg-login .bar{height:6px;width:220px;border-radius:2px;background:var(--s2);overflow:hidden}
 .pg-login .bar b{display:block;height:100%;background:var(--brand);border-radius:2px;animation:fillw var(--t3) .2s var(--e) both}
 .pg-login .stp{display:flex;gap:6px}
 .pg-login .stp i{height:5px;width:26px;border-radius:2px;background:var(--line2);transition:background var(--t3) var(--es),width var(--t3) var(--e)}
 .pg-login .stp i.on{background:var(--brand);width:40px}
 .pg-login .foot{text-align:center;font:600 12px var(--fb);color:var(--ink3)}
-.pg-login .foot a{color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.pg-login .foot a{color:var(--ink2);text-decoration:underline;text-underline-offset:3px;padding:4px 2px;margin-inline:-2px}
+/* A link in a line of small text is easier to hit than it looks. */
+.pg-login .lnk{padding:4px 0;margin:-4px 0}
 
 .pg-login .inp{height:50px}
 /* Adding an authenticator: the QR code beside the key to type, stacked on a narrow screen. */

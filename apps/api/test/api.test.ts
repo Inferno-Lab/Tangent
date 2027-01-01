@@ -129,6 +129,17 @@ describe('sign-in', () => {
     expect(String(r.headers['content-security-policy'] ?? '')).toMatch(/frame-ancestors 'none'/);
     expect(String(r.headers['permissions-policy'] ?? '')).toMatch(/microphone=\(\)/);
   });
+
+  it('gives the sign-in page building blocks for a school of small children, and a day of lessons for every other', async () => {
+    const scene = async () => (await h.call('GET', '/v1/brand')).json.scene;
+    const { modules } = (await h.registry.query('select entitlement from schools where slug = $1', [h.slug])).rows[0].entitlement;
+    expect(await scene()).toBe('day');
+    await h.entitle({ modules: [...modules.filter((m: string) => m !== 'timetable'), 'daily'] });
+    expect(await scene()).toBe('blocks');
+    await h.entitle({ modules: [...modules, 'daily'] });
+    expect(await scene(), 'a school with its own pre-primary').toBe('day');
+    await h.entitle({ modules });
+  });
   it('needs a known school and a token', async () => {
     expect((await h.call('GET', '/v1/me', { school: 'no-such-school' })).status).toBe(404);
     expect((await h.call('GET', '/v1/me')).status).toBe(401);

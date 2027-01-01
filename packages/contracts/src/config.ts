@@ -734,6 +734,8 @@ export interface SchoolBrand {
   email?: string;
   /** The seed hue (0–359) of the school's colours, from its brand colour, so the sign-in pages wear them before anyone signs in. */
   hue: number;
+  /** The picture beside the admin's sign-in form: a day of lessons, or building blocks where small children's days are written home and there is no timetable. */
+  scene: 'day' | 'blocks';
   /** The app's full palette for each of its themes (hue.ts `hueTokens`), so the app needs no colour arithmetic. */
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
