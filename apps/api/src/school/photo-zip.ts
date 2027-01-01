@@ -66,8 +66,10 @@ export class PhotoZipService implements OnModuleInit {
     }
     await s.pool.query("update photo_imports set status = 'running' where id = $1", [imp.id]);
     const r = await this.hubs.hub.resolve('storage', s.id, s.slug);
+    // The zip holds a whole school's photos: once read it goes, each photo is kept under its own student.
+    const drop = async () => { await r.adapter.storage!.remove(r.ctx, f.storage_key); await s.pool.query('update files set deleted_at = now() where id = $1', [imp.file_id]); };
     let entries: ReturnType<typeof zipEntries>;
-    try { entries = zipEntries(await r.adapter.storage!.get(r.ctx, f.storage_key), { entry: 15 * MB }); } catch { return fail(tx('This is not a zip Tangent can read.')); }
+    try { entries = zipEntries(await r.adapter.storage!.get(r.ctx, f.storage_key), { entry: 15 * MB }); } catch { await drop(); return fail(tx('This is not a zip Tangent can read.')); }
     // Photos and PDFs: folders, hidden files and the Mac's copies are left out. Each is inflated only when its turn comes.
     const photos = entries.filter((e) => e.size && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(jpe?g|png|webp|pdf)$/i.test(e.name));
     const students = new Map((await s.pool.query<{ id: string; admission_no: string }>("select id, admission_no from students where admission_no <> ''")).rows.map((x) => [norm(x.admission_no), x.id]));
@@ -114,6 +116,7 @@ export class PhotoZipService implements OnModuleInit {
       if (++done % 20 === 0) await s.pool.query('update photo_imports set done = $2, matched = $3 where id = $1', [imp.id, done, matched]);
     }
     await s.pool.query("update photo_imports set status = 'done', done = $2, matched = $3, unmatched = $4, done_at = now() where id = $1", [imp.id, done, matched, JSON.stringify(unmatched.slice(0, 500))]);
+    await drop();
     const pdfs = photos.filter((e) => /\.pdf$/i.test(e.name)).length;
     return `${matched} of ${photos.length} ${!pdfs ? 'photos' : pdfs === photos.length ? 'documents' : 'photos and documents'} matched.`;
   }

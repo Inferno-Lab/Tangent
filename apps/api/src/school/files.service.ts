@@ -502,8 +502,8 @@ export class FilesService implements OnModuleInit {
     const f = (await t.pool.query('select * from files where id = $1 and deleted_at is null', [id])).rows[0];
     if (!f) throw notFound('That file');
     if (f.created_by !== user.id) await this.mayWrite(t, user, f.kind, f.owner_id ?? '');
-    await t.pool.query('update files set deleted_at = now() where id = $1', [id]);
+    const gone = (await t.pool.query<{ storage_key: string }>('update files set deleted_at = now() where id = $1 or owner_id = $2 returning storage_key', [id, `thumb:${id}`])).rows;
     const { s, ctx } = await this.storage(t);
-    await s.remove(ctx, f.storage_key).catch(() => undefined);
+    await Promise.all(gone.map((g) => s.remove(ctx, g.storage_key).catch(() => undefined)));
   }
 }

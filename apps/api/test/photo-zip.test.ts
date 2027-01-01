@@ -45,6 +45,7 @@ describe('photos from a zip', () => {
     const { PhotoZipService } = await import('../src/school/photo-zip.js');
     const msg = await (h.app.get(PhotoZipService) as any).run({ id: 'job_t', schoolId: school, kind: 'people.photoZip', payload: { importId: started.json[0].id }, attempts: 0 });
     expect(msg).toBe('2 of 4 photos matched.');
+    await expect(r.adapter.storage!.get(r.ctx, `schools/${h.slug}/photo_zip/fil_zip1/photos.zip`), 'a whole school’s photos do not stay in storage once read').rejects.toThrow();
     const row = (await h.call('GET', '/v1/moving-in/photos', { token: admin })).json[0];
     expect(row).toMatchObject({ status: 'done', total: 4, done: 4, matched: 2 });
     expect(row.unmatched).toEqual(['NOBODY-123', `${c.admission_no.replace(/\//g, '_')} (not a photo)`]);
@@ -91,5 +92,12 @@ describe('photos from a zip', () => {
     expect(again.thumbId).not.toBe(ok.json.thumbId);
     expect((await h.schoolSql("select count(*)::int n from files where owner_id = 'thumb:fil_ph1' and deleted_at is null"))[0].n).toBe(1);
     expect((await h.schoolSql("select count(*)::int n from files where owner_id = 'alb_x' and deleted_at is null"))[0].n).toBe(1);
+    // Removing the photo removes its small copy, which still showed it.
+    const small = (await h.schoolSql("select storage_key from files where owner_id = 'thumb:fil_ph1' and deleted_at is null"))[0].storage_key;
+    expect((await h.call('DELETE', '/v1/files/fil_ph1', { token: admin })).status).toBeLessThan(300);
+    expect((await h.schoolSql("select count(*)::int n from files where (id = 'fil_ph1' or owner_id = 'thumb:fil_ph1') and deleted_at is null"))[0].n).toBe(0);
+    const { HubService } = await import('../src/school/hub.service.js');
+    const r = await h.app.get(HubService).hub.resolve('storage', (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id, h.slug);
+    await expect(r.adapter.storage!.get(r.ctx, small)).rejects.toThrow();
   });
 });
