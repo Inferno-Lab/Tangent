@@ -417,9 +417,10 @@ await flow('console: team invite validates, then invites with a link the person 
   // The link carries the console address the server was given (Vite's on a laptop); the flow opens it on the console it tests.
   const u = new URL(link);
   await p.goto(`${CONSOLE}${u.pathname.replace(/^\/console(?=\/)/, '')}${u.search}`, { waitUntil: 'networkidle' });
+  await expectVisible(p.locator('.pnl.fleet'), 'the console’s own picture beside the form');
   await p.getByLabel('Choose a password').fill('long-enough-password');
   await p.getByLabel('The same password again').fill('long-enough-password');
-  await p.getByRole('button', { name: 'Set my password' }).click();
+  await p.keyboard.press('Enter');
   await expectVisible(p.getByText('Your password is set'), 'the password set');
 });
 
@@ -1032,6 +1033,7 @@ await flow('console: go-live reconciles the dues with the old system, and a rest
 await flow('admin: the sign-in page shows the school’s mark and its privacy notice', {}, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/login`, { waitUntil: 'networkidle' });
   const mark = p.locator('.pnl .lg').first();
+  await expectVisible(p.locator('.pnl.day'), 'a school’s picture, its timetable');
   // The crest wears the school's own colour (Sunrise Valley's brand, #1F6FB2).
   const bg = await mark.evaluate((el) => getComputedStyle(el).backgroundColor);
   if (!/rgb\(31, 111, 178\)/.test(bg)) throw new Error(`the mark should be in the school's colour, got ${bg}`);
