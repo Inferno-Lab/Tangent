@@ -198,7 +198,7 @@ class _ThreadRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final last = controller.previews[thread.id];
+    final last = controller.last(thread.id);
     final unread = controller.unreadBy[thread.id] ?? 0;
     final color = _threadColor(context, thread);
     final mine = last != null && last.senderId == controller.me;
@@ -543,7 +543,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
                       const Spacer(),
                     if (SchoolConfig.hasFeature('chat.calls') && SchoolConfig.schoolPhone.isNotEmpty) Pressable(
                       label: 'chat.call_office'.tr,
-                      onTap: () => unawaited(controller.callOffice()),
+                      onTap: () => unawaited(openContact(Uri(scheme: 'tel', path: SchoolConfig.schoolPhone))),
                       child: SizedBox(
                         width: 44,
                         height: 44,

@@ -204,7 +204,7 @@ class MoreView extends GetView<MoreController> {
             _Line(leading: _Square(t.icon, g.colour), title: t.title, line: g.name.tr, q: q, onTap: t.onTap, end: _caret(context)),
     ];
     final chat = Get.find<ChatListController>();
-    final threads = chat.threads.where((t) => has(t.title) || has(t.subtitle) || has(chat.previews[t.id]?.text ?? '')).toList();
+    final threads = chat.threads.where((t) => has(t.title) || has(t.subtitle) || has(chat.last(t.id)?.text ?? '')).toList();
     final talked = {for (final t in chat.threads) t.title.split(',').first};
     final people = s.people.where((p) => !talked.contains(p.name) && chat.mayWriteTo(p)).toList();
     String day(DateTime d) => DateFormat('EEE d MMM').format(d);
@@ -263,7 +263,7 @@ class MoreView extends GetView<MoreController> {
             _Line(
               leading: Avatar(t.title, photo: t.avatarUrl, size: 44, background: c.spectrumFor('cyan').soft, foreground: c.spectrumFor('cyan').ink),
               title: t.title,
-              line: chat.previews[t.id]?.text ?? t.subtitle,
+              line: chat.last(t.id)?.text ?? t.subtitle,
               q: q,
               onTap: () => Get.toNamed<void>(AppRoutes.chatThread.replaceFirst(':id', t.id)),
             ),

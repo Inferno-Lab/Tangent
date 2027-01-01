@@ -12,13 +12,13 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
+import 'package:tangent/core/widgets/ui/labels.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:tangent/core/utils/clock.dart';
 
 /// Threads are stored from the family's side ("Kavita Iyer, class teacher").
@@ -49,7 +49,9 @@ class ChatListController extends GetxController with Loadable, LiveListen {
   }
 
   List<ChatThread> threads = [];
-  final previews = <String, ChatMessage>{};
+
+  /// What was said in each conversation, oldest first: a conversation opens with it.
+  final said = <String, List<ChatMessage>>{};
   final unreadBy = <String, int>{};
   final unread = 0.obs;
   final query = ''.obs;
@@ -61,6 +63,8 @@ class ChatListController extends GetxController with Loadable, LiveListen {
   List<Teacher> contacts = [];
 
   String? get me => Get.find<AuthService>().user.value?.id;
+
+  ChatMessage? last(String threadId) => said[threadId]?.lastOrNull;
 
   /// The feature that lets this person start a conversation: families and students each have their own, staff start none here.
   static String? get startsWith => switch (Get.find<AuthService>().user.value?.role) {
@@ -76,8 +80,8 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     final needle = query.value.trim().toLowerCase();
     final list = [...threads]
       ..sort((a, b) {
-        final at = previews[a.id]?.sentAt;
-        final bt = previews[b.id]?.sentAt;
+        final at = last(a.id)?.sentAt;
+        final bt = last(b.id)?.sentAt;
         if (at == null || bt == null) return at == null ? 1 : -1;
         return bt.compareTo(at);
       });
@@ -87,7 +91,7 @@ class ChatListController extends GetxController with Loadable, LiveListen {
           (t) =>
               t.title.toLowerCase().contains(needle) ||
               t.subtitle.toLowerCase().contains(needle) ||
-              (previews[t.id]?.text.toLowerCase().contains(needle) ?? false),
+              (last(t.id)?.text.toLowerCase().contains(needle) ?? false),
         )
         .toList();
   }
@@ -104,15 +108,12 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     }
     final bundle = await Get.find<ChatRepository>().inbox(user.id);
     threads = [for (final t in bundle.threads) await threadForMe(t, user)];
-    previews.clear();
+    said.clear();
     unreadBy.clear();
     for (final message in bundle.messages) {
+      (said[message.threadId] ??= []).add(message);
       if (!message.read && message.senderId != user.id) {
         unreadBy[message.threadId] = (unreadBy[message.threadId] ?? 0) + 1;
-      }
-      final current = previews[message.threadId];
-      if (current == null || message.sentAt.isAfter(current.sentAt)) {
-        previews[message.threadId] = message;
       }
     }
     unread.value = unreadBy.values.fold(0, (a, b) => a + b);
@@ -128,6 +129,13 @@ class ChatListController extends GetxController with Loadable, LiveListen {
     if (userId == null) return;
     try {
       final id = await Get.find<ChatRepository>().start(userId: userId, teacher: teacher);
+      // A new one is in the list at once, so its page opens knowing who it is with.
+      if (!threads.any((t) => t.id == id)) {
+        threads = [
+          ...threads,
+          ChatThread(id: id, title: teacher.name, subtitle: subjectName(teacher.subject), participantIds: [userId, teacher.id], avatarUrl: teacher.avatarUrl, online: false),
+        ];
+      }
       unawaited(Get.toNamed<void>('/chat/$id'));
     } on AppException catch (error) {
       showProblem(error);
@@ -145,12 +153,18 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
   DateTime _saidTyping = DateTime(2000);
   List<ChatMessage> messages = [];
   ChatThread? thread;
-  String? officePhone;
 
   String? get me => Get.find<AuthService>().user.value?.id;
 
   @override
   void onInit() {
+    // The list knows who this is with and what was said.
+    final list = ifOpen<ChatListController>();
+    thread = list?.threads.where((t) => t.id == Get.parameters['id']).firstOrNull;
+    if (thread != null) {
+      messages = list!.said[thread!.id] ?? [];
+      known();
+    }
     text.addListener(() {
       draft.value = text.text;
       final id = thread?.id;
@@ -181,9 +195,8 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
     final found = (await repo.threadsFor(userId)).where((t) => t.id == id).firstOrNull;
     thread = found == null ? null : await threadForMe(found, account);
     messages = await repo.messages(id);
-    officePhone ??= (await Get.find<DirectoryRepository>().school()).phone;
     if (messages.any((m) => !m.read && m.senderId != userId)) {
-      await repo.markRead(threadId: id, userId: userId);
+      unawaited(repo.markRead(threadId: id, userId: userId).catchError((Object _) {}));
     }
   }, isEmpty: () => thread == null);
 
@@ -241,16 +254,6 @@ class ChatThreadController extends GetxController with Loadable, LiveListen {
       ToastHelper.show(mine ? 'chat.deleted' : 'chat.reported', kind: ToastKind.success);
     } on AppException catch (error) {
       showProblem(error);
-    }
-  }
-
-  Future<void> callOffice() async {
-    final phone = officePhone;
-    if (phone == null) return;
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: phone));
-    } on Exception {
-      ToastHelper.show('errors.cant_open', kind: ToastKind.error);
     }
   }
 
