@@ -2573,6 +2573,7 @@
  "New homework is due after": "नवीन होमवर्क यानंतर देय",
  "New homework is marked out of a number": "नवीन होमवर्कला गुण दिले जातात, एका आकड्यापैकी",
  "New marked homework is out of": "नवीन गुणांकित होमवर्क इतक्यापैकी",
+ "Message for {name}": "{name} साठी संदेश",
  "New message in a conversation": "संभाषणात नवीन संदेश",
  "New notice from {school}: {title}. Read it in the {app} app.": "{school} कडून नवीन नोटीस: {title}. ती {app} ॲपमध्ये वाचा.",
  "New page": "नवीन पान",

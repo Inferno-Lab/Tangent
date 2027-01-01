@@ -121,7 +121,7 @@ The family API answers the raw array (or a single object) today. When a route st
 | `rsvp` | `POST /events/:eventId/rsvp` `{ "status", "studentIds"?, "adults"? }` |
 | `ChatRepository.threadsFor` | `GET /users/:userId/threads` → thread[] |
 | `messages` | `GET /threads/:threadId/messages` → message[] |
-| `inbox` | `GET /users/:userId/threads` plus `GET /users/:userId/messages` → message[] |
+| `inbox` | `GET /users/:userId/threads` plus `GET /users/:userId/messages` → message[], oldest first; at most 1,000: each conversation's last message, then the newest of the rest |
 | `send` | `POST /threads/:threadId/messages` `{ "text", "fileIds"? }` |
 | `contacts` / `start` | `GET /contacts` → `[{ "id", "name", "subject", "subjectId", "classTeacher" }]`, the teachers a family may write to (Messages → Settings); `POST /threads` `{ "teacherId" }` → the conversation, the one already open if there is one |
 | `typing`, `markRead` | `POST /threads/:threadId/typing`, `POST /threads/:threadId/read` |

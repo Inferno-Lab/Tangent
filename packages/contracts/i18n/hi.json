@@ -1259,6 +1259,7 @@
  "New homework is due after": "नया होमवर्क कितने दिन में जमा हो",
  "New homework is marked out of a number": "नए होमवर्क पर मार्क्स मिलें",
  "New marked homework is out of": "मार्क्स वाला नया होमवर्क कुल कितने का",
+ "Message for {name}": "{name} के लिए मैसेज",
  "New message in a conversation": "बातचीत में नया मैसेज",
  "New notice": "नया नोटिस",
  "New notice from {school}: {title}. Read it in the {app} app.": "{school} का नया नोटिस: {title}। {app} ऐप में पढ़ें।",

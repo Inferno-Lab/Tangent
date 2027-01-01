@@ -409,7 +409,7 @@ export class OfficeService {
   }
 
   private threadRow(r: { id: string; subject: string; person_id: string | null; status: 'open' | 'closed'; last_at: Date; guardian: string | null; student: string | null; class_name: string | null; assigned_id: string | null; assigned: string | null; last_body: string | null; last_from: 'staff' | 'guardian' | null; unread: string }): ThreadRow {
-    return { id: r.id, subject: r.subject, personId: r.person_id, guardianName: r.guardian ?? 'A family', studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
+    return { id: r.id, subject: said(r.subject), personId: r.person_id, guardianName: r.guardian ?? tx('A family'), studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
   }
 
   /** `mine`: only the conversations assigned to this person (staff without whole-school access); null: every one. */

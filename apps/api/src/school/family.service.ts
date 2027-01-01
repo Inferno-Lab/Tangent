@@ -977,7 +977,7 @@ export class FamilyService {
     const other = (r: (typeof rows)[number]) => (w.kind === 'staff' ? r.student_user_id ?? r.g_user : r.assigned_to) ?? '';
     const faces = await this.files.faces(t, rows.map(other).filter(Boolean));
     return rows.map((r) => ({
-      id: r.id, title: w.kind === 'staff' ? r.student ?? r.guardian ?? tx('A family') : r.staff ?? tx('School office'), subtitle: r.subject,
+      id: r.id, title: w.kind === 'staff' ? r.student ?? r.guardian ?? tx('A family') : r.staff ?? tx('School office'), subtitle: said(r.subject),
       // What the other side is, so the app colours them by role rather than guessing from the subject.
       role: w.kind === 'staff' ? (r.student_user_id ? 'student' : 'parent') : r.assigned_to ? (r.role ?? 'Teacher') : 'office',
       participantIds: [w.id, ...(w.kind === 'staff' ? [r.student_user_id ?? r.g_user ?? `guardian_${r.id}`] : [r.assigned_to ?? 'school_office'])], avatarUrl: faces.get(other(r)) ?? '', online: false,
@@ -1005,7 +1005,9 @@ export class FamilyService {
   async inbox(t: TenantCtx, user: AuthedUser) {
     const w = await this.who(t, user);
     const sc = await this.threadScope(w);
-    const { rows } = await t.pool.query(`${this.msgSql} where ${sc.where} order by m.created_at, m.id limit 1000`, sc.params);
+    // A long inbox keeps the last message of every conversation, then the newest of the rest.
+    const { rows } = await t.pool.query(`select * from (${this.msgSql} where ${sc.where}
+      order by row_number() over (partition by m.thread_id order by m.created_at desc, m.id desc) > 1, m.created_at desc, m.id desc limit 1000) m order by m.created_at, m.id`, sc.params);
     return rows.map((m) => this.msgJson(m));
   }
 
@@ -1084,7 +1086,7 @@ export class FamilyService {
     if (found) return { id: found.id };
     const id = newId('thr');
     await t.pool.query('insert into threads (id, guardian_id, student_id, subject, assigned_to, student_user_id) values ($1,$2,$3,$4,$5,$6)',
-      [id, w.kind === 'guardian' ? w.guardianIds[0] : null, w.children[0] ?? null, `Message for ${teacher.name}`, teacherId, w.kind === 'student' ? w.id : null]);
+      [id, w.kind === 'guardian' ? w.guardianIds[0] : null, w.children[0] ?? null, keep('messageFor', { name: teacher.name }), teacherId, w.kind === 'student' ? w.id : null]);
     return { id };
   }
 

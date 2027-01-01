@@ -535,6 +535,22 @@ describe('chat, leave and the rest', () => {
     expect(started.status).toBe(200);
     expect((await post(parent, '/threads', { userId: me.id, teacherId: kav })).json.id).toBe(started.json.id);
   });
+  it('keeps the newest messages of a long inbox, and says what a conversation is about in the reader’s language', async () => {
+    const me = (await f(parent, '/me')).json;
+    const thread = (await post(parent, '/threads', { userId: me.id, teacherId: (await f(teacher, '/me')).json.id })).json.id;
+    await h.schoolSql(`insert into thread_messages (id, thread_id, from_kind, sender_name, body, created_at)
+      select 'msg_long_' || n, '${thread}', 'guardian', 'A parent', 'Old ' || n, now() - interval '30 days' + n * interval '1 minute' from generate_series(1, 1000) n`);
+    try {
+      expect((await post(parent, `/threads/${thread}/messages`, { senderId: me.id, text: 'The newest.' })).status).toBe(200);
+      const inbox = (await f(parent, `/users/${me.id}/messages`)).json;
+      expect(inbox.at(-1)).toMatchObject({ threadId: thread, text: 'The newest.' });
+      const about = async (lang: string) => (await h.call('GET', `/v1/f/users/${me.id}/threads`, { token: parent, headers: { 'accept-language': lang } })).json.find((x: any) => x.id === thread).subtitle;
+      expect(await about('en')).toMatch(/^Message for /);
+      expect(await about('hi')).toMatch(/[\u0900-\u097F]/);
+    } finally {
+      await h.schoolSql("delete from thread_messages where id like 'msg_long_%'");
+    }
+  });
   it('takes a leave request, shows it to the school and carries the class teacher’s answer back', async () => {
     const applied = await post(parent, '/leave', { studentId: aarav, from: '2099-02-01T00:00:00.000', to: '2099-02-02', reason: 'Family function' });
     expect(applied.status).toBe(200);
