@@ -208,6 +208,11 @@ export class FilesService implements OnModuleInit {
         if ((await t.pool.query('select 1 from threads where id = $1 and assigned_to = $2', [f.owner_id, user.id])).rowCount) return;
         throw forbidden('You do not have access to this file.');
       }
+      // A shared album is for the staff of its class too (or for everyone), as it is for the families there.
+      if (f.kind === 'gallery' && !user.permissions.includes(p!)) {
+        const album = (await t.pool.query<{ class_id: string | null }>('select class_id from gallery_albums where id = $1 and published', [f.owner_id])).rows[0];
+        if (album && (!album.class_id || (await inReach(t, user, album.class_id)))) return;
+      }
       if (p && !user.permissions.includes(p)) throw forbidden('You do not have access to this file.');
       // Many classes' cards made at once are the office's, who made them: not one class's teacher's.
       if (f.kind === 'report_card' && f.owner_id?.startsWith('batch:')) { if (!user.permissions.includes('exams.publish')) throw forbidden('You do not have access to this file.'); return; }

@@ -1143,14 +1143,16 @@ export class FamilyService {
     // Whoever adds to the gallery also sees the albums not shared yet: their classes', or every one for someone who shares them.
     const shares = w.kind === 'staff' && user.permissions.includes('gallery.publish');
     const adds = shares || (w.kind === 'staff' && user.permissions.includes('gallery.write'));
-    const scope = w.kind === 'staff' ? (adds && !shares ? await classScope(t, user) : null) : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
+    // Everyone else on the staff: what is shared with their classes and with the whole school, as families see it.
+    const reads = adds || user.permissions.includes('gallery.read');
+    const scope = w.kind === 'staff' ? (shares || (reads && !adds) ? null : await classScope(t, user)) : (await t.pool.query<{ class_id: string }>('select distinct class_id from students where id = any($1)', [w.children])).rows.map((r) => r.class_id);
     const albums = (await this.gallerySvc.albums(t, scope, adds)).filter((a) => a.published || adds);
     const cfg = await this.settings.effective(t);
     // Each album under the school's own academic year (they start in any month).
     const years = (await t.pool.query<{ label: string; s: string; e: string }>('select label, starts_on::text s, ends_on::text e from academic_years')).rows;
     const out = [];
     for (const a of albums) {
-      const photos = await this.gallerySvc.photos(t, a.id, w.kind !== 'staff');
+      const photos = await this.gallerySvc.photos(t, a.id, w.kind !== 'staff' || !reads);
       const shown = [];
       for (const p of photos) shown.push({ id: p.id, url: await this.files.url(t, user, p.id).catch(() => ''), thumbUrl: await this.files.thumbUrl(t, user, p).catch(() => ''), caption: p.name.replace(/\.[^.]+$/, ''), video: p.mime.startsWith('video/'), tagged: p.students.map((s) => s.id) });
       const day = a.createdAt.slice(0, 10);
