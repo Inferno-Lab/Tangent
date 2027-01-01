@@ -4740,6 +4740,7 @@
  "This student has no fee “{fee_title}”: import opening dues first.": "This student has no fee “{fee_title}”: import opening dues first.",
  "This student has no unpaid fee that takes concessions to reduce.": "This student has no unpaid fee that takes concessions to reduce.",
  "This student’s record is closed.": "This student’s record is closed.",
+ "This student’s records were erased, so their certificate cannot be printed again.": "This student’s records were erased, so their certificate cannot be printed again.",
  "This subject is graded, not marked: choose a grade.": "This subject is graded, not marked: choose a grade.",
  "This subject is not marked on criteria.": "This subject is not marked on criteria.",
  "This subject takes marks, not a grade.": "This subject takes marks, not a grade.",

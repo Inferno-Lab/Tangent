@@ -3525,6 +3525,7 @@
  "This can be renewed {n, plural, one {# time} other {# times}}. Please return it to the library.": "याची मुदत {n, plural, one {# वेळा} other {# वेळा}} वाढवता येते. कृपया ते ग्रंथालयात परत करा.",
  "This cannot be renewed from the app. Ask at the library desk.": "याची मुदत ॲपमधून वाढवता येत नाही. ग्रंथालयाच्या डेस्कवर विचारा.",
  "This certificate has not been issued.": "हे प्रमाणपत्र दिलेले नाही.",
+ "This student’s records were erased, so their certificate cannot be printed again.": "या विद्यार्थ्याची नोंद पुसली आहे, त्यामुळे हे प्रमाणपत्र पुन्हा प्रिंट करता येणार नाही.",
  "This certificate is no longer waiting.": "हे प्रमाणपत्र आता वाट पाहत नाही.",
  "This child already has a time with {teacher}. Cancel it to pick another.": "या मुलाची {teacher} यांच्यासोबत आधीच वेळ आहे. दुसरी निवडण्यासाठी ती रद्द करा.",
  "This child is already enrolled.": "या मुलाचा आधीच प्रवेश झाला आहे.",

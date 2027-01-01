@@ -125,6 +125,7 @@ export class Migration implements OnModuleInit {
     return this.with(id, async (pool) => {
       const r = (await pool.query<{ file_name: string; content: string }>('select file_name, content from import_uploads where id = $1', [uploadId])).rows[0];
       if (!r) throw notFound('That file');
+      if (!r.content) throw new ApiError('conflict', 'This file is gone: it was cleared when past students were erased.');
       return { fileName: r.file_name, content: r.content };
     });
   }

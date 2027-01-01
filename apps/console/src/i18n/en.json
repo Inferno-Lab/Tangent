@@ -622,6 +622,7 @@
  "console.health_page.done": "Done",
  "console.health_page.each_school_s_api_answers": "Each school’s API answers a heartbeat every minute. Slow or silent ones float to the top.",
  "console.health_page.erase_leavers": "Erase leavers",
+  "console.health_page.erase_again": "Clear what was left of erased leavers",
  "console.health_page.errors": "Errors",
  "console.health_page.every_school": "Every school",
  "console.health_page.failed": "Failed",

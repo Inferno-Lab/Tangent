@@ -2260,6 +2260,7 @@
  "This can be renewed {n, plural, one {# time} other {# times}}. Please return it to the library.": "इसे {n, plural, one {# बार} other {# बार}} रिन्यू कर सकते हैं। अब लाइब्रेरी में वापस कर दें।",
  "This cannot be renewed from the app. Ask at the library desk.": "यह ऐप से रिन्यू नहीं हो सकता। लाइब्रेरी डेस्क पर पूछें।",
  "This certificate has not been issued.": "यह सर्टिफ़िकेट दिया नहीं गया है।",
+ "This student’s records were erased, so their certificate cannot be printed again.": "इस स्टूडेंट का रिकॉर्ड मिटा दिया गया है, इसलिए यह सर्टिफ़िकेट दोबारा प्रिंट नहीं हो सकता।",
  "This certificate is no longer waiting.": "यह सर्टिफ़िकेट अब बाकी नहीं है।",
  "This child already has a time with {teacher}. Cancel it to pick another.": "इस बच्चे का {teacher} के साथ समय पहले से बुक है। दूसरा चुनने के लिए उसे रद्द करें।",
  "This child is already enrolled.": "इस बच्चे का एडमिशन पहले ही हो चुका है।",

@@ -1,9 +1,10 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { roundToCurrency, schoolToday, type LeaverInput, type LeavingDetails, type NewYearInput, type PromotionInput, type PromotionPreview, type YearView, tx } from '@tangent/contracts';
-import { newId, type Job } from '@tangent/db';
+import { newId } from '@tangent/db';
 import { ApiError, notFound } from '@tangent/nest-kit';
 import type { TenantCtx } from '../tenancy/tenant.js';
 import { returnDeposits, takeBackDeposits } from './billing.js';
+import { eraseJob } from './erasure.js';
 import { HubService } from './hub.service.js';
 import { AuditService, SettingsService } from './support.js';
 import { copyTopics } from './syllabus.service.js';
@@ -27,7 +28,8 @@ export class YearService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.hubs.handle('retention.erase', (job) => this.eraseJob(job));
+    this.hubs.handle('retention.erase', (job) => eraseJob(this.hubs, job));
+    this.hubs.handle('retention.again', (job) => eraseJob(this.hubs, job, true));
   }
 
   async view(t: TenantCtx): Promise<YearView> {
@@ -212,35 +214,6 @@ export class YearService implements OnModuleInit {
   async rejoin(t: TenantCtx, user: User, studentId: string): Promise<void> {
     await putBack(t.pool, studentId);
     await this.audit.record(t, { actorId: user.id, actorName: user.name, action: 'student.rejoined', entity: 'student', entityId: studentId });
-  }
-
-  /**
-   * Erases leavers past the retention period (queued by the console after two people approved). Money records stay, as the law
-   * asks, under "Erased student"; everything that names or pictures the child goes.
-   */
-  private async eraseJob(job: Job): Promise<string> {
-    const s = await this.hubs.schoolPool(job.schoolId ?? '');
-    if (!s) return 'School not found.';
-    const months = Number((await s.pool.query<{ value: number }>("select value from settings where key = 'privacy.retentionMonths'")).rows[0]?.value ?? 36);
-    const ids = (await s.pool.query<{ id: string }>("select id from students where status = 'left' and erased_at is null and left_on + make_interval(months => $1) <= $2::date", [months, schoolToday()])).rows.map((r) => r.id);
-    if (!ids.length) return 'Nobody is past the retention period.';
-    const files = (await s.pool.query<{ storage_key: string }>("select storage_key from files where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)) or (kind in ('observation_photo','health_photo') and owner_id = any($1)) or (kind = 'daily_photo' and id in (select jsonb_array_elements_text(file_ids) from daily_reports where student_id = any($1))))", [ids])).rows;
-    const store = await this.hubs.hub.resolve('storage', s.id, s.slug).catch(() => null);
-    for (const f of files) await store?.adapter.storage?.remove(store.ctx, f.storage_key).catch(() => undefined);
-    await s.pool.query("update files set deleted_at = now() where deleted_at is null and ((kind in ('student_photo','student_document') and owner_id = any($1)) or (kind = 'homework_submission' and split_part(owner_id, ':', 2) = any($1)) or (kind in ('observation_photo','health_photo') and owner_id = any($1)) or (kind = 'daily_photo' and id in (select jsonb_array_elements_text(file_ids) from daily_reports where student_id = any($1))))", [ids]);
-    await s.pool.query('delete from gallery_tags where student_id = any($1)', [ids]);
-    await s.pool.query('delete from transport_assignments where student_id = any($1)', [ids]);
-    // The child's own days, health and progress go whole; a concern still open is the school's to finish first.
-    for (const table of ['daily_reports', 'progress_cards', 'progress_notes', 'health_notes', 'health_medicines', 'health_accidents', 'health_checkups', 'daycare_bookings', 'daycare_days']) await s.pool.query(`delete from ${table} where student_id = any($1)`, [ids]);
-    await s.pool.query("delete from concerns where student_id = any($1) and status = 'closed'", [ids]);
-    // Guardians who have no other child at the school go too.
-    await s.pool.query('delete from student_guardians where student_id = any($1)', [ids]);
-    await s.pool.query("update files set deleted_at = now() where kind = 'guardian_photo' and deleted_at is null and owner_id in (select g.user_id from guardians g where not exists (select 1 from student_guardians sg where sg.guardian_id = g.id))");
-    await s.pool.query('delete from guardians g where not exists (select 1 from student_guardians sg where sg.guardian_id = g.id)');
-    await s.pool.query(
-      "update students set name = 'Erased student', dob = '2000-01-01', blood_group = null, house = null, avatar_url = null, address = null, user_id = null, erased_at = now() where id = any($1)", [ids]);
-    await s.pool.query("insert into audit_log (id, actor_name, action, entity, detail) values ($1, 'Tangent', 'retention.erased', 'student', $2)", [newId('aud'), JSON.stringify({ count: ids.length, months })]);
-    return `Erased ${ids.length} leavers past ${months} months.`;
   }
 }
 
