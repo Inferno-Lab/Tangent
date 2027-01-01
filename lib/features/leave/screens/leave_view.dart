@@ -420,12 +420,12 @@ class _RangeCalendar extends StatelessWidget {
     final e = controller.end.value;
     final today = controller.today;
     final first = DateTime(month.year, month.month);
-    final lead = first.weekday - 1;
+    final lead = SchoolConfig.dayOfWeek(first);
     final count = DateUtils.getDaysInMonth(month.year, month.month);
     var cells = lead + count;
     // Explaining an absence: weeks after this one hold nothing pickable.
     if (controller.mode.value == 1 && month.year == today.year && month.month == today.month) {
-      cells = lead + today.day + (7 - today.weekday);
+      cells = lead + today.day + 6 - SchoolConfig.dayOfWeek(today);
       cells = cells > lead + count ? lead + count : cells;
     }
     final rows = (cells / 7).ceil();

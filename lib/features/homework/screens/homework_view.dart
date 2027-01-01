@@ -156,9 +156,9 @@ class HomeworkView extends GetView<HomeworkController> {
           ? 'time.today_cap'
           : d == 1
           ? 'homework.tomorrow'
-          : d <= 7 - Clock.now().weekday
+          : d <= 6 - SchoolConfig.dayOfWeek(Clock.now())
           ? 'homework.this_week'
-          : d <= 14 - Clock.now().weekday
+          : d <= 13 - SchoolConfig.dayOfWeek(Clock.now())
           ? 'homework.next_week'
           : 'homework.later';
       buckets.putIfAbsent(key.tr, () => []).add(hw);

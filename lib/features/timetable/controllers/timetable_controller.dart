@@ -58,7 +58,9 @@ class TimetableController extends GetxController with Loadable {
     final today = DateTime(now.year, now.month, now.day);
     final key = keys[index];
     const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-    if (week.contains(key) && SchoolConfig.cycleKey(today) == null) return today.subtract(Duration(days: now.weekday - 1)).add(Duration(days: week.indexOf(key)));
+    if (week.contains(key) && SchoolConfig.cycleKey(today) == null) {
+      return DateTime(now.year, now.month, now.day - SchoolConfig.dayOfWeek(now) + (week.indexOf(key) + 1 - SchoolConfig.weekStarts) % 7);
+    }
     for (var d = 0; d < 21; d++) {
       final date = today.add(Duration(days: d));
       if (weekdayKey(date) == key) return date;

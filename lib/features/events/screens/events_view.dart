@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/calendar.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
@@ -255,7 +257,7 @@ class _MonthSheetState extends State<_MonthSheet> {
   Widget build(BuildContext context) {
     final c = context.app;
     final events = widget.controller.items;
-    final lead = _month.weekday - 1;
+    final lead = SchoolConfig.dayOfWeek(_month);
     final count = DateUtils.getDaysInMonth(_month.year, _month.month);
     final rows = ((lead + count) / 7).ceil();
     final today = DateUtils.dateOnly(Clock.now());
@@ -283,6 +285,7 @@ class _MonthSheetState extends State<_MonthSheet> {
             ],
           ),
           const SizedBox(height: 8),
+          Row(children: [for (final w in Formatters.weekdayLetters()) Expanded(child: Text(w, textAlign: TextAlign.center, style: AppText.o(color: c.ink3)))]),
           for (var r = 0; r < rows; r++)
             Row(
               children: [

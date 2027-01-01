@@ -106,6 +106,12 @@ void main() {
     expect(_hits(_ui, RegExp(r'(?:AppText\.\w+|copyWith)\([^()]*AppColors\.(?:ok|bad|late)\b')), isEmpty, reason: 'use c.okText, c.lateText or c.badText');
   });
 
+  // Every calendar once started on Monday, whatever day the school had chosen (calendar.weekStarts).
+  test('a week starts on the school’s own day', () {
+    final all = Directory('lib').listSync(recursive: true).whereType<File>().map((f) => f.path.replaceAll(r'\', '/')).where((p) => p.endsWith('.dart') && !p.endsWith('/school_config.dart'));
+    expect(_hits(all, RegExp(r'\.weekday\s*-\s*1(?!\])|\d\s*-\s*[\w.()]+\.weekday')), isEmpty, reason: 'use SchoolConfig.dayOfWeek(day): how far into the school’s week it is');
+  });
+
   test('dates are in the person’s language, machine dates are not', () {
     // AppLocale.apply sets the language of every DateFormat; a language passed by hand throws on one intl does not know.
     expect(_hits(features, RegExp(r"DateFormat\('(?!yyyy-MM-dd)[^']*',|DateFormat\.\w+\([^)]")), isEmpty, reason: 'leave the locale out');

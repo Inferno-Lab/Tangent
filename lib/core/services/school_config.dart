@@ -229,6 +229,9 @@ abstract final class SchoolConfig {
     return i < 0 ? DateTime.monday : i + 1;
   }
 
+  /// How far into the school's week a day is, 0 on its first: also the blanks before a month's first day.
+  static int dayOfWeek(DateTime d) => (d.weekday - weekStarts) % 7;
+
   /// Grades from the lowest percentage that earns each, highest first.
   static List<(String, double)> get gradingScale => [
     for (final g in _list('grading.scale')) ('${g['grade']}', (g['minPct'] as num).toDouble()),

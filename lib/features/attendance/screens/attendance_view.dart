@@ -424,7 +424,7 @@ class _Calendar extends StatelessWidget {
     final month = controller.focused.value;
     final first = DateTime(month.year, month.month);
     final daysIn = DateTime(month.year, month.month + 1, 0).day;
-    final lead = first.weekday - 1;
+    final lead = SchoolConfig.dayOfWeek(first);
     final today = Clock.now().dateOnly;
     final cells = lead + daysIn;
     final rows = (cells / 7).ceil();
