@@ -67,6 +67,11 @@ describe('who is signed in', () => {
     expect((await h.call('GET', '/v1/config', { token: parent })).status).toBe(200);
     expect((await h.call('GET', '/v1/dashboard', { token: admin })).status).toBe(200);
   });
+  it('gives the app the school’s own year, whichever month it starts in', async () => {
+    const [year] = await h.schoolSql('select label from academic_years where current');
+    expect(year.label).toBeTruthy();
+    expect((await h.call('GET', '/v1/config', { token: parent })).json.year).toBe(year.label);
+  });
   it('names the school’s own fields in the reader’s language', async () => {
     const fields = (await h.call('GET', '/v1/settings', { token: admin })).json.values['fields.custom'];
     const shown = fields.student.map((x: { key: string }) => x.key === 'social_category' ? { ...x, app: true } : x);

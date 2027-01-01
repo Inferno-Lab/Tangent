@@ -211,7 +211,7 @@ class _IdBadgeState extends State<IdBadge> with TickerProviderStateMixin {
           children: [
             Expanded(
               child: Text(
-                front ? '${'profile.year'.tr} ${widget.year}' : 'profile.if_found'.tr,
+                !front ? 'profile.if_found'.tr : widget.year.isEmpty ? '' : '${'profile.year'.tr} ${widget.year}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.capB(color: on.withValues(alpha: .84)),

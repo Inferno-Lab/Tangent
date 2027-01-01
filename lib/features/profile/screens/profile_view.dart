@@ -5,10 +5,10 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
-import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -86,9 +86,6 @@ class ProfileView extends GetView<ProfileController> {
   Widget _card(BuildContext context, UserRole? role, AppUser? user) {
     final student = controller.student;
     final teacher = controller.teacher;
-    final now = Clock.now();
-    final start = now.month >= 6 ? now.year : now.year - 1;
-    final year = '$start–${(start + 1) % 100}';
     if (student != null) {
       final family = [for (final k in Get.find<DashboardController>().snapshot?.children ?? const <ChildToday>[]) k.student.name];
       final id = student.admissionNo.isNotEmpty ? student.admissionNo : '${(controller.schoolClass?.label ?? '').replaceAll(' ', '')}-${student.rollNo}';
@@ -99,7 +96,7 @@ class ProfileView extends GetView<ProfileController> {
         name: student.name,
         line: [if (controller.schoolClass != null) classLine(controller.schoolClass!.label), 'fees.roll'.trp({'n': student.rollNo})].join(' · '),
         fields: [('profile.id_number'.tr, id), ('profile.blood'.tr, student.bloodGroup), ('profile.house'.tr, student.house)],
-        year: year,
+        year: SchoolConfig.schoolYear,
         code: controller.pickupCode ?? id,
         codeTitle: controller.pickupCode == null ? 'profile.id_number'.tr : 'profile.pickup_code'.tr,
         back: [
@@ -133,7 +130,7 @@ class ProfileView extends GetView<ProfileController> {
         since,
         ('profile.phone'.tr, t.phone),
       ],
-      year: year,
+      year: SchoolConfig.schoolYear,
       code: '',
       codeTitle: '',
       back: [

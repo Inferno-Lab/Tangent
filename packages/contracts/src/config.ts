@@ -776,6 +776,8 @@ export interface EffectiveConfig {
   timetable?: { keys: string[]; dates: Record<string, string> | null };
   /** The dates from two weeks back to two months ahead the school is closed for students: its week's rules, holidays, staff days (the apps' config only). */
   closed?: string[];
+  /** The school's current year as it writes it ("2026-27"), which may start in any month; empty before it has one (the apps' config only). */
+  year?: string;
   /** The school's own subjects, by the key the app's routes use (the id without `sub_`): their names as the school writes them. */
   subjects?: Record<string, string>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };

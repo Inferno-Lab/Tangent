@@ -157,6 +157,9 @@ abstract final class SchoolConfig {
   static String get schoolPhone => '${(_json['school'] as Map?)?['phone'] ?? ''}';
   static String get schoolEmail => '${(_json['school'] as Map?)?['email'] ?? ''}';
 
+  /// The school's current year as it writes it ("2026–27"), which may start in any month; empty before it has one.
+  static String get schoolYear => '${_json['year'] ?? ''}'.replaceAll('-', '–');
+
   static String get privacyNotice => '${(_json['privacy'] as Map?)?['notice'] ?? ''}';
   static String get privacyOfficer => '${(_json['privacy'] as Map?)?['officerName'] ?? ''}';
   static String get privacyOfficerEmail => '${(_json['privacy'] as Map?)?['officerEmail'] ?? ''}';

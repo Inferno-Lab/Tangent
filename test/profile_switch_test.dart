@@ -1,9 +1,12 @@
 @Tags(['school'])
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:tangent/features/profile/controllers/profile_controller.dart';
@@ -12,7 +15,7 @@ import 'package:tangent/features/profile/screens/profile_view.dart';
 
 import 'support/harness.dart';
 
-/// Switching a child on Profile keeps the card and everything under it where it is: the account rows once jumped up for
+/// The ID card says the school's own year whichever month it starts in, and switching a child on Profile keeps the card and everything under it where it is: the account rows once jumped up for
 /// a moment into the card's place while the next child loaded.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +56,24 @@ void main() {
     }
     expect(find.byType(IdBadge), findsOneWidget);
     expect(tester.getTopLeft(find.text('Your account')).dy, before);
+    await settle(tester);
+  });
+
+  testWidgets('the card is good for the school’s own year, whatever month it is', (tester) async {
+    await real(tester, () => signIn(UserRole.parent));
+    final year = '${((await real(tester, () => Get.find<RemoteDataSource>().get('/v1/config'))) as Map)['year']}';
+    expect(year, isNotEmpty);
+    final dash = await put(tester, DashboardController.new);
+    await real(tester, dash.load);
+    final profile = await put(tester, ProfileController.new);
+    await real(tester, profile.load);
+    addTearDown(() => Clock.source = DateTime.now);
+    for (final month in [3, 4, 5, 6, 12]) {
+      Clock.source = () => DateTime(DateTime.now().year, month, 10);
+      await tester.pumpWidget(testApp(home: ProfileView(key: UniqueKey())));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<IdBadge>(find.byType(IdBadge)).year, year.replaceAll('-', '–'), reason: 'in month $month');
+    }
     await settle(tester);
   });
 }
