@@ -30,6 +30,7 @@ class ClassProgressView extends GetView<ClassProgressController> {
         const Rise(child: PageTitle('progress.class_title', subtitle: 'progress.class_subtitle')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([ClassesToCome(controller.chips), const SizedBox(height: 12), const ChildrenToCome(8, end: SkeletonBox.stamp(44))]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.progress,

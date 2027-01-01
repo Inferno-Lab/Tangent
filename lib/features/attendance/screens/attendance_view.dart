@@ -69,7 +69,7 @@ class AttendanceView extends GetView<AttendanceController> {
         onRefresh: controller.load,
         children: [
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([_Body(controller: controller, waiting: true)]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -105,9 +105,12 @@ class _MonthArrow extends StatelessWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.controller});
+  const _Body({required this.controller, this.waiting = false});
 
   final AttendanceController controller;
+
+  /// The month as the calendar has it, the child's marks still to come.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +119,7 @@ class _Body extends StatelessWidget {
     final now = Clock.now();
     final thisMonth = controller.focused.value.month == now.month && controller.focused.value.year == now.year;
     final marked = controller.monthDays;
+    final begun = !thisMonth || List.generate(now.day, (i) => DateTime(now.year, now.month, i + 1)).any((d) => !isClosedDay(d));
     final problems =
         marked.where((d) => d.status == AttendanceStatus.absent || d.status == AttendanceStatus.lateArrival).toList()
           ..sort((a, b) => b.date.compareTo(a.date));
@@ -128,11 +132,15 @@ class _Body extends StatelessWidget {
             children: [
               Expanded(
                 // Nothing marked yet this month (its first school day) is not 0%: a dash until there is a day to count.
-                child: s.present + s.absent + s.lateCount == 0
-                    ? const BigNumber(value: '–', size: 68)
+                child: waiting && begun
+                    ? SkeletonText(context.type.dx, 132)
+                    : s.marked == 0
+                    ? const BigNumber(value: '—', size: 68)
                     : BigNumber(value: '${s.percent.round()}', unit: '%', size: 68),
               ),
-              if (thisMonth && controller.streak > 0)
+              if (waiting && thisMonth)
+                const Padding(padding: EdgeInsets.only(bottom: 6), child: SkeletonBox(width: 128, height: 36, radius: AppRadius.pill))
+              else if (thisMonth && controller.streak > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Chip2(
@@ -148,16 +156,18 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 10),
         Rise(
           index: 1,
-          child: Text(
-            (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trn(controller.holidays, {
-                  'p': '${s.present}',
-                  'a': '${s.absent}',
-                  'l': '${s.lateCount}',
-                  'h': '${controller.holidays}',
-                }) +
-                (thisMonth ? ' ${'attendance.so_far'.tr}' : ''),
-            style: context.type.s,
-          ),
+          child: waiting
+              ? SkeletonText(context.type.s, .8)
+              : Text(
+                  (SchoolConfig.marksLate || s.lateCount > 0 ? 'attendance.summary_late' : 'attendance.summary_line').trn(controller.holidays, {
+                        'p': '${s.present}',
+                        'a': '${s.absent}',
+                        'l': '${s.lateCount}',
+                        'h': '${controller.holidays}',
+                      }) +
+                      (thisMonth ? ' ${'attendance.so_far'.tr}' : ''),
+                  style: context.type.s,
+                ),
         ),
         const SizedBox(height: 16),
         Rise(index: 2, child: _Calendar(controller: controller)),
@@ -188,12 +198,32 @@ class _Body extends StatelessWidget {
             ],
           ),
         ),
-        if (controller.standing case final st? when st.workingDays > 0) ...[
+        if (waiting) ...[
+          const SizedBox(height: 16),
+          EduCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [Expanded(child: Text('attendance.this_year'.tr, style: context.type.t)), SkeletonText(context.type.t, 52)]),
+                for (var i = 0; i < 2; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(children: [Expanded(child: SkeletonText(context.type.s, .3)), SkeletonText(context.type.s, 104)]),
+                  ),
+                const SizedBox(height: 8),
+                SkeletonText(context.type.cap, .8),
+              ],
+            ),
+          ),
+        ] else if (controller.standing case final st? when st.workingDays > 0) ...[
           const SizedBox(height: 16),
           Rise(index: 4, child: _YearCard(standing: st, controller: controller)),
         ],
         const SizedBox(height: 16),
-        if (problems.isEmpty)
+        if (waiting)
+          EduCard(child: SkeletonRow([context.type.t], lead: const SkeletonBox.round(24), padding: const EdgeInsets.all(16)))
+        else if (problems.isEmpty)
           EduCard(
             padding: const EdgeInsets.all(16),
             child: Row(

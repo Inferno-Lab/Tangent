@@ -14,6 +14,7 @@ import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/school_life.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/school_life_repository.dart';
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 SchoolLifeRepository get _repo => Get.find<SchoolLifeRepository>();
 
@@ -133,6 +134,9 @@ class TeacherDiaryController extends GetxController with Loadable {
   final busy = false.obs;
 
   DiaryClass? get current => classes.firstWhereOrNull((c) => c.id == classId.value);
+
+  /// The chips to pick a class with, before this page's own answer is here: Home has asked already.
+  List<double> get chips => ifOpen<TeacherHomeController>()?.classChips ?? const [];
 
   @override
   Future<void> load() => run(() async {
@@ -280,7 +284,7 @@ class InviteController extends GetxController with Loadable {
     final r = await _repo.invites();
     invites = r.invites;
     purposes = r.purposes;
-  });
+  }, isEmpty: () => invites.isEmpty);
 
   Future<bool> invite({required String name, required String phone, required String purpose, required DateTime on}) async {
     busy.value = true;
@@ -308,7 +312,7 @@ class CertificatesController extends GetxController with Loadable {
   Future<void> load() => run(() async {
     view.value = await _repo.certificates();
     await _nameChildren(names);
-  });
+  }, isEmpty: () => view.value?.certificates.isEmpty ?? true);
 
   Future<bool> request({required String type, required String studentId, String purpose = '', bool duplicate = false, Map<String, dynamic>? leaving}) async {
     busy.value = true;

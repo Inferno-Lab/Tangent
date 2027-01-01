@@ -10,6 +10,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/utils/pick_photos.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/early_years.dart';
 import 'package:tangent/data/models/school_life.dart' show Named, ShownFile;
@@ -263,6 +264,53 @@ class LinesList extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// A [LinesList] of [count] lines to come.
+class LinesToCome extends StatelessWidget {
+  const LinesToCome(this.count, {super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < count; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(flex: 2, child: SkeletonText(context.type.cap, i.isEven ? .5 : .7)),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: SkeletonText(context.type.s, i.isEven ? .7 : .5)),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+/// A card of [count] children to come, each a [ChildRow]; [end] is what stands at the end of a row.
+class ChildrenToCome extends StatelessWidget {
+  const ChildrenToCome(this.count, {this.end, super.key});
+
+  final int count;
+  final Widget? end;
+
+  @override
+  Widget build(BuildContext context) =>
+      SkeletonRows(count, (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, lead: const SkeletonBox.round(40), end: end));
+}
+
+/// The classes to pick from to come: only for a teacher of more than one, as [ClassChips] shows them.
+class ClassesToCome extends StatelessWidget {
+  const ClassesToCome(this.chips, {super.key});
+
+  final List<double> chips;
+
+  @override
+  Widget build(BuildContext context) =>
+      chips.isEmpty ? const SizedBox(height: 12) : Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: SkeletonChips(chips));
 }
 
 /// The picture a child knows a level by.

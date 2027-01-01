@@ -10,6 +10,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
@@ -25,6 +26,7 @@ import 'package:tangent/features/profile/widgets/id_card.dart';
 import 'package:tangent/features/profile/widgets/photo_button.dart';
 import 'package:tangent/features/profile/widgets/profile_sections.dart';
 import 'package:tangent/features/settings/screens/settings_view.dart' show signOut;
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 /// Profile as the approved canvas: who you are, your children (a parent), the school ID card on the page, a few figures,
 /// your account and the app, then signing out. The card and the figures keep their size while a child is switched, so
@@ -51,7 +53,18 @@ class ProfileView extends GetView<ProfileController> {
         children: [
           _Header(user: user, controller: controller),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              if (role == UserRole.parent) const _ChildPicker(),
+              const SizedBox(height: 16),
+              const IdBadgeToCome(),
+              if (role != UserRole.driver) role == UserRole.teacher ? const TeacherFigures() : const ChildFigures(),
+              if (role == UserRole.student) ...[
+                SectionLabel('profile.guardian_title'.tr),
+                EduCard(child: SkeletonRow([context.type.ts, context.type.cap], lead: const SkeletonBox.round(32))),
+              ],
+              if (role == UserRole.parent && SchoolConfig.hasFeature('people.corrections')) CorrectionLink(controller: controller),
+              if (user != null) AccountCard(onSignOut: () {}),
+            ]),
             state: view,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -159,15 +172,20 @@ class _Header extends StatelessWidget {
     final u = user;
     if (u == null) return const SizedBox.shrink();
     final role = u.role;
-    final teacher = controller.teacher;
-    final kids = Get.find<DashboardController>().snapshot?.children ?? const <ChildToday>[];
+    // What Home already knows of them, until this page's own answer is in.
+    final home = ifOpen<DashboardController>()?.snapshot;
+    final teacher = controller.teacher ?? ifOpen<TeacherHomeController>()?.teacher;
+    final schoolClass = controller.schoolClass ?? home?.schoolClass;
+    final kids = home?.children ?? const <ChildToday>[];
     final line = switch (role) {
+      UserRole.teacher when teacher == null && controller.isLoading => null,
+      UserRole.student when schoolClass == null && controller.isLoading => null,
       UserRole.parent => kids.isEmpty
           ? 'profile.parent'.tr
           : 'profile.parent_of'.trp({'names': kids.map((k) => k.student.name.split(' ').first).join(', ')}),
       UserRole.teacher => (teacher?.subject ?? '').isEmpty ? 'profile.teacher'.tr : 'profile.teacher_of'.trp({'subject': subjectName(teacher!.subject)}),
       UserRole.driver => 'transport.driver'.tr,
-      _ => controller.schoolClass == null ? '' : classLine(controller.schoolClass!.label),
+      _ => schoolClass == null ? '' : classLine(schoolClass.label),
     };
     return Row(
       children: [
@@ -188,7 +206,10 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(u.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.h2),
-              if (line.isNotEmpty) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.s.copyWith(color: c.ink3)),
+              if (line == null)
+                Sweep(child: SkeletonText(context.type.s, 120))
+              else if (line.isNotEmpty)
+                Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.s.copyWith(color: c.ink3)),
             ],
           ),
         ),

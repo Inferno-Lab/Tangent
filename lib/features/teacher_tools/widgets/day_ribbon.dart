@@ -9,6 +9,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 
@@ -34,10 +35,9 @@ class DayRibbon extends StatefulWidget {
   State<DayRibbon> createState() => _DayRibbonState();
 }
 
-class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMixin {
+class _DayRibbonState extends State<DayRibbon> {
   static const _perMinute = 2.4;
   static const _lead = 24.0;
-  late final _drop = AnimationController(vsync: this, duration: AppMotion.celebrate);
   final _scroll = ScrollController();
 
   int get _start => minutesOf(widget.periods.first.start) - 10;
@@ -47,7 +47,6 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    _drop.forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
       final now = nowMinutes().clamp(_start, _end);
@@ -58,7 +57,6 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
-    _drop.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -70,7 +68,6 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
     final now = nowMinutes();
     final total = _x(_end) + _lead;
     final col = widget.height - 46;
-    final still = context.reduceMotion;
     // The gaps between a teacher's lessons are free time; the school's breaks keep their own names.
     final blocks = <(int, int, PeriodSlot?)>[];
     for (final (i, p) in widget.periods.indexed) {
@@ -90,46 +87,39 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
         child: SizedBox(
           width: total,
           height: widget.height,
-          child: AnimatedBuilder(
-            animation: _drop,
-            builder: (context, _) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (final (i, (a, b, p)) in blocks.indexed)
-                  Positioned(
-                    left: _x(a) + 2,
-                    top: 0,
-                    width: math.max(8, (b - a) * _perMinute - 4),
-                    height: col,
-                    child: FractionalTranslation(
-                      // Each column drops in from above, a beat after the one before.
-                      translation: Offset(0, still ? 0 : -1.04 * (1 - Interval(math.min(.5, i * .07), math.min(1, .5 + i * .07), curve: kEase).transform(_drop.value))),
-                      child: p != null && p.kind == PeriodKind.klass ? _lesson(context, p, now, widget.colourOf?.call(p) ?? pigment) : _gap(context, p),
-                    ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final (a, b, p) in blocks)
+                Positioned(
+                  left: _x(a) + 2,
+                  top: 0,
+                  width: math.max(8, (b - a) * _perMinute - 4),
+                  height: col,
+                  child: p != null && p.kind == PeriodKind.klass ? _lesson(context, p, now, widget.colourOf?.call(p) ?? pigment) : _gap(context, p),
+                ),
+              if (now >= _start && now <= _end) ...[
+                Positioned(
+                  left: _x(now) - 1,
+                  top: 0,
+                  width: 2,
+                  height: col + 8,
+                  child: DecoratedBox(decoration: BoxDecoration(color: c.bright)),
+                ),
+                Positioned(
+                  left: _x(now) - 28,
+                  top: col - 10,
+                  width: 56,
+                  height: 24,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: c.bright, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                    child: Center(child: Text(clockOf(now), style: AppText.mono(color: c.onBright, height: 1))),
                   ),
-                if (now >= _start && now <= _end) ...[
-                  Positioned(
-                    left: _x(now) - 1,
-                    top: 0,
-                    width: 2,
-                    height: col + 8,
-                    child: DecoratedBox(decoration: BoxDecoration(color: c.bright)),
-                  ),
-                  Positioned(
-                    left: _x(now) - 28,
-                    top: col - 10,
-                    width: 56,
-                    height: 24,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: c.bright, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                      child: Center(child: Text(clockOf(now), style: AppText.mono(color: c.onBright, height: 1))),
-                    ),
-                  ),
-                ],
-                for (var h = (_start ~/ 60) + 1; h * 60 <= _end; h++)
-                  Positioned(left: _x(h * 60) + 4, top: col + 22, child: Text(clockOf(h * 60), style: AppText.mono(color: c.ink3))),
+                ),
               ],
-            ),
+              for (var h = (_start ~/ 60) + 1; h * 60 <= _end; h++)
+                Positioned(left: _x(h * 60) + 4, top: col + 22, child: Text(clockOf(h * 60), style: AppText.mono(color: c.ink3))),
+            ],
           ),
         ),
       ),
@@ -202,6 +192,32 @@ class _DayRibbonState extends State<DayRibbon> with SingleTickerProviderStateMix
       ),
     );
   }
+}
+
+/// The ribbon while Home loads: lessons and a break hanging from the top edge, in the ribbon's room.
+class DayRibbonToCome extends StatelessWidget {
+  const DayRibbonToCome({required this.height, super.key});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: SkeletonShelf(gap: 4, [
+      const SizedBox(width: 16),
+      for (final (i, w) in const [92.0, 92.0, 44.0, 92.0, 92.0].indexed)
+        SizedBox(
+          width: w,
+          child: SkeletonBlock(
+            height: height - 46,
+            radius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.panel)),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+            align: MainAxisAlignment.end,
+            [if (i != 2) ...[SkeletonText(AppText.h3(), .7), SkeletonText(AppText.capB(), .5), const SizedBox(height: 4), SkeletonText(AppText.mono(), .9)]],
+          ),
+        ),
+    ]),
+  );
 }
 
 /// Diagonal hatching for free time and breaks.

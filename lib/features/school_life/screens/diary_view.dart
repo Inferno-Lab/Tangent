@@ -59,6 +59,15 @@ class _EntryCard extends StatelessWidget {
   }
 }
 
+/// An [_EntryCard]'s inside, to come, with the button a family says it has [read] it by.
+List<Widget> _entry(BuildContext context, int i, {bool read = false}) => [
+  Row(children: [Expanded(child: SkeletonText(context.type.capB, i.isEven ? .5 : .65)), if (read) const SkeletonBox.button(88)]),
+  const SizedBox(height: 6),
+  SkeletonText(context.type.b, i.isEven ? .8 : .6),
+  const SizedBox(height: 6),
+  SkeletonText(context.type.cap, .3),
+];
+
 /// The class diary for a family or a student: each day's entries, the remark for this child, and a tick once read.
 class DiaryView extends GetView<DiaryController> {
   const DiaryView({super.key});
@@ -75,9 +84,12 @@ class DiaryView extends GetView<DiaryController> {
       leading: Navigator.canPop(context) ? const BackGlass() : null,
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('diary.title', subtitle: controller.unread > 0 ? 'diary.to_read_n'.trn(controller.unread) : null)),
+        Rise(child: PageTitle('diary.title', waiting: controller.isLoading, subtitle: controller.unread > 0 ? 'diary.to_read_n'.trn(controller.unread) : controller.entries.isEmpty ? null : 'diary.all_read')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            for (final entries in const [1, 2, 1]) ...[const SkeletonLabel(top: 16), SkeletonCards(entries, (i) => _entry(context, i, read: true))],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.diary,
@@ -125,11 +137,17 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: cls == null ? null : Btn('diary.write', expand: true, icon: PhosphorIconsRegular.pencilSimple, onPressed: () => unawaited(showSheet<void>(const _WriteSheet()))),
+      bottomBar: cls == null && !controller.isLoading ? null : Btn('diary.write', expand: true, icon: PhosphorIconsRegular.pencilSimple, onPressed: controller.isLoading ? null : () => unawaited(showSheet<void>(const _WriteSheet()))),
       children: [
         const Rise(child: PageTitle('diary.class_diary')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            if (controller.chips.isNotEmpty) SkeletonChips(controller.chips),
+            const SizedBox(height: 10),
+            SkeletonCards(6, (i) => _entry(context, i)),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.diary,
@@ -142,7 +160,7 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
               if (controller.classes.length > 1)
                 Wrap(spacing: 8, runSpacing: 8, children: [for (final c in controller.classes) Chip2(c.name, on: c.id == cls?.id, onTap: () => unawaited(controller.pick(c.id)))]),
               if (controller.entries.isEmpty)
-                const Padding(padding: EdgeInsets.only(top: 24), child: EmptyState(art: EmptyArt.diary, title: 'diary.nothing_yet', body: 'diary.nothing_yet_body'))
+                const EmptyState(art: EmptyArt.diary, title: 'diary.nothing_yet', body: 'diary.nothing_yet_body')
               else
                 for (final (i, e) in controller.entries.indexed)
                   Rise(

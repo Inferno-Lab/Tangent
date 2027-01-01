@@ -13,7 +13,9 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/translations/app_translations.dart';
+import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
@@ -35,15 +37,19 @@ import 'package:tangent/features/teacher_tools/controllers/teacher_controller.da
 
 part 'more_parts.dart';
 
-/// One of More's pages, with a count of what waits there. One with a [line] about today can lead its group.
+/// One of More's pages, with a count of what waits there. One with a [line] about today can lead its group; [waiting] keeps the
+/// line's place until the school has answered.
 class MoreTile {
-  const MoreTile(this.icon, this.title, this.onTap, {this.count = 0, this.line});
+  const MoreTile(this.icon, this.title, this.onTap, {this.count = 0, this.line, this.waiting = false});
 
   final IconData icon;
   final String title;
   final VoidCallback onTap;
   final int count;
   final String? line;
+  final bool waiting;
+
+  bool get leads => waiting || line != null;
 }
 
 /// A group of pages under its name, in one colour of the spectrum.
@@ -57,8 +63,10 @@ class MoreView extends GetView<MoreController> {
   const MoreView({super.key});
 
   /// A page's tile, where this person may open it and the dock does not already have it as [tab].
-  static MoreTile? _page(String route, IconData icon, String title, {String? tab, int count = 0, String? line}) =>
-      mayOpen(route) && !SchoolConfig.dock.contains(tab) ? MoreTile(icon, title.tr, () => unawaited(Get.toNamed<void>(route)), count: count, line: line) : null;
+  static MoreTile? _page(String route, IconData icon, String title, {String? tab, int count = 0, String? line, bool waiting = false}) =>
+      mayOpen(route) && !SchoolConfig.dock.contains(tab)
+      ? MoreTile(icon, title.tr, () => unawaited(Get.toNamed<void>(route)), count: count, line: waiting ? null : line, waiting: waiting)
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +126,7 @@ class MoreView extends GetView<MoreController> {
     if (!days && !mayOpen(AppRoutes.serviceBook) && !mayOpen(AppRoutes.payslips)) return null;
     final time = Get.isRegistered<StaffTimeController>() ? Get.find<StaffTimeController>() : null;
     final d = time?.day.value;
+    final waiting = days && d == null && (time?.isLoading ?? false);
     final balance = d?.balances.where((b) => b.available != null).firstOrNull;
     String hm(DateTime t) => DateFormat.jm().format(t);
     // No check-in now, and the school's reason for it (a holiday, a Sunday).
@@ -127,6 +136,20 @@ class MoreView extends GetView<MoreController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionLabel(days ? 'more.your_day' : 'more.your_record'),
+        // The day is asked for by itself: its card keeps its place, or the pages under it moved down when it came.
+        if (waiting) ...[
+          // A day the school is closed says so in one line, and offers no check-in.
+          Skeleton([
+            _Lead(
+              MoreTile(PhosphorIconsRegular.clockUser, '', () {}, waiting: !isClosedDay(Clock.now())),
+              'teal',
+              wide: true,
+              steady: true,
+              end: isClosedDay(Clock.now()) ? null : SkeletonBox(width: 92, height: 44, radius: AppRadius.pill, color: context.app.spectrumFor('teal').ink.withValues(alpha: .12)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+        ],
         if (days && d != null) ...[
           _Lead(
             MoreTile(
@@ -145,6 +168,7 @@ class MoreView extends GetView<MoreController> {
             ),
             'teal',
             wide: true,
+            steady: true,
             end: d.canCheckIn
                 ? Obx(() => Btn('staff.check_in', small: true, height: 44, pill: true, loading: time!.busy.value, action: time.checkIn))
                 : d.canCheckOut
@@ -156,7 +180,7 @@ class MoreView extends GetView<MoreController> {
         _Cells(colour: 'teal', tiles: [
           ?_page(AppRoutes.serviceBook, PhosphorIconsRegular.bookOpenText, 'more.service_book'),
           ?_page(AppRoutes.payslips, AppIcons.payroll, 'more.payslips'),
-          ?_page(AppRoutes.staffMe, PhosphorIconsRegular.calendarX, 'more.your_leave', line: balance == null ? null : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name})),
+          ?_page(AppRoutes.staffMe, PhosphorIconsRegular.calendarX, 'more.your_leave', waiting: waiting, line: balance == null ? null : 'more.leave_left'.trp({'n': _days(balance.available!), 'type': balance.name})),
         ]),
       ],
     );
@@ -253,7 +277,22 @@ class MoreView extends GetView<MoreController> {
             ),
         ]),
     ];
-    if (!s.ready.value && pages.isEmpty) return const [SizedBox(height: 12), SkeletonList()];
+    if (!s.ready.value && pages.isEmpty) {
+      return [
+        const SizedBox(height: 12),
+        Skeleton([
+          _Card(children: [
+            for (var i = 0; i < 4; i++)
+              SkeletonRow(
+                [context.type.t.copyWith(height: 1.3), context.type.s],
+                i: i,
+                lead: const SkeletonBox(width: 44, height: 44, radius: AppRadius.md),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+          ]),
+        ]),
+      ];
+    }
     if (found.isEmpty) {
       return [EmptyState(art: EmptyArt.search, title: 'more.nothing_called'.trp({'q': q}), body: 'more.try_another')];
     }
@@ -272,6 +311,8 @@ class MoreView extends GetView<MoreController> {
     final teacher = role == UserRole.teacher;
     final family = role == UserRole.parent || role == UserRole.student;
     final g = controller.glance.glance.value;
+    // A line that is still being asked for is a bar: "What the school has sent" stood there for a second, then a notice's title.
+    final asking = controller.glance.loading.value;
     String date(DateTime d) => DateFormat('EEE d MMM').format(d);
     // The lesson on now, else the next one today.
     String lesson(Iterable<(PeriodSlot, String)> periods) {
@@ -283,12 +324,14 @@ class MoreView extends GetView<MoreController> {
       return 'more.timetable_line'.tr;
     }
 
-    final home = family && Get.isRegistered<DashboardController>() ? Get.find<DashboardController>().snapshot : null;
-    final staff = teacher && Get.isRegistered<TeacherHomeController>() ? Get.find<TeacherHomeController>() : null;
+    final dash = family ? ifOpen<DashboardController>() : null;
+    final home = dash?.snapshot;
+    final staff = teacher ? ifOpen<TeacherHomeController>() : null;
+    final homeAsking = (dash?.isLoading ?? false) || (staff?.isLoading ?? false);
     final cls = staff?.own ?? staff?.classes.firstOrNull;
     final chat = _page(AppRoutes.chat, AppIcons.messages, 'nav.chat', tab: 'chat', count: Get.find<ChatListController>().unread.value);
-    final notices = _page(AppRoutes.notices, AppIcons.notices, 'menu.notices', tab: 'notices', count: g.newNotices, line: g.latestNotice?.title ?? 'more.notices_line'.tr);
-    final events = _page(AppRoutes.events, AppIcons.events, 'menu.events', tab: 'events',
+    final notices = _page(AppRoutes.notices, AppIcons.notices, 'menu.notices', tab: 'notices', count: g.newNotices, waiting: asking, line: g.latestNotice?.title ?? 'more.notices_line'.tr);
+    final events = _page(AppRoutes.events, AppIcons.events, 'menu.events', tab: 'events', waiting: asking,
       line: g.nextEvent == null ? 'more.events_line'.tr : '${g.nextEvent!.title}, ${date(g.nextEvent!.date)}');
     final gallery = _page(AppRoutes.gallery, AppIcons.gallery, 'menu.gallery', tab: 'gallery');
     final library = _page(AppRoutes.library, AppIcons.library, 'menu.library', tab: 'library');
@@ -301,8 +344,8 @@ class MoreView extends GetView<MoreController> {
     if (teacher) {
       return kept([
         (name: 'more.teaching', colour: 'blue', tiles: [
-          ?_page(AppRoutes.teacherClasses, AppIcons.classes, 'teacher.classes', tab: 'classes', line: staff == null || staff.classes.isEmpty ? null : 'teacher.n_classes'.trn(staff.classes.length)),
-          ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable',
+          ?_page(AppRoutes.teacherClasses, AppIcons.classes, 'teacher.classes', tab: 'classes', waiting: homeAsking, line: staff == null || staff.classes.isEmpty ? null : 'teacher.n_classes'.trn(staff.classes.length)),
+          ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable', waiting: homeAsking,
               line: lesson([for (final p in staff?.today ?? const <TeacherPeriod>[]) if (p.schoolClass != null) (p.slot, classLabel(p.schoolClass!))])),
           ?_page(AppRoutes.teacherGrade, PhosphorIconsRegular.pencilSimple, 'teacher.qa_grade', count: staff?.waitingTotal ?? 0),
           if (cls != null) ?_page(AppRoutes.teacherMarks.replaceFirst(':classId', cls.id), AppIcons.exams, 'more.marks', line: 'more.marks_line'.tr),
@@ -330,17 +373,17 @@ class MoreView extends GetView<MoreController> {
     final due = home?.due.where((x) => x.kind == DueKind.homework).length ?? 0;
     return kept([
       (name: 'more.learning', colour: 'blue', tiles: [
-        ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable',
+        ?_page(AppRoutes.timetable, AppIcons.timetable, 'quick.timetable', tab: 'timetable', waiting: homeAsking,
             line: lesson([for (final p in home?.periods ?? const <PeriodSlot>[]) (p, subjectName(p.subject))])),
-        ?_page(AppRoutes.homework, AppIcons.homework, 'quick.homework', tab: 'homework', count: due, line: due == 0 ? 'more.homework_none'.tr : 'more.homework_due'.trn(due)),
-        ?_page(AppRoutes.results, AppIcons.exams, 'results.title', tab: 'academics', line: home?.nextExam == null ? 'more.results_line'.tr : 'more.next_exam'.trp({'name': home!.nextExam!.name})),
+        ?_page(AppRoutes.homework, AppIcons.homework, 'quick.homework', tab: 'homework', count: due, waiting: homeAsking, line: due == 0 ? 'more.homework_none'.tr : 'more.homework_due'.trn(due)),
+        ?_page(AppRoutes.results, AppIcons.exams, 'results.title', tab: 'academics', waiting: homeAsking, line: home?.nextExam == null ? 'more.results_line'.tr : 'more.next_exam'.trp({'name': home!.nextExam!.name})),
         ?_page(AppRoutes.attendance, AppIcons.attendance, 'more.attendance', tab: 'academics'),
         ?_page(AppRoutes.diary, AppIcons.diary, 'menu.diary', tab: 'diary'),
         ...day('learning'),
         ?_page(AppRoutes.options, AppIcons.options, 'options.title'),
       ]),
       (name: 'more.coming_going', colour: 'amber', tiles: [
-        ?_page(AppRoutes.transport, AppIcons.transport, 'more.bus', tab: 'transport', line: g.bus == null ? 'more.bus_none'.tr : g.bus!.routeName),
+        ?_page(AppRoutes.transport, AppIcons.transport, 'more.bus', tab: 'transport', waiting: asking, line: g.bus == null ? 'more.bus_none'.tr : g.bus!.routeName),
         if (SchoolConfig.leavesOrCollects) ?_page(AppRoutes.gatePass, PhosphorIconsRegular.doorOpen, 'more.pickup_short'),
         ?_page(AppRoutes.leave, PhosphorIconsRegular.calendarX, 'menu.leave'),
       ]),

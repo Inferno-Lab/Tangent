@@ -85,7 +85,7 @@ jobs:
       - run: flutter test
       # The preschool, a school of the other kind: its own modules, roles and pages of a young child's day.
       - run: SCHOOL=little-lanterns node tools/dataset/app-sessions.mjs
-      - run: flutter test --dart-define=TEST_SCHOOL=little-lanterns test/preschool_test.dart test/screens_smoke_test.dart
+      - run: flutter test --dart-define=TEST_SCHOOL=little-lanterns test/preschool_test.dart test/screens_smoke_test.dart test/loading_parent_test.dart test/loading_teacher_test.dart test/loading_driver_test.dart
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

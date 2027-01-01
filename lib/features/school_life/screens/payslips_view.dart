@@ -25,6 +25,24 @@ class PayslipsView extends GetView<PayslipsController> {
         const Rise(child: PageTitle('payslips.title')),
         ViewStateView(
           state: state,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonCards(
+              3,
+              (i) => [
+                SkeletonText(context.type.ts, .4),
+                SkeletonText(context.type.cap, .35),
+                const SizedBox(height: 10),
+                for (var l = 0; l < 3; l++)
+                  SkeletonRow([context.type.cap], i: l + 1, end: const SkeletonBox(width: 56, height: 9), padding: const EdgeInsets.only(bottom: 4)),
+                const Hr(),
+                const SizedBox(height: 8),
+                SkeletonRow([context.type.ts], i: 3, end: const SkeletonBox(width: 64, height: 11), padding: EdgeInsets.zero),
+                const SizedBox(height: 12),
+                const SkeletonBox(height: 44, radius: 22),
+              ],
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.payslips,

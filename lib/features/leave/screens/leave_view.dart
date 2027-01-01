@@ -7,6 +7,7 @@ import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
@@ -57,6 +58,7 @@ class LeaveView extends GetView<LeaveController> {
           Rise(
             child: PageTitle(
               'leave.title',
+              waiting: controller.isLoading,
               subtitle: controller.childName == null
                   ? null
                   : [
@@ -67,6 +69,22 @@ class LeaveView extends GetView<LeaveController> {
             ),
           ),
           ViewStateView(
+            skeleton: Skeleton([
+              const SkeletonLabel(width: 64),
+              SkeletonRows(
+                4,
+                indent: 86,
+                (i) => SkeletonRow(
+                  [context.type.t, context.type.s],
+                  i: i,
+                  gap: 4,
+                  lead: const SkeletonBox(width: 58, height: 53, radius: AppRadius.md),
+                  end: const SkeletonBox.stamp(76),
+                  padding: const EdgeInsets.all(16),
+                  align: CrossAxisAlignment.start,
+                ),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,

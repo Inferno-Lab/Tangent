@@ -131,6 +131,9 @@ abstract final class SchoolConfig {
     return null;
   }
 
+  /// Whether families may ask in the app about [area] ('health': tell of an allergy, ask for a medicine; 'daycare': a place).
+  static bool familiesAsk(String area) => _s('$area.familiesAsk', true);
+
   /// Whether a family may type how much of its fees it pays in the app (fees.anyAmount); off, each fee is paid whole.
   /// So too where the server does not say: an older one would leave the typed amount out and charge the whole fee.
   static bool get anyAmount => _s('fees.anyAmount', false);

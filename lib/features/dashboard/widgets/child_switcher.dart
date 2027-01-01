@@ -8,7 +8,9 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/haptics.dart';
+import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/glass.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
@@ -20,20 +22,13 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 class ChildrenCache {
   static final _cache = <String, (Student, SchoolClass)>{};
 
-  static Future<List<(Student, SchoolClass)>> load(List<String> ids) async {
+  static Future<List<(Student, SchoolClass)>> load(List<String> ids) => Future.wait([for (final id in ids) _one(id)]);
+
+  static Future<(Student, SchoolClass)> _one(String id) async {
     final directory = Get.find<DirectoryRepository>();
-    final out = <(Student, SchoolClass)>[];
-    for (final id in ids) {
-      final hit = _cache[id];
-      if (hit != null) {
-        out.add(hit);
-        continue;
-      }
-      final student = await directory.student(id);
-      final cls = await directory.schoolClass(student.classId);
-      out.add(_cache[id] = (student, cls));
-    }
-    return out;
+    if (_cache[id] case final hit?) return hit;
+    final student = await directory.student(id);
+    return _cache[id] = (student, await directory.schoolClass(student.classId));
   }
 }
 
@@ -59,27 +54,31 @@ class _ChildCapsuleState extends State<ChildCapsule> {
   final _anchor = GlobalKey();
 
   bool _asking = false;
+  Worker? _again;
 
   @override
   void initState() {
     super.initState();
     _ask();
+    // Each reload of Home (a pull, a write, a push) is another chance to fetch children that failed to load.
+    if (ifOpen<DashboardController>() case final home?) _again = ever(home.state, (_) => _ask());
   }
 
-  /// Offline or slow: the capsule stays empty and asks again on Home's next reload, until it has them.
+  @override
+  void dispose() {
+    _again?.dispose();
+    super.dispose();
+  }
+
+  /// Keeps the capsule's place while it asks; offline there is no one to name, until Home's next reload asks again.
   void _ask() {
-    if (_asking || _kids.isNotEmpty) return;
-    _asking = true;
+    if (_asking || _kids.isNotEmpty || !mounted) return;
+    setState(() => _asking = true);
     final ids = Get.find<AuthService>().user.value?.childIds ?? const [];
     unawaited(
-      ChildrenCache.load(ids)
-          .then(
-            (kids) {
-              if (mounted) setState(() => _kids = kids);
-            },
-            onError: (Object _) {},
-          )
-          .whenComplete(() => _asking = false),
+      ChildrenCache.load(ids).then((kids) => _kids = kids, onError: (Object _) => _kids).whenComplete(() {
+        if (mounted) setState(() => _asking = false);
+      }),
     );
   }
 
@@ -96,13 +95,30 @@ class _ChildCapsuleState extends State<ChildCapsule> {
   Widget build(BuildContext context) {
     final auth = Get.find<AuthService>();
     return Obx(() {
-      // Each reload of Home (a pull, a write, a push) is another chance to fetch children that failed to load.
-      if (Get.isRegistered<DashboardController>()) Get.find<DashboardController>().state.value;
-      _ask();
       final active = auth.activeStudentId.value;
       final current = _kids.where((k) => k.$1.id == active).firstOrNull ?? _kids.firstOrNull;
-      // Until the children have loaded there is no one to name: no empty pill.
-      if (current == null) return const SizedBox.shrink();
+      if (current == null) {
+        if (!_asking) return const SizedBox.shrink();
+        final several = (auth.user.value?.childIds.length ?? 0) > 1;
+        return Sweep(
+          child: _Pill(
+            short: widget.short,
+            children: [
+              const SkeletonBox.round(36),
+              const SizedBox(width: 10),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonText(widget.short ? AppText.label(height: 1.1) : AppText.t(height: 1.1), 60),
+                  if (!widget.short) SkeletonText(AppText.tiny(height: 1.2), 44),
+                ],
+              ),
+              if (several) const SizedBox(width: 24),
+            ],
+          ),
+        );
+      }
       final family = [for (final k in _kids) k.$1.name];
       final label = '${current.$1.name.split(' ').first} · ${shortClass(current.$2)}';
       final short = widget.short;
@@ -113,43 +129,38 @@ class _ChildCapsuleState extends State<ChildCapsule> {
           label: 'home.viewing_child'.trp({'name': label}),
           // One child: nothing to switch to, so the capsule only names them.
           onTap: _kids.length < 2 ? null : () => _open(context),
-          child: Container(
+          child: _Pill(
             key: _anchor,
-            height: 48,
-            padding: EdgeInsetsDirectional.only(start: 6, end: short ? 12 : 16),
-            decoration: BoxDecoration(color: c.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: c.line)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Avatar(current.$1.name, photo: current.$1.avatarUrl, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+            short: short,
+            children: [
+              Avatar(current.$1.name, photo: current.$1.avatarUrl, initials: Avatar.siblingInitials(current.$1.name, family), size: 36, background: childColour(current.$1.name, family)),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      current.$1.name.split(' ').first,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: short ? AppText.label(color: c.ink, height: 1.1) : AppText.t(color: c.ink, height: 1.1),
+                    ),
+                    if (!short)
                       Text(
-                        current.$1.name.split(' ').first,
+                        classLine(shortClass(current.$2)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: short ? AppText.label(color: c.ink, height: 1.1) : AppText.t(color: c.ink, height: 1.1),
+                        style: AppText.tiny(color: c.ink3, height: 1.2),
                       ),
-                      if (!short)
-                        Text(
-                          classLine(shortClass(current.$2)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.tiny(color: c.ink3, height: 1.2),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
-                if (_kids.length > 1) ...[
-                  const SizedBox(width: 10),
-                  Icon(PhosphorIconsBold.caretDown, size: short ? 15 : 13, color: c.ink3),
-                ],
+              ),
+              if (_kids.length > 1) ...[
+                const SizedBox(width: 10),
+                Icon(PhosphorIconsBold.caretDown, size: short ? 15 : 13, color: c.ink3),
               ],
-            ),
+            ],
           ),
         ),
       );
@@ -182,6 +193,22 @@ class _ChildCapsuleState extends State<ChildCapsule> {
       },
     );
   }
+}
+
+/// The capsule's pill, with the child shown in it or the room their picture and name will take.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.short, required this.children, super.key});
+
+  final bool short;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 48,
+    padding: EdgeInsetsDirectional.only(start: 6, end: short ? 12 : 16),
+    decoration: BoxDecoration(color: context.app.paper, borderRadius: BorderRadius.circular(AppRadius.pill), border: Border.all(color: context.app.line)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  );
 }
 
 class _SwitcherPopover extends StatelessWidget {

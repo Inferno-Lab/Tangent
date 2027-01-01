@@ -23,6 +23,7 @@ class ClassDaycareView extends GetView<ClassDaycareController> {
         const Rise(child: PageTitle('daycare.today_title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: const Skeleton([SizedBox(height: 16), ChildrenToCome(5, end: SkeletonBox.button(56))]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.daycare,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,10 +8,12 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
+import 'package:tangent/core/services/storage_service.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/sheets.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
@@ -51,9 +54,22 @@ class TeacherHomeController extends GetxController with Loadable {
   Teacher? teacher;
   List<SchoolClass> classes = [];
 
+  /// How wide the chips that pick one of their classes are, for a page that still has them to come; none for a teacher of one.
+  List<double> get classChips => [if (classes.length > 1) for (final c in classes) 36 + 7.3 * c.label.length];
+
   /// The class they are class teacher of, if any.
   SchoolClass? own;
   List<TeacherPeriod> today = [];
+
+  /// Each class they work with, as the school answered.
+  List<TeachClass> taught = [];
+
+  /// When their lessons of today end, in minutes, as this phone last read their week (0: none today; null: it never did). Until today's
+  /// come, Home knows by it whether a lesson is still to come or the day is done, and leaves room for the one or the other.
+  int? get lastLessonEnds {
+    final ends = Get.find<StorageService>().read<Map<dynamic, dynamic>>(StorageKeys.lessonsEnd);
+    return ends == null ? null : ends[weekdayKey(Clock.now())] as int? ?? 0;
+  }
   final students = <String, List<Student>>{};
   final attendance = <String, Map<String, AttendanceStatus>>{};
   List<GradingItem> grading = [];
@@ -80,10 +96,17 @@ class TeacherHomeController extends GetxController with Loadable {
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
       teacher = await directory.teacher(teacherId);
-      final taught = await directory.teachDay();
+      taught = await directory.teachDay();
       classes = [for (final t in taught) t.schoolClass];
       AppColors.setTeacherClasses([for (final c in classes) (id: c.id, name: c.label)]);
       own = classes.where((c) => c.classTeacherId == teacherId).firstOrNull;
+      final ends = <String, int>{};
+      for (final day in taught.expand((t) => t.timetable)) {
+        for (final p in day.periods.where((p) => p.teacherId == teacherId)) {
+          ends[day.day] = math.max(ends[day.day] ?? 0, minutesOf(p.end));
+        }
+      }
+      unawaited(Get.find<StorageService>().write(StorageKeys.lessonsEnd, ends));
       final periods = <TeacherPeriod>[];
       grading = [];
       for (final t in taught) {
@@ -180,6 +203,9 @@ class TeacherHomeController extends GetxController with Loadable {
   }
 }
 
+/// What Home knows already of a class, so a page about it says which one it is from the start.
+SchoolClass? _known(String? id) => ifOpen<TeacherHomeController>()?.classes.firstWhereOrNull((c) => c.id == id);
+
 class MarkAttendanceController extends GetxController with Loadable {
   MarkAttendanceController({this.classId});
 
@@ -189,7 +215,7 @@ class MarkAttendanceController extends GetxController with Loadable {
   @override
   bool get watchRevision => false;
 
-  SchoolClass? schoolClass;
+  late SchoolClass? schoolClass = _known(classId ?? Get.parameters['classId']);
   List<Student> students = [];
 
   /// Each child whose mark is not the school's "present", by the mark's key (approved leave is filled in by the office).
@@ -330,6 +356,9 @@ class AssignHomeworkController extends GetxController {
   /// How many hear of it; null until the class is counted, so the bar never reads "0 students" while it loads.
   final roster = RxnInt();
 
+  /// The chosen class has not answered yet: its subjects, and what is due there, are still to come.
+  final asking = true.obs;
+
   Timer? _draftTimer;
   Worker? _dueWatch;
 
@@ -367,16 +396,22 @@ class AssignHomeworkController extends GetxController {
 
   Future<void> _load() async {
     final teacherId = Get.find<AuthService>().user.value?.teacherId;
-    if (teacherId == null) return;
+    if (teacherId == null) {
+      asking.value = false;
+      return;
+    }
+    final args = Get.arguments;
+    final preferred = args is Map ? args['classId'] as String? : null;
     try {
+      // Home knows who they are and their classes: the class chips are there with the page, instead of pushing its fields down.
+      final home = ifOpen<TeacherHomeController>();
       final directory = Get.find<DirectoryRepository>();
-      _own = (await directory.teacher(teacherId)).subject;
-      classes = await directory.classesForTeacher(teacherId);
-      final args = Get.arguments;
-      final preferred = args is Map ? args['classId'] as String? : null;
+      _own = (home?.teacher ?? await directory.teacher(teacherId)).subject;
+      classes = home != null && home.classes.isNotEmpty ? home.classes : await directory.classesForTeacher(teacherId);
       // A class the teacher chose while this loaded stays chosen.
       if (classId.value == null) await pickClass(preferred ?? classes.firstOrNull?.id);
     } on AppException catch (error) {
+      asking.value = false;
       showProblem(error);
     }
   }
@@ -393,6 +428,7 @@ class AssignHomeworkController extends GetxController {
   }
 
   Future<void> pickClass(String? id) async {
+    asking.value = id != null;
     classId.value = id;
     roster.value = null;
     if (id == null) return;
@@ -414,17 +450,22 @@ class AssignHomeworkController extends GetxController {
       ];
       final own = {for (final p in lessons) if (p.teacherId == me) p.subject};
       final inClass = lessons.isEmpty ? takes : [for (final p in lessons) p.subject];
-      final taught = {for (final s in inClass) if (mine?.contains(s) ?? true) s}.toList()..sort();
+      // The teacher's own first: the one they set homework for stands at the start of the row.
+      int first(String s) => (own.isEmpty ? s == _own : own.contains(s)) ? 0 : 1;
+      final taught = {for (final s in inClass) if (mine?.contains(s) ?? true) s}.toList()
+        ..sort((a, b) => first(a) != first(b) ? first(a) - first(b) : a.compareTo(b));
       final count = (await Get.find<DirectoryRepository>().studentsIn(id)).length;
       // Another class was chosen while this one loaded: its answers are not this class's.
       if (classId.value != id) return;
       dueByDay.assignAll(map);
       subjects.assignAll(taught.isEmpty && _own.isNotEmpty && (mine?.contains(_own) ?? true) ? [_own] : taught);
-      if (!subjects.contains(subject.value)) subject.value = subjects.firstWhereOrNull(own.contains) ?? subjects.firstWhereOrNull((s) => s == _own) ?? subjects.firstOrNull ?? '';
+      if (!subjects.contains(subject.value)) subject.value = subjects.firstOrNull ?? '';
       roster.value = count;
       await _loadDay();
     } on AppException {
       if (classId.value == id) dueByDay.clear();
+    } finally {
+      if (classId.value == id) asking.value = false;
     }
   }
 
@@ -577,7 +618,7 @@ class MarksEntryController extends GetxController with Loadable {
   @override
   bool get watchRevision => false;
 
-  SchoolClass? schoolClass;
+  late SchoolClass? schoolClass = _known(_classId);
 
   /// The class, and those of it who take the subject being marked.
   List<Student> _class = [];
@@ -733,8 +774,10 @@ class MarksEntryController extends GetxController with Loadable {
 }
 
 class PostNoticeController extends GetxController {
-  /// The school's own notice categories this teacher may post in (Notices → Settings: names, colours, who uses each).
+  /// The school's own notice categories this teacher may post in (Notices → Settings: names, colours, who uses each);
+  /// [asking] until the school has said which.
   final categories = <({String key, String name, String tone})>[].obs;
+  final asking = true.obs;
 
   /// Who a teacher writes to: a class they teach (its families and students, or only one of them); the whole school only
   /// when their role publishes to it. The server checks the same.
@@ -773,22 +816,33 @@ class PostNoticeController extends GetxController {
     void touched() => preview.value = '${title.text}\n${body.text}';
     title.addListener(touched);
     body.addListener(touched);
-    unawaited(_load());
+    unawaited(_loadClasses());
+    unawaited(_loadCategories());
   }
 
-  Future<void> _load() async {
+  Future<void> _loadClasses() async {
     final teacherId = Get.find<AuthService>().user.value?.teacherId;
     if (teacherId == null) return;
     try {
-      categories.assignAll(await Get.find<NoticeRepository>().categories());
-      if (categories.isNotEmpty && !categories.any((c) => c.key == category.value)) category.value = categories.first.key;
-      final directory = Get.find<DirectoryRepository>();
-      final taught = await directory.classesForTeacher(teacherId);
-      classes.assignAll(taught);
+      // Home knows them already: the class chips are there with the page, instead of pushing its fields down later.
+      final home = ifOpen<TeacherHomeController>()?.classes ?? const <SchoolClass>[];
+      classes.assignAll(home.isNotEmpty ? home : await Get.find<DirectoryRepository>().classesForTeacher(teacherId));
       // Their own class first; a class the teacher chose while this loaded stays chosen.
-      if (classId.value == null) await pickClass((taught.where((c) => c.classTeacherId == teacherId).firstOrNull ?? taught.firstOrNull)?.id);
+      if (classId.value == null) await pickClass((classes.where((c) => c.classTeacherId == teacherId).firstOrNull ?? classes.firstOrNull)?.id);
     } on AppException {
       // Counts are a nicety; posting still works without them.
+    }
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      categories.assignAll(await Get.find<NoticeRepository>().categories());
+      if (categories.isNotEmpty && !categories.any((c) => c.key == category.value)) category.value = categories.first.key;
+    } on AppException catch (error) {
+      // The school takes no notice without its type, so a list that did not come is said at once.
+      showProblem(error);
+    } finally {
+      asking.value = false;
     }
   }
 

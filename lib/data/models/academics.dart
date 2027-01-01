@@ -312,6 +312,9 @@ class ExamPaper {
   @JsonKey(defaultValue: 0)
   final int maxMarks;
 
+  /// "10:00–12:30", as much of it as the school set.
+  String get hours => [startsAt, endsAt].where((t) => t.isNotEmpty).join('–');
+
   Map<String, dynamic> toJson() => _$ExamPaperToJson(this);
 }
 

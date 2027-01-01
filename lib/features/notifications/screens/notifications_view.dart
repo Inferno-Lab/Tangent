@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
@@ -115,6 +116,21 @@ class NotificationsView extends GetView<NotificationsController> {
         children: [
           const Rise(child: PageTitle('notifications.title')),
           ViewStateView(
+            skeleton: Skeleton([
+              const SizedBox(height: 12),
+              const SkeletonChips([72, 84, 80]),
+              const SkeletonLabel(top: 20),
+              SkeletonRows(
+                6,
+                (i) => SkeletonRow(
+                  [context.type.t, context.type.s, context.type.cap],
+                  i: i,
+                  gap: 3,
+                  lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md),
+                  align: CrossAxisAlignment.start,
+                ),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,

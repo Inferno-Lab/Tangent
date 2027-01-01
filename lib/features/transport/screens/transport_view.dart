@@ -28,16 +28,30 @@ class TransportView extends GetView<TransportController> {
     final c = context.app;
     final inset = MediaQuery.paddingOf(context);
     return Obx(() {
-      final route = controller.route;
-      if (route == null || controller.state.value != ViewState.success) {
+      final route = controller.state.value == ViewState.success ? controller.route : null;
+      // Without live tracking (console: Transport → Live bus tracking), and whenever the bus is not sharing where it is (no trip
+      // now, or no signal), the family sees the route and its timetable, never a map that would look live.
+      final tracked = SchoolConfig.hasFeature('transport.liveBus');
+      final bus = controller.bus.value;
+      if (route == null || !tracked || !route.live || bus == null) {
         return PageFrame(
           leading: const BackGlass(),
           onRefresh: controller.load,
           children: [
-            const PageTitle('transport.title'),
+            PageTitle(
+              'transport.title',
+              waiting: controller.isLoading,
+              subtitle: route == null && !controller.isLoading
+                  ? null
+                  : !tracked
+                  ? 'transport.live_off'
+                  : route != null && route.running
+                  ? 'driver.running'
+                  : 'transport.times',
+            ),
             const SizedBox(height: 16),
             ViewStateView(
-              skeleton: const SkeletonCards(),
+              skeleton: const Skeleton([_RouteToCome()]),
               state: controller.state.value,
               onRetry: controller.load,
               errorKey: controller.errorMessage.value,
@@ -45,25 +59,12 @@ class TransportView extends GetView<TransportController> {
               emptyBody: 'transport.empty_body'.own,
               emptyArt: EmptyArt.transport,
               emptyActions: [EmptyAction('common.ask_office', icon: PhosphorIconsRegular.lifebuoy, onTap: () => Get.toNamed<void>(AppRoutes.help))],
-              child: const SizedBox.shrink(),
-            ),
-          ],
-        );
-      }
-      // Without live tracking (console: Transport → Live bus tracking), and whenever the bus is not sharing where it is (no trip
-      // now, or no signal), the family sees the route and its timetable, never a map that would look live.
-      final tracked = SchoolConfig.hasFeature('transport.liveBus');
-      final bus = controller.bus.value;
-      if (!tracked || !route.live || bus == null) {
-        return PageFrame(
-          leading: const BackGlass(),
-          onRefresh: controller.load,
-          children: [
-            PageTitle('transport.title', subtitle: !tracked ? 'transport.live_off' : route.running ? 'driver.running' : 'transport.times'),
-            const SizedBox(height: 16),
-            EduCard(
-              padding: const EdgeInsets.all(20),
-              child: _StopsSheet(route: route, controller: controller, live: false),
+              child: route == null
+                  ? const SizedBox.shrink()
+                  : EduCard(
+                      padding: const EdgeInsets.all(20),
+                      child: _StopsSheet(route: route, controller: controller, live: false),
+                    ),
             ),
           ],
         );
@@ -140,6 +141,49 @@ class TransportView extends GetView<TransportController> {
       );
     });
   }
+}
+
+/// The route's card to come: where it goes, its stops on their line, and who to call.
+class _RouteToCome extends StatelessWidget {
+  const _RouteToCome();
+
+  @override
+  Widget build(BuildContext context) => EduCard(
+    padding: const EdgeInsets.all(20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [SkeletonText(context.type.capB, .5), const SizedBox(height: 8), SkeletonText(context.type.h3, .8)],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SkeletonText(context.type.mono, 84),
+          ],
+        ),
+        const SizedBox(height: 16),
+        for (var i = 0; i < 5; i++)
+          SizedBox(
+            height: _StopsSheet._row,
+            child: Row(
+              children: [
+                const SkeletonBox.round(14),
+                const SizedBox(width: 12),
+                Expanded(child: SkeletonText(context.type.ts, i.isEven ? .6 : .44)),
+                SkeletonText(context.type.mono, 36),
+              ],
+            ),
+          ),
+        const SizedBox(height: 12),
+        SkeletonRow([context.type.t, context.type.cap], padding: EdgeInsets.zero, lead: const SkeletonBox.round(40), end: const SkeletonBox.button(96)),
+      ],
+    ),
+  );
 }
 
 class _StopsSheet extends StatelessWidget {

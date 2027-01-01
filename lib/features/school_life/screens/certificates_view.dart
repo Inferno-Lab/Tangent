@@ -27,11 +27,15 @@ class CertificatesView extends GetView<CertificatesController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: v == null || v.types.isEmpty ? null : Btn('certificates.ask', expand: true, icon: PhosphorIconsRegular.certificate, onPressed: () => unawaited(showSheet<void>(const _AskSheet()))),
+      bottomBar: !controller.isLoading && (v?.types.isEmpty ?? true) ? null : Btn('certificates.ask', expand: true, icon: PhosphorIconsRegular.certificate, onPressed: controller.isLoading ? null : () => unawaited(showSheet<void>(const _AskSheet()))),
       children: [
         const Rise(child: PageTitle('certificates.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonCards(3, (i) => [SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox(width: 22, height: 22), padding: EdgeInsets.zero)]),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.certificates,
@@ -41,7 +45,6 @@ class CertificatesView extends GetView<CertificatesController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
-              if (v == null || v.certificates.isEmpty) const EmptyState(art: EmptyArt.certificates, title: 'certificates.empty', body: 'certificates.empty_body'),
               for (final (i, c) in (v?.certificates ?? const []).indexed)
                 Rise(
                   index: i + 1,

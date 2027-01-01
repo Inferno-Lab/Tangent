@@ -58,7 +58,6 @@ class ChatListView extends GetView<ChatListController> {
       controller.state.value;
       final threads = controller.visible;
       final suggested = controller.suggested;
-      final ready = controller.state.value == ViewState.success || controller.state.value == ViewState.empty;
       return PageFrame(
         dockPage: tab,
         leading: tab ? null : const BackGlass(),
@@ -68,17 +67,26 @@ class ChatListView extends GetView<ChatListController> {
           Row(
             children: [
               const Expanded(child: PageTitle('chat.title')),
-              if (suggested.isNotEmpty || controller.threads.isNotEmpty)
+              // In its place from the start; it opens once there is somebody to write to.
+              if (controller.isLoading || suggested.isNotEmpty || controller.threads.isNotEmpty)
                 GlassIconButton(
                   icon: PhosphorIconsRegular.pencilSimple,
                   label: 'chat.new'.tr,
-                  onTap: () => unawaited(showSheet<void>(_NewChatSheet(controller: controller))),
+                  onTap: controller.isLoading ? null : () => unawaited(showSheet<void>(_NewChatSheet(controller: controller))),
                 ),
             ],
           ),
           const SizedBox(height: 16),
-          if (ready && controller.threads.isNotEmpty) Rise(child: _Search(controller: controller)),
           ViewStateView(
+            skeleton: Skeleton([
+              const SkeletonBox(height: 48, radius: AppRadius.field),
+              const SizedBox(height: 16),
+              SkeletonRows(
+                7,
+                indent: 66,
+                (i) => SkeletonRow([context.type.t, context.type.s, context.type.tiny], i: i, gap: 1, lead: const SkeletonBox.round(40)),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -89,6 +97,7 @@ class ChatListView extends GetView<ChatListController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (controller.threads.isNotEmpty) Rise(child: _Search(controller: controller)),
                 if (threads.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Rise(
@@ -407,80 +416,85 @@ class ChatThreadView extends GetView<ChatThreadController> {
       final color = thread == null ? (fill: c.ink, on: c.chalk) : _threadColor(context, thread);
       final empty = controller.draft.value.trim().isEmpty;
       final myName = Get.find<AuthService>().user.value?.name.split(' ').first ?? '';
+      // The box to write in stands where it will be from the start; a conversation that is gone or did not load has none.
+      final open = controller.isLoading || controller.state.value == ViewState.success;
+      final room = EdgeInsets.fromLTRB(gutter, inset.top + 120, gutter, bottom + 56 + 60);
       return Scaffold(
         backgroundColor: c.chalk,
         resizeToAvoidBottomInset: false,
         body: StatusCover(child: Stack(
           children: [
             Positioned.fill(
-              child: thread == null || messages.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.fromLTRB(20, inset.top + 90, 20, 0),
-                      child: ViewStateView(
-                        skeleton: const SkeletonChat(),
-                        state: controller.state.value,
-                        onRetry: controller.load,
-                        errorKey: controller.errorMessage.value,
-                        emptyArt: EmptyArt.search,
-            emptyTitle: 'chat.gone',
-                        emptyBody: 'chat.gone_body',
+              child: ViewStateView(
+                skeleton: Skeleton([Expanded(child: _MessagesToCome(room))]),
+                state: controller.state.value,
+                onRetry: controller.load,
+                errorKey: controller.errorMessage.value,
+                inset: EdgeInsets.fromLTRB(20, inset.top + 90, 20, 0),
+                emptyArt: EmptyArt.search,
+                emptyTitle: 'chat.gone',
+                emptyBody: 'chat.gone_body',
+                child: messages.isEmpty
+                    ? Padding(
+                        padding: EdgeInsets.fromLTRB(20, inset.top + 90, 20, 0),
                         child: EmptyState(
                           title: 'chat.say_hello',
                           body: 'chat.say_hello_body'.trp({'name': thread?.title ?? ''}),
+                          art: EmptyArt.chat,
                         ),
+                      )
+                    : ListView.builder(
+                        reverse: true,
+                        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                        padding: room,
+                        itemCount: messages.length + (controller.typing.value ? 1 : 0),
+                        itemBuilder: (context, row) {
+                          final typing = controller.typing.value;
+                          if (typing && row == 0) {
+                            return const Align(alignment: Alignment.centerLeft, child: _Typing());
+                          }
+                          final index = messages.length - 1 - (typing ? row - 1 : row);
+                          final m = messages[index];
+                          final mine = m.senderId == controller.me;
+                          final next = index + 1 < messages.length ? messages[index + 1] : null;
+                          // A time line closes each run of messages from one side.
+                          final endsRun =
+                              next == null ||
+                              next.senderId != m.senderId ||
+                              next.sentAt.difference(m.sentAt).inMinutes > 10;
+                          final firstRunOfSender = !messages.take(index).any((x) => x.senderId == m.senderId);
+                          final who = mine ? myName : thread?.title ?? '';
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Column(
+                              crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                              children: [
+                                if (m.text.isNotEmpty) GestureDetector(onLongPress: () => unawaited(controller.onHold(m)), child: _Bubble(text: m.text, mine: mine)),
+                                for (final f in m.files)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Pressable(
+                                      onTap: () => unawaited(openFile(f)),
+                                      label: 'chat.open_file'.tr,
+                                      child: Chip2('chat.attachment'.tr, icon: PhosphorIconsRegular.paperclip, background: c.paper, foreground: c.ink),
+                                    ),
+                                  ),
+                                if (endsRun)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                                    child: Text(
+                                      firstRunOfSender
+                                          ? '$who · ${DateFormat('H:mm').format(m.sentAt)}'
+                                          : _stamp(m.sentAt),
+                                      style: AppText.tiny(color: c.ink3, height: 1.2),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
-                    )
-                  : ListView.builder(
-                      reverse: true,
-                      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                      padding: EdgeInsets.fromLTRB(gutter, inset.top + 120, gutter, bottom + 56 + 60),
-                      itemCount: messages.length + (controller.typing.value ? 1 : 0),
-                      itemBuilder: (context, row) {
-                        final typing = controller.typing.value;
-                        if (typing && row == 0) {
-                          return const Align(alignment: Alignment.centerLeft, child: _Typing());
-                        }
-                        final index = messages.length - 1 - (typing ? row - 1 : row);
-                        final m = messages[index];
-                        final mine = m.senderId == controller.me;
-                        final next = index + 1 < messages.length ? messages[index + 1] : null;
-                        // A time line closes each run of messages from one side.
-                        final endsRun =
-                            next == null ||
-                            next.senderId != m.senderId ||
-                            next.sentAt.difference(m.sentAt).inMinutes > 10;
-                        final firstRunOfSender = !messages.take(index).any((x) => x.senderId == m.senderId);
-                        final who = mine ? myName : thread.title;
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Column(
-                            crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                            children: [
-                              if (m.text.isNotEmpty) GestureDetector(onLongPress: () => unawaited(controller.onHold(m)), child: _Bubble(text: m.text, mine: mine)),
-                              for (final f in m.files)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Pressable(
-                                    onTap: () => unawaited(openFile(f)),
-                                    label: 'chat.open_file'.tr,
-                                    child: Chip2('chat.attachment'.tr, icon: PhosphorIconsRegular.paperclip, background: c.paper, foreground: c.ink),
-                                  ),
-                                ),
-                              if (endsRun)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
-                                  child: Text(
-                                    firstRunOfSender
-                                        ? '$who · ${DateFormat('H:mm').format(m.sentAt)}'
-                                        : _stamp(m.sentAt),
-                                    style: AppText.tiny(color: c.ink3, height: 1.2),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+              ),
             ),
             // Glass header: messages scroll beneath it.
             Positioned(
@@ -503,29 +517,30 @@ class ChatThreadView extends GetView<ChatThreadController> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    if (thread != null) Avatar(thread.title, photo: thread.avatarUrl, size: 32, background: color.fill, foreground: color.on),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            thread?.title ?? '',
-                            style: context.type.ts,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (thread != null)
+                    if (thread != null) ...[
+                      Avatar(thread.title, photo: thread.avatarUrl, size: 32, background: color.fill, foreground: color.on),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(thread.title, style: context.type.ts, maxLines: 1, overflow: TextOverflow.ellipsis),
                             Text(
                               thread.online ? 'chat.online'.trp({'sub': thread.subtitle}) : thread.subtitle,
                               style: context.type.cap,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ] else if (controller.isLoading)
+                      Expanded(
+                        child: Skeleton([SkeletonRow([context.type.ts, context.type.cap], i: 1, lead: const SkeletonBox.round(32), padding: EdgeInsets.zero)]),
+                      )
+                    else
+                      const Spacer(),
                     if (SchoolConfig.hasFeature('chat.calls') && SchoolConfig.schoolPhone.isNotEmpty) Pressable(
                       label: 'chat.call_office'.tr,
                       onTap: () => unawaited(controller.callOffice()),
@@ -539,14 +554,14 @@ class ChatThreadView extends GetView<ChatThreadController> {
                 ),
               ),
             ),
-            if (thread != null && !writes)
+            if (open && !writes)
               Positioned(
                 left: gutter,
                 right: gutter,
                 bottom: bottom,
                 child: Text('chat.read_only'.tr, textAlign: TextAlign.center, style: context.type.cap.copyWith(color: c.ink2)),
               ),
-            if (thread != null && writes) ...[
+            if (open && writes) ...[
               // A family writing outside the hours teachers answer is told when to expect an answer.
               if (afterHours != null)
                 Positioned(
@@ -623,7 +638,7 @@ class ChatThreadView extends GetView<ChatThreadController> {
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                            hintText: 'chat.message_to'.trp({'name': thread.title}),
+                            hintText: thread == null ? null : 'chat.message_to'.trp({'name': thread.title}),
                             hintStyle: AppText.b(color: c.ink3, height: 1.3),
                           ),
                         ),
@@ -665,6 +680,58 @@ class ChatThreadView extends GetView<ChatThreadController> {
       );
     });
   }
+}
+
+/// The messages to come: bubbles from both sides, the latest at the bottom, each run closed by its time.
+class _MessagesToCome extends StatelessWidget {
+  const _MessagesToCome(this.padding);
+
+  final EdgeInsets padding;
+
+  // From the latest up: whose it is, how wide, its lines, and whether its time is under it.
+  static const _bubbles = [
+    (true, .44, 1, true),
+    (false, .7, 2, true),
+    (false, .46, 1, false),
+    (true, .62, 2, true),
+    (false, .58, 1, true),
+    (true, .7, 2, true),
+    (true, .4, 1, false),
+    (false, .66, 2, true),
+  ];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ListView(
+      reverse: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: padding,
+      children: [
+        for (final (mine, share, lines, timed) in _bubbles)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: (box.maxWidth * share).clamp(0, 270),
+                  child: SkeletonBlock(
+                    radius: const BorderRadius.all(Radius.circular(AppRadius.field)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    [for (var i = 0; i < lines; i++) SkeletonText(AppText.b(height: 1.4), i == lines - 1 ? .7 : 1)],
+                  ),
+                ),
+                if (timed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                    child: SizedBox(width: 72, child: SkeletonText(AppText.tiny(height: 1.2), 1)),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Bubble extends StatelessWidget {

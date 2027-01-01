@@ -42,11 +42,54 @@ class StaffTimeView extends GetView<StaffTimeController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: d == null || d.types.isEmpty ? null : Btn('staff.ask_for_leave', expand: true, icon: PhosphorIconsRegular.calendarPlus, onPressed: () => unawaited(showSheet<void>(LeaveSheet(day: d)))),
+      bottomBar: !controller.isLoading && (d?.types.isEmpty ?? true) ? null : Btn('staff.ask_for_leave', expand: true, icon: PhosphorIconsRegular.calendarPlus, onPressed: controller.isLoading ? null : () => unawaited(showSheet<void>(LeaveSheet(day: d!)))),
       children: [
         const Rise(child: PageTitle('staff.my_day')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonBlock(color: context.app.spectrumFor('teal').soft, padding: const EdgeInsets.all(20), [
+              SkeletonText(context.type.cap, .5),
+              const SizedBox(height: 8),
+              SkeletonText(context.type.h3, .75),
+            ]),
+            const SkeletonLabel(),
+            for (var row = 0; row < 2; row++) ...[
+              if (row > 0) const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var i = 0; i < 2; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: EduCard(
+                        radius: AppRadius.panel,
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SkeletonText(context.type.capB, i == row ? .7 : .55),
+                            const SizedBox(height: 12),
+                            SkeletonText(context.type.h2, .65),
+                            const SizedBox(height: 8),
+                            const SkeletonBox(height: 4, radius: AppRadius.hair),
+                            const SizedBox(height: 8),
+                            SkeletonText(context.type.cap, .45),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            const SkeletonLabel(width: 120),
+            SkeletonRows(
+              2,
+              indent: 72,
+              (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, lead: const SkeletonBox(width: 44, height: 44, radius: AppRadius.md), end: const SkeletonBox.stamp(64), padding: const EdgeInsets.all(16)),
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.staffDay,
@@ -136,7 +179,12 @@ class CheckInCard extends StatelessWidget {
     final c = Get.find<StaffTimeController>();
     return Obx(() {
       final d = c.day.value;
-      if (d == null) return const SizedBox.shrink();
+      // Its own answer comes after Home's: the card keeps its place until then, or everything under it moved down.
+      if (d == null) {
+        return c.isLoading
+            ? Skeleton([EduCard(child: SkeletonRow([context.type.cap, context.type.ts], gap: 2, padding: const EdgeInsets.all(16)))])
+            : const SizedBox.shrink();
+      }
       return EduCard(
         onTap: () => Get.toNamed<void>(AppRoutes.staffMe),
         padding: const EdgeInsets.all(16),

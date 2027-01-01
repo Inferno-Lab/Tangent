@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/calendar.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
@@ -56,6 +57,45 @@ class EventsView extends GetView<EventsController> {
         children: [
           const Rise(child: PageTitle('events.title')),
           ViewStateView(
+            skeleton: Skeleton([
+              const SizedBox(height: 16),
+              SkeletonBlock(height: controller.mayReply ? 206 : 146, padding: const EdgeInsets.fromLTRB(12, 20, 12, 12), [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SkeletonText(context.type.capB, .6),
+                      const SizedBox(height: 10),
+                      SkeletonText(context.type.h2, .7),
+                      const SizedBox(height: 4),
+                      SkeletonText(context.type.s, .94),
+                      SkeletonText(context.type.s, .5),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                if (controller.mayReply) const Padding(padding: EdgeInsets.all(2), child: SkeletonBox(height: 52, radius: 26)),
+              ]),
+              const SkeletonLabel(width: 72),
+              SkeletonRows(
+                5,
+                indent: 80,
+                (i) => SkeletonRow(
+                  [context.type.t, context.type.cap],
+                  i: i,
+                  lead: SizedBox(
+                    width: 52,
+                    child: Column(
+                      children: [
+                        SkeletonText(AppText.h2(height: 1), 28, align: AlignmentDirectional.center),
+                        SkeletonText(AppText.o(height: 1.3), 32, align: AlignmentDirectional.center),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -378,30 +418,15 @@ class EventDetailView extends GetView<EventsController> {
   Widget build(BuildContext context) {
     final c = context.app;
     final inset = MediaQuery.paddingOf(context);
+    // On tablets the reading column stays phone-like and centred, as on every page (PageFrame).
+    final side = math.max<double>(20, (MediaQuery.sizeOf(context).width - 720) / 2);
+    final gone = EdgeInsets.fromLTRB(side, inset.top + 70, side, 0);
     return Obx(() {
       controller.pending.length;
       controller.state.value;
       final event = controller.byId(Get.parameters['id']);
-      if (event == null) {
-        return PageFrame(
-          leading: const BackGlass(),
-          onRefresh: controller.load,
-          children: [
-            ViewStateView(
-              skeleton: const SkeletonDetail(),
-              state: controller.state.value,
-              onRetry: controller.load,
-              errorKey: controller.errorMessage.value,
-              child: const EmptyState(art: EmptyArt.search, title: 'events.gone', body: 'events.gone_body'),
-            ),
-          ],
-        );
-      }
-      final pigment = _pigment(event.category);
-      final answer = controller.mine(event);
-      final going = controller.going(event);
-      // An event with no time of its own (a holiday) has no gates to open; reading one as a time crashed the page.
-      final gates = eventGates(event);
+      final on = event == null ? null : _pigment(event.category).on;
+      final answer = event == null ? null : controller.mine(event);
       final droplet = switch (answer) {
         RsvpStatus.going => AppColors.ok,
         RsvpStatus.maybe => AppColors.late,
@@ -410,23 +435,25 @@ class EventDetailView extends GetView<EventsController> {
       return PageFrame(
         padContent: false,
         topPadding: 0,
-        leading: BackGlass(color: pigment.on),
+        leading: BackGlass(color: on),
+        onRefresh: event == null ? controller.load : null,
         actions: [
-          GlassIconButton(
-            icon: PhosphorIconsRegular.calendarPlus,
-            label: 'notices.add_calendar'.tr,
-            color: pigment.on,
-            onTap: () => unawaited(
-              addToCalendar(
-                title: event.title,
-                first: event.date,
-                details: '${eventWhenWhere(event)}\n${event.description}',
+          if (event != null || controller.isLoading)
+            GlassIconButton(
+              icon: PhosphorIconsRegular.calendarPlus,
+              label: 'notices.add_calendar'.tr,
+              color: on,
+              onTap: event == null ? null : () => unawaited(
+                addToCalendar(
+                  title: event.title,
+                  first: event.date,
+                  details: '${eventWhenWhere(event)}\n${event.description}',
+                ),
               ),
             ),
-          ),
         ],
         bottomBarHeight: 60,
-        bottomBar: controller.canReply(event)
+        bottomBar: event != null && controller.canReply(event)
             ? GlassSegmented(
                 labels: const ['events.going', 'events.maybe', 'events.cant'],
                 index: answer == null ? -1 : _answers.indexOf(answer),
@@ -438,6 +465,69 @@ class EventDetailView extends GetView<EventsController> {
               )
             : null,
         children: [
+          ViewStateView(
+            inset: gone,
+            skeleton: Skeleton([
+              SkeletonBlock(height: 256 + inset.top, radius: BorderRadius.zero, padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), align: MainAxisAlignment.end, [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const SkeletonBox(width: 84, height: 54, radius: AppRadius.md),
+                    const SizedBox(width: 12),
+                    Expanded(child: SkeletonText(context.type.h1, .8)),
+                  ],
+                ),
+              ]),
+              Padding(
+                padding: EdgeInsets.fromLTRB(side, 20, side, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkeletonRows(
+                      2,
+                      indent: 46,
+                      (i) => SkeletonRow([context.type.t, if (i == 0) context.type.cap], i: i + 1, lead: const SkeletonBox(width: 18, height: 18)),
+                    ),
+                    const SizedBox(height: 16),
+                    for (final w in const [1.0, .94, .6]) SkeletonText(context.type.b, w),
+                  ],
+                ),
+              ),
+            ]),
+            state: controller.state.value,
+            onRetry: controller.load,
+            errorKey: controller.errorMessage.value,
+            emptyArt: EmptyArt.search,
+            emptyTitle: 'events.gone',
+            emptyBody: 'events.gone_body',
+            child: event == null
+                ? Padding(padding: gone, child: const EmptyState(art: EmptyArt.search, title: 'events.gone', body: 'events.gone_body'))
+                : _Detail(event: event, controller: controller, side: side),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// An event on its own page: its name and day on its colour, what there is to know, and how many are going.
+class _Detail extends StatelessWidget {
+  const _Detail({required this.event, required this.controller, required this.side});
+
+  final SchoolEvent event;
+  final EventsController controller;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context);
+    final pigment = _pigment(event.category);
+    final going = controller.going(event);
+    // An event with no time of its own (a holiday) has no gates to open; reading one as a time crashed the page.
+    final gates = eventGates(event);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
           BarsOver(ink: pigment.on, child: Container(
             height: 256 + inset.top,
             color: pigment.fill,
@@ -496,7 +586,7 @@ class EventDetailView extends GetView<EventsController> {
             ),
           )),
           Padding(
-            padding: EdgeInsets.fromLTRB(math.max(20, (MediaQuery.sizeOf(context).width - 720) / 2), 20, 20, 0),
+            padding: EdgeInsets.fromLTRB(side, 20, side, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -535,16 +625,15 @@ class EventDetailView extends GetView<EventsController> {
                     index: 2,
                     child: Text(
                       going == 1 ? 'events.one_going'.tr : 'events.n_going'.trn(going),
-                      style: AppText.capB(color: c.ink3),
+                      style: AppText.capB(color: context.app.ink3),
                     ),
                   ),
                 ],
               ],
             ),
           ),
-        ],
-      );
-    });
+      ],
+    );
   }
 }
 

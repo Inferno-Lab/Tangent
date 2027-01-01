@@ -69,7 +69,7 @@ class ChildHealthController extends GetxController with Loadable, OneChild {
   final health = Rxn<ChildHealth>();
 
   @override
-  Future<void> load() => run(() async => health.value = child == null ? null : await _repo.health(child!), isEmpty: () => (health.value?.isEmpty ?? true) && !(health.value?.canAsk ?? false));
+  Future<void> load() => run(() async => health.value = child == null ? null : await _repo.health(child!), isEmpty: () => health.value?.isEmpty ?? true);
 
   Future<bool> addNote(String kind, String text, String action) => change((id) => _repo.addHealthNote(id, kind: kind, text: text, action: action), done: 'health.note_saved');
 
@@ -91,7 +91,7 @@ class ChildDaycareController extends GetxController with Loadable, OneChild {
   @override
   Future<void> load() => run(() async => daycare.value = child == null ? null : await _repo.daycare(child!), isEmpty: () {
     final d = daycare.value;
-    return d == null || (d.bookings.isEmpty && d.days.isEmpty && !(d.canAsk && d.plans.isNotEmpty));
+    return d == null || (d.bookings.isEmpty && d.days.isEmpty);
   });
 
   Future<bool> ask(String plan, DateTime from, List<String> days, String note) => change((id) => _repo.askDaycare(id, plan: plan, from: dayKey(from), days: days, note: note), done: 'daycare.asked');

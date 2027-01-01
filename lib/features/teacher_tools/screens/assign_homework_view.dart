@@ -13,6 +13,7 @@ import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
@@ -32,6 +33,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
       final days = controller.days;
       final clash = due == null ? const <String>[] : controller.dueByDay[DateUtils.dateOnly(due)] ?? const <String>[];
       final cls = controller.classes.where((x) => x.id == classId).firstOrNull;
+      final asking = controller.asking.value;
       return PageFrame(
         formKey: controller.form,
         leading: const BackGlass(close: true),
@@ -67,19 +69,29 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
                   ],
                 ),
               ),
-              Cover(subject: controller.subject.value, width: 30, height: 38),
+              if (controller.subject.value.isNotEmpty)
+                Cover(subject: controller.subject.value, width: 30, height: 38)
+              else if (asking)
+                const Sweep(child: SkeletonBox(width: 30, height: 38)),
             ],
           ),
-          // A teacher of more than one subject in this class says which the homework is for.
-          if (controller.subjects.length > 1) ...[
+          // Which subject the homework is for: said when it is the teacher's only one in this class, picked when there are more.
+          if (asking && controller.subjects.isEmpty) ...[
             const SizedBox(height: 12),
-            ProblemSpot(const ['subjectId'], watch: controller.subject.value, child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final x in controller.subjects)
-                  Chip2(subjectName(x), on: x == controller.subject.value, onTap: () => controller.subject.value = x),
-              ],
+            Skeleton([SkeletonShelf([for (final w in const [88.0, 104.0, 76.0, 120.0, 88.0, 104.0, 76.0]) SkeletonBox(width: w, height: 36, radius: AppRadius.pill)])]),
+          ] else if (controller.subjects.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            // One row that scrolls: how many a class has is not known while it loads, and the fields under it keep their place.
+            ProblemSpot(const ['subjectId'], watch: controller.subject.value, child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                spacing: 8,
+                children: [
+                  for (final x in controller.subjects)
+                    Chip2(subjectName(x), on: x == controller.subject.value, onTap: () => controller.subject.value = x),
+                ],
+              ),
             )),
           ],
           const SizedBox(height: 16),
@@ -163,7 +175,8 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
           ),
           if (cls != null && due != null) ...[
             const SizedBox(height: 6),
-            Text(
+            // Never "nothing else due" before the class has answered.
+            if (asking) Skeleton([SkeletonText(context.type.cap, .6)]) else Text(
               clash.contains(controller.subject.value)
                   ? 'teacher.clash_same'.trp({
                       'subject': subjectName(controller.subject.value),
@@ -179,7 +192,7 @@ class AssignHomeworkView extends GetView<AssignHomeworkController> {
               // A day the school counts as busy (much already due, or an exam paper) reads as a warning.
               style: controller.dueBusy.value ? context.type.cap.copyWith(color: c.badText) : context.type.cap,
             ),
-            if (controller.duePapers.isNotEmpty)
+            if (!asking && controller.duePapers.isNotEmpty)
               Text(
                 'teacher.clash_papers'.trp({
                   'class': classLabel(cls),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/open_link.dart';
@@ -35,9 +36,20 @@ class RosterView extends GetView<RosterController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('teacher.roster', subtitle: 'teacher.roster_n'.trn(controller.students.length))),
+        Rise(child: PageTitle('teacher.roster', waiting: controller.isLoading, subtitle: 'teacher.roster_n'.trn(controller.students.length))),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            SkeletonText(context.type.capB.copyWith(height: 1.2), .4),
+            const SizedBox(height: 8),
+            const SkeletonBox(height: 56, radius: AppRadius.field),
+            const SizedBox(height: 12),
+            SkeletonRows(
+              11,
+              indent: 56,
+              (i) => SkeletonRow([context.type.ts], i: i, lead: SizedBox(width: 28, child: SkeletonText(context.type.cap, 14)), end: const SkeletonBox(width: 8, height: 14)),
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.roster,

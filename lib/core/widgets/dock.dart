@@ -155,13 +155,8 @@ class _DockButton extends StatelessWidget {
                 children: [
                   Icon(on ? item.activeIcon : item.icon, size: 22, color: color),
                   const SizedBox(height: 2),
-                  Text(
-                    item.label.tr,
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: hueText(11, on ? 720 : 560, width: 106, height: 1, color: color),
-                  ),
+                  // A long name on a narrow phone is set smaller, never cut off.
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(item.label.tr, style: hueText(11, on ? 720 : 560, width: 106, height: 1, color: color))),
                 ],
               ),
               if (item.badge > 0)
@@ -208,7 +203,7 @@ class GlassAccountButton extends StatelessWidget {
             Icon(PhosphorIconsRegular.userCircle, size: named ? 22 : 24, color: color),
             if (named) ...[
               const SizedBox(height: 2),
-              Text('settings.account'.tr, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: hueText(11, 560, width: 106, height: 1, color: color)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text('settings.account'.tr, style: hueText(11, 560, width: 106, height: 1, color: color))),
             ],
           ],
         ),

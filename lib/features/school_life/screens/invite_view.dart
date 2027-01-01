@@ -30,6 +30,10 @@ class InviteView extends GetView<InviteController> {
         const Rise(child: PageTitle('visitors.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonCards(3, (i) => [SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox.button(80), padding: EdgeInsets.zero)]),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.visitors,
@@ -39,7 +43,6 @@ class InviteView extends GetView<InviteController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
-              if (controller.invites.isEmpty) const EmptyState(art: EmptyArt.visitors, title: 'visitors.empty', body: 'visitors.empty_body'),
               for (final (i, v) in controller.invites.indexed)
                 Rise(
                   index: i + 1,

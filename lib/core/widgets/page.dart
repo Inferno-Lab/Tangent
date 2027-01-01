@@ -200,10 +200,14 @@ class BackGlass extends StatelessWidget {
 
 /// Large page title with an optional line beneath.
 class PageTitle extends StatelessWidget {
-  const PageTitle(this.title, {this.subtitle, this.small = false, super.key});
+  const PageTitle(this.title, {this.subtitle, this.waiting = false, this.small = false, super.key});
 
   final String title;
   final String? subtitle;
+
+  /// The line under the title is still loading: a bar keeps its room (that of the [subtitle] most likely to come, where it takes
+  /// more than one line), so the page does not move down when it comes.
+  final bool waiting;
   final bool small;
 
   @override
@@ -211,10 +215,20 @@ class PageTitle extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(title.tr, style: small ? context.type.h2 : context.type.h1),
-      if (subtitle != null)
+      if (waiting || subtitle != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(subtitle!.tr, style: context.type.s),
+          child: waiting
+              ? Sweep(
+                  child: Stack(
+                    children: [
+                      if (subtitle != null)
+                        Visibility(visible: false, maintainSize: true, maintainAnimation: true, maintainState: true, child: Text(subtitle!.tr, style: context.type.s)),
+                      SkeletonText(context.type.s, .5),
+                    ],
+                  ),
+                )
+              : Text(subtitle!.tr, style: context.type.s),
         ),
     ],
   );

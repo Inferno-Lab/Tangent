@@ -32,6 +32,13 @@ class TopicWeekView extends GetView<TopicWeekController> {
         const Rise(child: PageTitle('topics.title', subtitle: 'topics.subtitle')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            ClassesToCome(controller.chips),
+            for (final rows in const [3, 2]) ...[
+              const SkeletonLabel(top: 16),
+              SkeletonRows(rows, (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox.stamp(76), padding: const EdgeInsets.all(16))),
+            ],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.learning,

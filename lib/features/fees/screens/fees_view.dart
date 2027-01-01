@@ -68,7 +68,7 @@ class _FeesViewState extends State<FeesView> {
             ],
           ),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: const Skeleton([FeesToCome()]),
             state: state,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,

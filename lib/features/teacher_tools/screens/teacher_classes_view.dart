@@ -45,6 +45,7 @@ class TeacherClassesView extends GetView<TeacherHomeController> {
               Expanded(
                 child: PageTitle(
                   'teacher.classes',
+                  waiting: controller.isLoading,
                   subtitle: controller.classes.isEmpty
                       ? null
                       : 'teacher.classes_sub'.trp({
@@ -60,7 +61,12 @@ class TeacherClassesView extends GetView<TeacherHomeController> {
           ),
           const SizedBox(height: 16),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              for (var i = 0; i < 3; i++) ...[
+                if (i == 1) const SkeletonLabel() else if (i > 1) const SizedBox(height: 12),
+                const _ClassToCome(),
+              ],
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -216,6 +222,39 @@ class _ClassCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A [_ClassCard] to come: its head with the class, its facts and its day, and its keys under it.
+class _ClassToCome extends StatelessWidget {
+  const _ClassToCome();
+
+  @override
+  Widget build(BuildContext context) => EduCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SkeletonBlock(radius: BorderRadius.zero, [
+          SkeletonText(context.type.h2, .4),
+          SkeletonText(context.type.cap, .6),
+          const SizedBox(height: 12),
+          SkeletonText(context.type.capB, .5),
+        ]),
+        Row(
+          children: [
+            for (var i = 0; i < 4; i++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                  child: Column(
+                    children: [const SkeletonBox(width: 22, height: 22), const SizedBox(height: 6), SkeletonText(context.type.capB, 52, align: AlignmentDirectional.center)],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _Tag extends StatelessWidget {

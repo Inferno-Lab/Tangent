@@ -27,9 +27,24 @@ class ReportAreasView extends GetView<ReportAreasController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('report.title', subtitle: v?.className)),
+        Rise(child: PageTitle('report.title', waiting: controller.isLoading, subtitle: v?.className)),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SkeletonChips([72, 72, 72]),
+            const SizedBox(height: 12),
+            SkeletonRows(
+              12,
+              indent: 56,
+              (i) => SkeletonRow(
+                [context.type.ts, context.type.cap],
+                i: i,
+                gap: 2,
+                lead: SizedBox(width: 28, child: SkeletonText(context.type.cap, 14)),
+                end: const SkeletonBox(width: 8, height: 14),
+              ),
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.marks,

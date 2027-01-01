@@ -24,6 +24,10 @@ class ServiceBookView extends GetView<ServiceBookController> {
         const Rise(child: PageTitle('service.title')),
         ViewStateView(
           state: state,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonCards(4, (i) => [SkeletonRow([context.type.ts, context.type.cap], i: i, padding: EdgeInsets.zero)]),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.service,

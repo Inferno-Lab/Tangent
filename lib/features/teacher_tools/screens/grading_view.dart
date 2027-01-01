@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/haptics.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
@@ -38,10 +39,12 @@ class GradingView extends GetView<GradingController> {
       final queue = controller.queue;
       return PageFrame(
         leading: const BackGlass(),
-        actions: [if (items.isNotEmpty) Chip2('teacher.oldest_first'.tr)],
+        actions: [if (items.isNotEmpty || controller.isLoading) Chip2('teacher.oldest_first'.tr)],
         onRefresh: controller.load,
         edgeBar: true,
-        bottomBar: queue.isEmpty
+        bottomBar: controller.isLoading
+            ? const TeacherActionBar.waiting('teacher.start_grading')
+            : queue.isEmpty
             ? null
             : TeacherActionBar(
                 sub: 'teacher.next_in_queue'.tr,
@@ -52,10 +55,54 @@ class GradingView extends GetView<GradingController> {
                 onPressed: () => openGradeSheet(controller, 0),
               ),
         children: [
-          Rise(child: Builder(builder: (context) => Text('teacher.to_grade_n'.trp({'n': '${controller.total}'}), style: context.type.h1))),
+          Rise(child: PageTitle('teacher.to_grade', waiting: controller.isLoading, subtitle: controller.total == 0 ? null : 'teacher.n_waiting'.trp({'n': '${controller.total}'}))),
           const SizedBox(height: 16),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              EduCard(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkeletonRow(
+                      [context.type.t, context.type.cap, context.type.cap],
+                      lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md),
+                      end: const SkeletonBox.stamp(52),
+                      padding: EdgeInsets.zero,
+                    ),
+                    const SizedBox(height: 12),
+                    const SkeletonBox(height: 8, radius: AppRadius.hair),
+                    const SizedBox(height: 6),
+                    SkeletonText(context.type.cap, .7),
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < 3; i++) ...[
+                      Hr(indent: i == 0 ? 0 : 32),
+                      SkeletonRow(
+                        [context.type.t, context.type.cap],
+                        i: i + 1,
+                        lead: const SkeletonBox(width: 33, height: 41),
+                        end: const SkeletonBox(width: 40, height: 9),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SkeletonCards(
+                3,
+                gap: 12,
+                (i) => [
+                  SkeletonRow(
+                    [context.type.t, context.type.cap],
+                    i: i,
+                    lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md),
+                    end: const SkeletonBox(width: 8, height: 14),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,

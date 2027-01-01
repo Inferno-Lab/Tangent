@@ -109,11 +109,13 @@ class _MarksEntryViewState extends State<MarksEntryView> {
       return PageFrame(
         leading: const BackGlass(),
         actions: [
-          Chip2(controller.graded ? 'teacher.graded_chip'.tr : 'teacher.marks_chip'.trp({'max': '${controller.maxMarks}'})),
+          if (controller.isLoading) const Sweep(child: SkeletonBox(width: 88, height: 36, radius: AppRadius.pill)) else Chip2(controller.graded ? 'teacher.graded_chip'.tr : 'teacher.marks_chip'.trp({'max': '${controller.maxMarks}'})),
         ],
         edgeBar: true,
         // Only with marks to enter: no class list or no exam yet leaves nothing to move on to.
-        bottomBar: controller.state.value != ViewState.success
+        bottomBar: controller.isLoading
+            ? const TeacherActionBar.waiting('teacher.next', icon: PhosphorIconsRegular.arrowBendDownLeft)
+            : controller.state.value != ViewState.success
             ? null
             : TeacherActionBar(
                 sub: controller.saving.value ? 'teacher.saving'.tr : 'teacher.saved_typing'.tr,
@@ -129,6 +131,43 @@ class _MarksEntryViewState extends State<MarksEntryView> {
           const SizedBox(height: 12),
           ViewStateView(
             state: controller.state.value,
+            skeleton: Skeleton([
+              const SkeletonBox(height: 48, radius: 24),
+              const SizedBox(height: 12),
+              EduCard(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Expanded(
+                        child: Column(
+                          children: [
+                            SkeletonText(AppText.num(), 40, align: AlignmentDirectional.center),
+                            const SizedBox(height: 2),
+                            SkeletonText(context.type.cap, 56, align: AlignmentDirectional.center),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              EduCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < 8; i++)
+                      SkeletonRow(
+                        [context.type.t],
+                        i: i,
+                        lead: SizedBox(width: 26, child: SkeletonText(context.type.mono, 16)),
+                        end: const SkeletonBox(width: 64, height: 44, radius: AppRadius.md),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      ),
+                  ],
+                ),
+              ),
+            ]),
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyArt: EmptyArt.marks,

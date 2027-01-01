@@ -18,6 +18,7 @@ import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
+import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/features/notices/controllers/notices_controller.dart';
 import 'package:intl/intl.dart';
@@ -88,6 +89,16 @@ class NoticesView extends GetView<NoticesController> {
         children: [
           const Rise(child: PageTitle('notices.title')),
           ViewStateView(
+            skeleton: Skeleton([
+              const SizedBox(height: 12),
+              _Filters(controller: controller),
+              const SkeletonLabel(),
+              SkeletonRows(
+                7,
+                indent: 66,
+                (i) => SkeletonRow([context.type.t, context.type.cap], i: i, lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md), align: CrossAxisAlignment.start),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -350,11 +361,11 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
       return PageFrame(
         leading: const BackGlass(),
         actions: [
-          if (notice != null)
+          if (notice != null || controller.isLoading)
             GlassIconButton(
               icon: PhosphorIconsRegular.export,
               label: 'notices.share'.tr,
-              onTap: () => unawaited(copyText('${notice.title}\n\n${notice.body}')),
+              onTap: notice == null ? null : () => unawaited(copyText('${notice.title}\n\n${notice.body}')),
             ),
         ],
         topPadding: MediaQuery.paddingOf(context).top + 60,
@@ -406,7 +417,16 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
               ),
         children: [
           ViewStateView(
-            skeleton: const SkeletonDetail(),
+            skeleton: Skeleton([
+              const Row(children: [SkeletonBox.stamp(84)]),
+              const SizedBox(height: 12),
+              SkeletonText(context.type.h1, .9),
+              SkeletonText(context.type.h1, .5),
+              const SizedBox(height: 12),
+              SkeletonRow([AppText.capB()], i: 1, lead: const SkeletonBox.round(32), padding: EdgeInsets.zero),
+              const SizedBox(height: 16),
+              for (final w in const [1.0, .95, .98, .9, .55]) SkeletonText(context.type.b, w),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -458,7 +478,7 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
                                 for (var i = 0; i < sittings.length; i++)
                                   _Sitting(
                                     day: sittings[i].$1,
-                                    subjects: sittings[i].$2,
+                                    papers: sittings[i].$2,
                                     last: i == sittings.length - 1,
                                   ),
                               ],
@@ -519,10 +539,10 @@ class NoticeDetailView extends GetView<NoticeDetailController> {
 }
 
 class _Sitting extends StatelessWidget {
-  const _Sitting({required this.day, required this.subjects, required this.last});
+  const _Sitting({required this.day, required this.papers, required this.last});
 
   final DateTime day;
-  final List<String> subjects;
+  final List<ExamPaper> papers;
   final bool last;
 
   @override
@@ -548,11 +568,11 @@ class _Sitting extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Cover(subject: subjects.first, label: '', width: 30, height: 38),
+              Cover(subject: papers.first.subject, label: '', width: 30, height: 38),
               const SizedBox(width: 12),
-              Expanded(child: Text(subjects.map(subjectName).join(' · '), style: context.type.t)),
+              Expanded(child: Text(papers.map((p) => subjectName(p.subject)).join(' · '), style: context.type.t)),
               Text(
-                subjects.length > 1 ? 'notices.sittings'.trn(subjects.length) : '8:30–11:00',
+                papers.length > 1 ? 'notices.sittings'.trn(papers.length) : papers.first.hours,
                 style: context.type.mono.copyWith(color: c.ink3),
               ),
             ],

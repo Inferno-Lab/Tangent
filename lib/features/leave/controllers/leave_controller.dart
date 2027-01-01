@@ -19,6 +19,7 @@ import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 
 DateTime dayOnly(DateTime d) => DateUtils.dateOnly(d);
 
@@ -103,7 +104,9 @@ class LeaveApplyController extends GetxController {
   final note = TextEditingController();
 
   final holidays = <DateTime>{}.obs;
-  String? teacherName;
+
+  /// Who reads the note: Home knows the class teacher already, so the field's name does not change under the reader.
+  String? teacherName = ifOpen<DashboardController>()?.snapshot?.classTeacher;
 
   DateTime get today => dayOnly(Clock.now());
 

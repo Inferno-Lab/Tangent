@@ -2,6 +2,7 @@
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
@@ -13,6 +14,7 @@ import 'package:tangent/data/models/school_life.dart' show Named;
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/data/repositories/early_years_repository.dart';
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 EarlyYearsRepository get _repo => Get.find<EarlyYearsRepository>();
 
@@ -23,6 +25,9 @@ mixin OneClass on GetxController, Loadable {
   final busy = false.obs;
 
   String get className => classes.firstWhereOrNull((c) => c.key == classId.value)?.name ?? '';
+
+  /// The chips to pick one with, before this page's own answer is here: Home has asked already.
+  List<double> get chips => ifOpen<TeacherHomeController>()?.classChips ?? const [];
 
   Future<void> loadClasses() async {
     if (classes.isEmpty) show(await _ownFirst());
@@ -137,9 +142,23 @@ class ClassHealthController extends GetxController with Loadable, OneClass {
   Future<void> load() => run(() async {
     await loadClasses();
     health.value = await _repo.classHealth();
-  });
+  }, isEmpty: () => (health.value?.notes.isEmpty ?? true) && due.isEmpty && health.value!.accidents.isEmpty);
+
+  /// Whether this person writes down accidents; until the page's answer is here, as their role says.
+  bool get mayWrite =>
+      SchoolConfig.hasFeature('health.accidents') &&
+      (isLoading ? Get.find<AuthService>().user.value?.can('health.write') ?? false : (health.value?.canWrite ?? false) && classes.isNotEmpty);
+
+  /// What is to be given today, by the clock.
+  List<({Medicine m, ({String time, DateTime? givenAt, String by}) d})> get due => [
+    for (final m in health.value?.medicine ?? const <Medicine>[])
+      for (final d in m.today) (m: m, d: d),
+  ]..sort((a, b) => a.d.time.compareTo(b.d.time));
 
   Future<List<Student>> children(String classId) => Get.find<DirectoryRepository>().studentsIn(classId);
+
+  /// The class's children as Home has them, to pick from while the list itself is on its way.
+  List<Student>? childrenSoFar(String? classId) => ifOpen<TeacherHomeController>()?.students[classId];
 
   Future<void> give(Medicine m, String? time) async {
     if (!await confirmSheet(

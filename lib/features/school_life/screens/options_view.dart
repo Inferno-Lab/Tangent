@@ -25,6 +25,21 @@ class OptionsView extends GetView<OptionsController> {
         const Rise(child: PageTitle('options.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            SkeletonCards(
+              1,
+              gap: 12,
+              (i) => [
+                SkeletonText(context.type.ts, i.isEven ? .5 : .4),
+                SkeletonText(context.type.cap, .55),
+                const SizedBox(height: 12),
+                const SkeletonChips([96, 76, 118, 88]),
+                const SizedBox(height: 12),
+                const SkeletonBox(height: 56, radius: 16),
+              ],
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.options,

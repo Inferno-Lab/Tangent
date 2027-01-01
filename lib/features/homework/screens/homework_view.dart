@@ -51,15 +51,15 @@ class HomeworkView extends GetView<HomeworkController> {
         ],
         onRefresh: controller.load,
         children: [
-          PageTitle('homework.title', subtitle: _summary(controller, tab, counts)),
+          PageTitle('homework.title', waiting: controller.isLoading, subtitle: _summary(controller, tab, counts)),
           // The filter sits under the title (AGENTS.md, any day of the week): the bottom of the screen belongs to the dock and the one action.
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
             child: GlassSegmented(
+              // Until they are counted, the tabs by name alone: never "Due · 0".
               labels: [
-                'homework.tab_due'.trp({'n': '${counts[0]}'}),
-                'homework.tab_sent'.trp({'n': '${counts[1]}'}),
-                'homework.tab_graded'.trp({'n': '${counts[2]}'}),
+                for (final (i, key) in const ['homework.tab_due', 'homework.tab_sent', 'homework.tab_graded'].indexed)
+                  tidySeparators(key.trp({'n': controller.isLoading ? '' : '${counts[i]}'})),
               ],
               index: tab,
               height: 44,
@@ -68,6 +68,23 @@ class HomeworkView extends GetView<HomeworkController> {
             ),
           ),
           ViewStateView(
+            skeleton: Skeleton([
+              const SkeletonLabel(top: 20),
+              SkeletonCards(
+                6,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                (i) => [
+                  SkeletonRow(
+                    [context.type.t, context.type.cap],
+                    i: i,
+                    gap: 2,
+                    lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md),
+                    end: const SkeletonBox.stamp(44),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -283,26 +300,47 @@ class HomeworkDetailView extends GetView<HomeworkDetailController> {
         padContent: false,
         bottomBar: item != null && pending ? _ActionBar(item: item) : null,
         children: [
-          if (item == null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, inset.top + 70, 20, 0),
-              child: ViewStateView(
-                skeleton: const SkeletonDetail(),
-                state: state,
-                onRetry: controller.load,
-                errorKey: controller.errorMessage.value,
-                emptyArt: EmptyArt.search,
-            emptyTitle: 'homework.not_found',
-                child: const SizedBox.shrink(),
+          ViewStateView(
+            inset: EdgeInsets.fromLTRB(20, inset.top + 70, 20, 0),
+            skeleton: Skeleton([
+              SkeletonBlock(height: heroH, radius: BorderRadius.zero, padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), align: MainAxisAlignment.end, [
+                SkeletonText(context.type.capB, .5),
+                const SizedBox(height: 10),
+                SkeletonText(context.type.h1, .9),
+                SkeletonText(context.type.h1, .5),
+              ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SkeletonChips([120, 80, 76], height: 30),
+                    const SizedBox(height: 16),
+                    for (final w in const [1.0, .6]) SkeletonText(context.type.b, w),
+                    const SizedBox(height: 12),
+                    SkeletonText(context.type.cap, .7),
+                  ],
+                ),
               ),
-            )
-          else ...[
-            _Hero(item: item, height: heroH, teacher: controller.teacher),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: _DetailBody(item: item, mine: mine),
-            ),
-          ],
+            ]),
+            state: state,
+            onRetry: controller.load,
+            errorKey: controller.errorMessage.value,
+            emptyArt: EmptyArt.search,
+            emptyTitle: 'homework.not_found',
+            child: item == null
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Hero(item: item, height: heroH, teacher: controller.teacher),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        child: _DetailBody(item: item, mine: mine),
+                      ),
+                    ],
+                  ),
+          ),
         ],
       );
     });
@@ -320,34 +358,28 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final hw = item;
     final pigment = AppColors.subject(hw.subject);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: context.reduceMotion ? 1 : .6, end: 1),
-      duration: AppMotion.t3,
-      curve: kEase,
-      // Revealed from the top, never scaled: scaling squashed the title and the due line while it opened.
-      builder: (context, t, child) => ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: t, child: child)),
-      child: BarsOver(ink: pigment.on, child: Container(
-        height: height,
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        alignment: Alignment.bottomLeft,
-        decoration: BoxDecoration(color: pigment.fill),
-        foregroundDecoration: BoxDecoration(
-          border: Border(left: BorderSide(color: AppColors.amoled.chalk.withValues(alpha: 0.18), width: 10)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Overline(
-              [?hw.breakName, subjectName(hw.subject), ?teacher].join(' · '),
-              color: pigment.on.withValues(alpha: .8),
-            ),
-            const SizedBox(height: 10),
-            Text(hw.title, style: context.type.h1.copyWith(color: pigment.on), maxLines: 3),
-          ],
-        ),
-      )),
-    );
+    // It stands where its outline stood: no reveal, which pushed the page under it down.
+    return BarsOver(ink: pigment.on, child: Container(
+      height: height,
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      alignment: Alignment.bottomLeft,
+      decoration: BoxDecoration(color: pigment.fill),
+      foregroundDecoration: BoxDecoration(
+        border: Border(left: BorderSide(color: AppColors.amoled.chalk.withValues(alpha: 0.18), width: 10)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Overline(
+            [?hw.breakName, subjectName(hw.subject), ?teacher].join(' · '),
+            color: pigment.on.withValues(alpha: .8),
+          ),
+          const SizedBox(height: 10),
+          Text(hw.title, style: context.type.h1.copyWith(color: pigment.on), maxLines: 3),
+        ],
+      ),
+    ));
   }
 }
 
@@ -379,8 +411,10 @@ class _DetailBody extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Rise(index: 1, child: Text(item.description, style: context.type.b)),
+        if (item.description.trim().isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Rise(index: 1, child: Text(item.description, style: context.type.b)),
+        ],
         // Sent back by the teacher: why, so it can be done again.
         if (status == HomeworkStatus.returned && (mine?.returnNote ?? '').isNotEmpty) ...[
           const SizedBox(height: 16),

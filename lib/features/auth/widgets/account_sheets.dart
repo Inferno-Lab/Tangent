@@ -12,6 +12,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/sheets.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
@@ -238,7 +239,7 @@ class _DevicesSheetState extends State<_DevicesSheet> {
           Text('account.devices_body'.tr, style: context.type.s),
           const SizedBox(height: 12),
           if (list == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator.adaptive()))
+            Skeleton([for (var i = 0; i < 2; i++) SkeletonRow([context.type.ts, context.type.cap], i: i, padding: const EdgeInsets.symmetric(vertical: 8))])
           else if (list.isEmpty)
             Text('account.no_devices'.tr, style: context.type.cap)
           else

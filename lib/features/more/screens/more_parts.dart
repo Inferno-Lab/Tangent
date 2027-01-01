@@ -125,11 +125,11 @@ class _FindState extends State<_Find> {
   }
 }
 
-/// A card of rows with a heading in it (the boards' `.gh`) and a hairline between rows.
+/// A card of rows with a heading in it (the boards' `.gh`) and a hairline between rows. No [title] while it loads.
 class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.children});
+  const _Card({required this.children, this.title});
 
-  final String title;
+  final String? title;
   final List<Widget> children;
 
   @override
@@ -137,7 +137,7 @@ class _Card extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(title, style: context.type.label)),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: title == null ? SkeletonText(context.type.label, 96) : Text(title!, style: context.type.label)),
         for (final (i, r) in children.indexed)
           DecoratedBox(
             decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: context.app.line))),
@@ -156,7 +156,7 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final leads = group.tiles.where((t) => t.line != null).take(2).toList();
+    final leads = group.tiles.where((t) => t.leads).take(2).toList();
     final rest = group.tiles.where((t) => !leads.contains(t)).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,24 +203,33 @@ String _spoken(MoreTile t) => [if (t.count > 0) 'more.tile_new'.trp({'name': t.t
 /// A page that leads its group, in the group's colour: its picture, its name and what is on. [wide] takes the whole row, with
 /// [end] (a button) under the words.
 class _Lead extends StatelessWidget {
-  const _Lead(this.tile, this.colour, {this.wide = false, this.end});
+  const _Lead(this.tile, this.colour, {this.wide = false, this.steady = false, this.end});
 
   final MoreTile tile;
   final String colour;
   final bool wide;
+
+  /// As tall with a short line or none as with one that takes two, for what changes through the day: nothing under it moves.
+  final bool steady;
   final Widget? end;
 
   @override
   Widget build(BuildContext context) {
     final tone = context.app.spectrumFor(colour);
     final icon = Icon(tile.icon, size: 28, color: tone.ink);
+    final bar = tone.ink.withValues(alpha: .12);
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(tile.title, style: context.type.t.copyWith(color: tone.ink)),
-        if (tile.line != null) const SizedBox(height: 2),
-        if (tile.line != null) Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap.copyWith(color: tone.ink.withValues(alpha: .84))),
+        if (tile.title.isEmpty) SkeletonText(context.type.t, .5, color: bar) else Text(tile.title, style: context.type.t.copyWith(color: tone.ink)),
+        if (tile.leads) const SizedBox(height: 2),
+        // Half a phone's row wide, most lines take two; a whole row, or a tablet's half, has room for one.
+        if (tile.waiting) ...[
+          SkeletonText(context.type.cap, .9, color: bar),
+          if (!wide && MediaQuery.sizeOf(context).width < 600) SkeletonText(context.type.cap, .6, color: bar),
+        ] else if (tile.line != null)
+          Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap.copyWith(color: tone.ink.withValues(alpha: .84))),
       ],
     );
     return Pressable(
@@ -246,6 +255,7 @@ class _Lead extends StatelessWidget {
                         icon,
                         const SizedBox(width: 16),
                         Expanded(child: words),
+                        if (steady) SizedBox(height: context.linesHeight(context.type.t, 1) + 2 + context.linesHeight(context.type.cap, 2)),
                         if (tile.count > 0) ...[const SizedBox(width: 12), _Count(tile.count)],
                         if (end != null) ...[const SizedBox(width: 12), end!],
                       ],
@@ -331,13 +341,20 @@ class _Cell extends StatelessWidget {
           const SizedBox(width: 12),
           Flexible(
             fit: centred ? FlexFit.loose : FlexFit.tight,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tile.title, style: context.type.ts.copyWith(color: text)),
-                if (tile.line != null) Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
-              ],
+            // Alone in its row it stands in the middle, by a width its line does not change.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: centred && (tile.waiting || tile.line != null) ? 176 : 0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tile.title, style: context.type.ts.copyWith(color: text)),
+                  if (tile.waiting)
+                    SkeletonText(context.type.cap, centred ? 144 : .8)
+                  else if (tile.line != null)
+                    Text(tile.line!, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.cap),
+                ],
+              ),
             ),
           ),
           if (tile.count > 0) ...[const SizedBox(width: 8), _Count(tile.count)],

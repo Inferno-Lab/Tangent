@@ -25,8 +25,14 @@ class FormsView extends GetView<FormsController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('forms.title', subtitle: 'forms.waiting_n'.trn(controller.waiting.length))),
+        Rise(child: PageTitle('forms.title', waiting: controller.isLoading, subtitle: 'forms.waiting_n'.trn(controller.waiting.length))),
         ViewStateView(
+          skeleton: Skeleton([
+            SkeletonCards(
+              4,
+              (i) => [SkeletonRow([context.type.ts, context.type.cap, context.type.cap], i: i, end: const SkeletonBox(width: 92, height: 36, radius: 18), padding: EdgeInsets.zero)],
+            ),
+          ]),
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,

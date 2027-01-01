@@ -82,7 +82,7 @@ Future<List<String>> detailRoutes(UserRole role) async {
   if (role == UserRole.teacher) {
     final me = Get.find<AuthService>().user.value!;
     final classes = await Get.find<DirectoryRepository>().classesForTeacher(me.id);
-    return [for (final c in classes.take(1)) for (final r in ['/teacher/attendance/${c.id}', '/teacher/marks/${c.id}', '/teacher/class/${c.id}']) if (mayOpen(r)) r];
+    return [for (final c in classes.take(1)) for (final r in ['/teacher/attendance/${c.id}', '/teacher/marks/${c.id}', '/teacher/report/${c.id}', '/teacher/class/${c.id}']) if (mayOpen(r)) r];
   }
   if (role == UserRole.driver) return [];
   final me = Get.find<AuthService>().user.value!;

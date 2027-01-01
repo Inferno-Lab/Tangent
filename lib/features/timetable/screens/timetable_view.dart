@@ -35,13 +35,14 @@ class TimetableView extends GetView<TimetableController> {
       return PageFrame(
         leading: tab ? null : const BackGlass(),
         dockPage: tab,
-        // Offered once there is a week to add: a family's needs its child's class, a teacher's is their own.
+        // Offered where there is a week to add: a family's needs its child's class, a teacher's is their own. In its place while
+        // the week loads, so the page does not move down when it comes.
         actions: [
-          if (controller.state.value == ViewState.success && (cls != null || controller.forTeacher))
+          if (controller.isLoading || controller.state.value == ViewState.success && (cls != null || controller.forTeacher))
             GlassIconButton(
               icon: PhosphorIconsRegular.calendarPlus,
               label: 'timetable.add_calendar'.tr,
-              onTap: () => unawaited(addLessonsToCalendar(classId: controller.forTeacher ? null : cls!.id)),
+              onTap: controller.isLoading ? null : () => unawaited(addLessonsToCalendar(classId: controller.forTeacher ? null : cls!.id)),
             ),
         ],
         onRefresh: controller.load,
@@ -52,6 +53,7 @@ class TimetableView extends GetView<TimetableController> {
             controller.dateOf(index) == null || !const ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].contains(controller.keys[index])
                 ? controller.dayLabel(index)
                 : DateFormat('EEEE').format(controller.dateOf(index)!),
+            waiting: controller.isLoading,
             subtitle: cls == null
                 ? (controller.forTeacher && day != null ? 'timetable.lessons'.trn(classes) : null)
                 : 'timetable.subtitle'.trp({
@@ -62,6 +64,7 @@ class TimetableView extends GetView<TimetableController> {
           ),
           const SizedBox(height: 16),
           ViewStateView(
+            skeleton: Skeleton([_Timeline(controller: controller)]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -78,22 +81,40 @@ class TimetableView extends GetView<TimetableController> {
   }
 }
 
+/// A day's lessons, each beside its time. Without a [day] yet, the outline of the day most schools have.
 class _Timeline extends StatelessWidget {
-  const _Timeline({required this.controller, required this.day});
+  const _Timeline({required this.controller, this.day});
 
   final TimetableController controller;
-  final TimetableDay day;
+  final TimetableDay? day;
 
   static const k = 1.6;
+
+  /// Lessons of forty minutes from half past eight, with a break after the third.
+  static List<PeriodSlot> get _usual {
+    var at = 8 * 60 + 30;
+    return [
+      for (final minutes in const [40, 40, 40, 20, 40, 40, 40, 40, 40])
+        PeriodSlot(
+          id: '',
+          subject: '',
+          start: '${at ~/ 60}:${at % 60}',
+          end: '${(at += minutes) ~/ 60}:${at % 60}',
+          room: '',
+          kind: minutes == 20 ? PeriodKind.breakTime : PeriodKind.klass,
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final periods = day.periods;
+    final day = this.day;
+    final periods = day?.periods ?? _usual;
     final start = minutesOf(periods.first.start);
     final end = minutesOf(periods.last.end);
     final now = nowMinutes();
-    final showNow = controller.isToday && now >= start && now <= end;
+    final showNow = day != null && controller.isToday && now >= start && now <= end;
     double y(int m) => (m - start) * k;
     return SizedBox(
       height: (end - start) * k + 10,
@@ -110,19 +131,29 @@ class _Timeline extends StatelessWidget {
                 height: (minutesOf(p.start) - minutesOf(periods[i - 1].end)) * k - 6,
                 child: _Free(minutes: minutesOf(p.start) - minutesOf(periods[i - 1].end)),
               ),
-          for (final p in periods) ...[
+          for (final (i, p) in periods.indexed) ...[
             if (p.kind == PeriodKind.klass)
               Positioned(
                 left: 0,
                 top: y(minutesOf(p.start)) - 6,
-                child: Text(clockOf(minutesOf(p.start)), style: context.type.mono),
+                child: day == null ? SkeletonText(context.type.mono, 32) : Text(clockOf(minutesOf(p.start)), style: context.type.mono),
               ),
             Positioned(
               left: 44,
               right: 0,
               top: y(minutesOf(p.start)),
               height: (minutesOf(p.end) - minutesOf(p.start)) * k - 2,
-              child: _Block(period: p, controller: controller, past: controller.isToday && minutesOf(p.end) <= now),
+              child: day == null
+                  ? SkeletonBlock(
+                      radius: BorderRadius.circular(AppRadius.md),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      align: MainAxisAlignment.center,
+                      [
+                        if (p.kind == PeriodKind.klass) ...[SkeletonText(AppText.t(height: 1.1), i.isEven ? .5 : .36), SkeletonText(AppText.cap(height: 1.2), i.isEven ? .6 : .7)]
+                        else SkeletonText(context.type.tiny, .3),
+                      ],
+                    )
+                  : _Block(period: p, controller: controller, past: controller.isToday && minutesOf(p.end) <= now),
             ),
           ],
           if (showNow) ...[

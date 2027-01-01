@@ -14,6 +14,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 import 'package:tangent/features/teacher_tools/widgets/teacher_action_bar.dart';
@@ -82,20 +83,23 @@ class PostNoticeView extends GetView<PostNoticeController> {
             )),
           ],
           // A school whose categories are all kept to other roles (Notices → Settings) has none to pick here.
-          if (controller.categories.isNotEmpty) ...[
+          if (controller.asking.value || controller.categories.isNotEmpty) ...[
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 8),
               child: Text('teacher.type'.tr, style: AppText.capB(color: c.ink2, height: 1.2)),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final k in controller.categories)
-                  Chip2(k.name, on: controller.category.value == k.key, onTap: () => controller.category.value = k.key),
-              ],
-            ),
+            if (controller.asking.value)
+              const Skeleton([SkeletonChips([84, 96, 72, 104, 80])])
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final k in controller.categories)
+                    Chip2(k.name, on: controller.category.value == k.key, onTap: () => controller.category.value = k.key),
+                ],
+              ),
           ],
           const SizedBox(height: 12),
           Field(controller: controller.title, name: 'title', hint: 'teacher.notice_title', help: 'field.notice_title', textInputAction: TextInputAction.next, maxLength: 120, validator: Validators.text(min: 3, max: 120)),
@@ -168,7 +172,7 @@ class PostNoticeView extends GetView<PostNoticeController> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (picked != null) ...[Stamp(picked.name, color: tone, size: 10), const SizedBox(height: 10)],
+                      if (picked != null) ...[Stamp(picked.name, color: tone, size: 10), const SizedBox(height: 10)] else if (controller.asking.value) ...[const SkeletonBox.stamp(64), const SizedBox(height: 10)],
                       Text(
                         title.isEmpty ? 'teacher.notice_title'.tr : title,
                         style: context.type.t.copyWith(color: title.isEmpty ? c.ink3 : null),
