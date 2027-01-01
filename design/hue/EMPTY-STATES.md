@@ -2,25 +2,25 @@
 
 Approved by the owner on 10 November 2026, together with Tangent Hue ([README](README.md)). Built: the web kit is `packages/web-ui/src/empty/` (its scenes generated from the boards by `build.mjs`), the app's `lib/core/widgets/empty_kit.dart`. Modules added since have their own scenes on `EmptyAdmin6`–`8` and `EmptyConsole5`–`6`; the inventory below is the first set.
 
-The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAdmin*.html`, `src/EmptyConsole*.html` and `src/EmptyApp*.html`, with `empty.css` for the kit's CSS. They are on the canvas pages **Empty states · admin / console / app**. Build with `node build.mjs`; check the final frames with `node qa.mjs @e EmptyAdmin1` (it renders with reduced motion on) and the motion with `node anim.mjs EmptyAdmin3 760 800 640 460`.
+The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAdmin*.html`, `src/EmptyConsole*.html` and `src/EmptyApp*.html`, with `empty.css` for the kit's CSS. They are on the canvas pages **Empty states · admin / console / app**. Build with `node build.mjs`; check them with `node qa.mjs @e EmptyAdmin1`.
 
 ## The rules
 
 1. **No shared layout.** Each page has its own composition, drawn from what the page does (its grid, its receipt, its shelf, its route). The owner rejected one shared two-column frame: "every empty state has the same structure and the same layout".
-2. What *is* shared is the kit: the words block, the scene parts and the motion beats.
+2. What *is* shared is the kit: the words block and the scene parts.
 3. **Words:** a heading that says it is empty ("No homework has been set yet"), one line of at most 60 characters on what the page is for, one main button that fixes it; a second link only when truly needed; never a dead end. No hint box, no paragraph (the owner, 31 December 2026: too many words made an empty page look full). Where a school cannot fix it itself, the button asks Tangent (a setting Tangent keeps or has locked; the school sets the rest itself).
-4. **Scene:** one story of up to six beats in a 10 s loop (enter at 0.6, 1.8, 3.0, 4.2, 5.4, 6.6 s; hold to 9.2 s; fade; loop), built only from the product's own parts (cards, rows, tags, bars, tiles). No images, illustrations or icons inside the scene. `aria-hidden`, nothing clickable.
-5. **No words or figures in the scene.** An invented name or amount reads as the school's own record. The boards keep their sample text (it sets each bar's length); `EmptyState.tsx` draws every text outside the words block as a soft bar, and the app's `empty_kit.dart` draws bars.
+4. **Scene:** one finished picture, built only from the product's own parts (cards, rows, tags, bars, tiles). **Nothing in it moves** (the owner, 1 January 2027: the 10 s stories made people wait for something to appear): no entrance, no loop, no count-up. No images or icons inside it. `aria-hidden`, nothing clickable. `rules.test.ts` and `design_rules_test.dart` fail on anything that moves.
+   **It never looks like a skeleton**: soft grey bars on a white card are how the product says “loading”, so a scene is a poster in the school's colour: the ground is its soft tint, paper is white (a lighter step of the ground in the dark), lines are two steps of the hue, and chips, discs and blocks are solid.
+5. **No words or figures in the scene.** An invented name or amount reads as the school's own record. The boards keep their sample text (it sets each bar's length); `EmptyState.tsx` draws every text outside the words block as a bar of the school's colour, and the app's `empty_kit.dart` draws bars.
 6. **Tokens only**, so light, dark and every school colour work.
-7. **Narrow** (below about 640 px): every web composition falls back to one column. On the phone each page has its own arrangement (see the app boards).
-8. **Reduced motion:** the last frame, still (replaced parts hidden, counters at their final value).
-9. **Page icons** in labels and buttons come from `icon-map.mjs` (`[[es:@fees|…]]`), so the empty state, the menu and the app tabs show the same icon.
-10. **Only when truly empty.** Loading and error states stay as they are. A filter or search with no results is not an empty page (Search has its own no-match state).
+7. **Narrow** (below about 760 px): every web composition falls back to one column, and on a phone the scene is drawn smaller, whole, never with its parts squeezed. On the phone each page has its own arrangement (see the app boards).
+8. **Page icons** in labels and buttons come from `icon-map.mjs` (`[[es:@fees|…]]`), so the empty state, the menu and the app tabs show the same icon.
+9. **Only when truly empty.** A page says it is empty once its data says so, never while it loads or when it failed (`NotYet` stands in a list's place until then; the page checks fail an empty state that shows and goes away again, `empty too early`). A filter or search with no results is not an empty page (Search has its own no-match state).
 
 ## How it was built
 
-- **Web (admin and console):** one module in `packages/web-ui` (for example `src/empty/`) with the words block, the scene parts and the beats (port `empty.css`: keyframes, `.sc` parts, the `.lay` one-column fallback), plus one small scene component per page next to that page. Time the motion with the beat tokens, not literal durations, and respect `prefers-reduced-motion`. Add the new class names to `rules.test.ts` expectations.
-- **App (Flutter):** an `EmptyKit` in `lib/core/widgets/` (words block, scene parts, a 10 s `AnimationController` exposing the six beats, `MediaQuery.disableAnimations` showing the last frame) and one scene widget per screen. It replaces today's `ViewStateView(emptyArt: …)` and `EmptyArt` illustrations where the data is really empty; loading and error branches stay. Copy goes through translation keys (`en` first).
+- **Web (admin and console):** one module in `packages/web-ui` (for example `src/empty/`) with the words block and the scene parts (`empty.css`: the `.sc` parts, the `.lay` one-column fallback); `build.mjs` writes every board's scene into `scenes.ts`.
+- **App (Flutter):** an `EmptyKit` in `lib/core/widgets/` (words block, scene parts) and one still scene per screen (`EmptyArt`), shown by `ViewStateView(emptyArt: …)` where the data is really empty. Copy goes through translation keys (`en` first).
 - Wire each one only on the empty branch of the page's data (no rows from the API, not a failed or loading request).
 
 ## Inventory
@@ -96,4 +96,4 @@ The source of truth is the boards: `src/EmptyFrame.html` (the kit), `src/EmptyAd
 | grading | Good-empty: a pile of work flies off to "0 left" | Nothing left to check | Set homework |
 | marks_entry | Words in the header; a marks sheet typing in | Marks for each exam | See exam dates |
 
-The exact body copy, examples and beats for each are in the board sources.
+The exact body copy and examples for each are in the board sources. Where a line above tells a story (“a draft that writes itself”), the scene is that story's last moment.

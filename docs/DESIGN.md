@@ -131,7 +131,7 @@ page background (flat)
 | **Support frame** | Red inset frame around the window plus a red pill "Tangent support in <school> · read-only · mm:ss left · End session". |
 | **Avatar** `.av` | 34–76 px circle, initials, tint pair; stacks overlap by 8 px with a ring. |
 | **Illustration** | 12 flat object scenes (register, noticeboard, receipt, notebooks, search-paper, checklist, plug, padlock, torn-page, envelope, map-pin, calendar): thick near-black outline, flat accent/amber/red/green fills from the theme, soft ellipse shadow, strokes draw in once. **No faces, characters, animals, mascots.** Colours follow the theme. |
-| **Empty card** `EmptyCard` | Header (title, chip with the zero), centred illustration, 22 px display heading, 14 px body, 1–2 actions. Variants: empty, error (red chip, "Try again"). A page or tab with nothing in it uses `EmptyState` and its own animated scene, a small list inside a card `EmptyNote`. An address that does not exist shows the flip-board 404 (`packages/web-ui/src/notfound`). |
+| **Empty card** `EmptyCard` | Header (title, chip with the zero), centred illustration, 22 px display heading, 14 px body, 1–2 actions. Variants: empty, error (red chip, "Try again"). A page or tab with nothing in it uses `EmptyState` and its own scene, a small list inside a card `EmptyNote`. Nothing in an empty state moves (the owner, 1 January 2027: what moved read as a page still loading). An address that does not exist shows the flip-board 404 (`packages/web-ui/src/notfound`). |
 | **Skeleton** `.skc` | Shimmering rounded block with the final layout's size, so nothing jumps when data arrives. |
 
 ## 5. Motion

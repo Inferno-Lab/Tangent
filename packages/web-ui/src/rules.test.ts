@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_PACKS, SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
-import { SCENES } from './empty/scenes';
+import { SCENES, SCENE_CSS } from './empty/scenes';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -222,7 +222,14 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });
 
-  it('gives every empty list, tab and card an animated empty state, never a bare line of text', () => {
+  // A picture that moved read as a page still loading (the owner, January 2027).
+  it('draws every empty state as a still picture', () => {
+    const drawn = { scenes: SCENE_CSS, ...Object.fromEntries(['empty.css', 'illustrations/illustrations.css'].map((f) => [f, read(path.join(root, 'packages/web-ui/src', f))])) };
+    expect(Object.entries(drawn).filter(([, text]) => /@keyframes|\banimation\s*:|\btransition\s*:[^;}]*transform/.test(text)).map(([name]) => name), 'an empty state never moves').toEqual([]);
+    expect(Object.entries(SCENES).filter(([, html]) => /class="[^"]*\b(k[1-6]|n[1-6]|o[1-6]|out)\b/.test(html)).map(([name]) => name), 'a scene is one finished picture: no beats, and nothing that another part replaces').toEqual([]);
+  });
+
+  it('gives every empty list, tab and card an empty state, never a bare line of text', () => {
     // A block of plain text that says there is nothing ("No bookings", "Nobody is overdue") is an empty state drawn by hand:
     // use <EmptyState scene> for a page or tab, <EmptyNote> inside a card, <EmptyCard> for a card of its own.
     const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json', 'packages/web-ui/src/i18n/en.json']
@@ -342,10 +349,10 @@ describe('the design system', { timeout: 30_000 }, () => {
   it('uses only tokens a stylesheet defines', () => {
     // A board's own token (var(--ft)) or a retired one silently falls back to nothing: the font or colour is simply lost.
     const sources = [...apps, ...ui].filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\.|scenes\.ts$/.test(f));
-    const defined = new Set(sources.flatMap((f) => [...read(f).matchAll(/(--[\w-]+)\s*['"`]?\s*:|setProperty\(\s*['"`](--[\w-]+)|['"`](--[\w-]+)['"`]\s*[,\]]/g)].map((m) => m[1] ?? m[2] ?? m[3]!)));
+    const defined = new Set([...sources.map(read), SCENE_CSS].flatMap((s) => [...s.matchAll(/(--[\w-]+)\s*['"`]?\s*:|setProperty\(\s*['"`](--[\w-]+)|['"`](--[\w-]+)['"`]\s*[,\]]/g)].map((m) => m[1] ?? m[2] ?? m[3]!)));
     // A token with a fallback (var(--x, …)) or built from a name (var(--sp-${c}-cs)) is not a fixed name to check.
     expect(hits(sources, /var\(--/, (line) => [...line.matchAll(/var\((--[\w-]+?)(-?\$\{|\s*,|\))/g)].some((m) => m[2] === ')' && !defined.has(m[1]!))),
-      'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
+      'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…, the empty pictures’ own): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
   });
 
   it('names every kind of background work on the console’s Health page', () => {

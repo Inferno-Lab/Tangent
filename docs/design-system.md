@@ -65,8 +65,8 @@ danger, plain), fields 52.
 ## Empty states
 
 `ViewStateView(emptyArt:, emptyTitle:, emptyBody:, emptyActions:)` with an `EmptyArt` scene from
-`empty_kit.dart`: the app boards' animated scenes (a 10 s loop built from `Beat`), drawn
-without words: every word or figure is a bar. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
+`empty_kit.dart`: the app boards' scenes as still pictures in the school's colour (nothing in an empty state moves: what moved
+read as a page still loading), drawn without words: every word or figure is a bar. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
 
 ## Icons
 

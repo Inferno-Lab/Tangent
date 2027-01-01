@@ -169,8 +169,6 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 @keyframes nOut{to{opacity:0;transform:scale(.97)}}
 /* Something on its way out (see Presence) cannot be clicked or focused while it fades. */
 .nest [data-leaving]{pointer-events:none}
-.nest .float{animation:nFloat 5s ease-in-out infinite;animation-delay:var(--d,0s)}
-@keyframes nFloat{50%{transform:translateY(-9px)}}
 /* A button that opens a menu: its chevron turns while the menu is open. */
 .nest .btn .cv{transition:transform var(--t2) var(--e)}
 .nest .btn[aria-expanded=true] .cv{transform:rotate(180deg)}
@@ -230,8 +228,8 @@ html:has(.nest .scrim:not([data-leaving])){background-color:var(--bd-dim);transi
 /* reduce motion */
 .theme-swap .nest *,.theme-swap .nest *::before,.theme-swap .nest *::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
 /* transition:none, not a 1 ms duration: a duration on its own turns on `transition: all` for every element. */
-@media (prefers-reduced-motion:reduce){.nest *,.nest *::before,.nest *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.es,.es-host,.en,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call,.il>*){animation-name:nFade!important;animation-delay:0s!important}.nest :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest :is(.float,.en .eni,.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest .skc::after{animation:none!important}.nest :is(.toast,.toast[data-leaving]){transform:none!important}}
-.nest.rm *,.nest.rm *::before,.nest.rm *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest.rm :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.es,.es-host,.en,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call,.il>*){animation-name:nFade!important;animation-delay:0s!important}.nest.rm :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest.rm :is(.float,.en .eni,.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest.rm .skc::after{animation:none!important}.nest.rm :is(.toast,.toast[data-leaving]){transform:none!important}
+@media (prefers-reduced-motion:reduce){.nest *,.nest *::before,.nest *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call){animation-name:nFade!important;animation-delay:0s!important}.nest :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest :is(.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest .skc::after{animation:none!important}.nest :is(.toast,.toast[data-leaving]){transform:none!important}}
+.nest.rm *,.nest.rm *::before,.nest.rm *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest.rm :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call){animation-name:nFade!important;animation-delay:0s!important}.nest.rm :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest.rm :is(.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest.rm .skc::after{animation:none!important}.nest.rm :is(.toast,.toast[data-leaving]){transform:none!important}
 /* Icons (Tangent Hue's set, packages/web-ui/src/Icon.tsx). */
 .nest .ic{flex:none;display:block}
 .nest .itile{width:56px;height:56px;border-radius:16px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;flex:none}

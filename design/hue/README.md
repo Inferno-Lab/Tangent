@@ -18,8 +18,7 @@ The approved design system for the Flutter app, the school admin and the console
 | `preview/preview.html` | A small local renderer for the boards (`preview.html?f=Today&w=1440`). |
 | `qa.mjs` | Renders boards in Playwright, records heights, flags overflow, clipping and wrapping, writes contact sheets to `shots/` (ignored). |
 | `contrast.mjs` | Checks every text/background pair against WCAG AA for each seed, light and dark. |
-| `empty.css` | The empty-state kit: words block, scene parts, the six motion beats, the one-column fallback and reduced motion. |
-| `anim.mjs` | Captures a board at three moments of the 10 s loop (`node anim.mjs Board x y w h`) to check motion. |
+| `empty.css` | The empty-state kit: words block, the parts of a still scene, its colours and the one-column fallback. |
 | `icon-map.mjs` | **One meaning, one icon**: every page, module and tab (`PAGES`), the small symbols and statuses (`GLYPHS`) and the four sizes. Boards say `[[i:@fees]]`; nothing else picks a page icon. |
 | `packages/web-ui/src/icons.ts`, `lib/core/widgets/app_icons.dart` | Generated from `icon-map.mjs` by `build.mjs`: the web set (`IC`, `GLYPH`, `ICON_SIZE`) and the app set (`AppIcons`). The Hue build copies them in; never edit them. |
 | `icons.mjs`, `chk.mjs` | Icon paths read from the vendored `packages/phosphor_flutter` fonts; `node chk.mjs name…` checks names exist. |

@@ -1,18 +1,17 @@
 <div class="hue s-emerald doc" style="gap:32px">
-  <div class="col" style="gap:8px"><h1 class="dh" style="font-size:40px;line-height:44px">The empty-state kit</h1><p class="lead">There is no shared layout. Every empty page is composed from what that page does. What they share is the kit: the words, the scene parts, the motion beats and the rules below.</p></div>
+  <div class="col" style="gap:8px"><h1 class="dh" style="font-size:40px;line-height:44px">The empty-state kit</h1><p class="lead">There is no shared layout. Every empty page is composed from what that page does. What they share is the kit: the words, the parts of the picture and the rules below.</p></div>
   <div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px;align-items:start">
     <section class="card" style="gap:0">
       <div class="ch" style="margin-bottom:8px"><h2>The rules</h2></div>
       <div class="spec"><small><b>Composition</b>its own, every page</small><span>Draw the page's own thing: the timetable grid, a receipt, a shelf, a route. The words go where that thing leaves room.</span></div>
-      <div class="spec"><small><b>Heading</b>what the page is for</small><span>“Every student, with their family”, never “Nothing here yet”.</span></div>
-      <div class="spec"><small><b>Text</b>one or two sentences</small><span>Why it is empty, and what appears once it is used.</span></div>
+      <div class="spec"><small><b>Heading</b>says it is empty</small><span>“No students yet”.</span></div>
+      <div class="spec"><small><b>Text</b>one line</small><span>What the page is for, in at most 60 characters.</span></div>
       <div class="spec"><small><b>Button</b>one, that fixes it</small><span>A second link only when it is truly needed. Never a dead end.</span></div>
-      <div class="spec"><small><b>Scene</b>one story, then loop</small><span>Up to six beats in 10 seconds, built from the product's own parts. No pictures or icons inside it.</span></div>
-      <div class="spec"><small><b>Examples</b>said so, neutral</small><span>Made-up, international names; amounts without a currency; a caption says they are examples.</span></div>
+      <div class="spec"><small><b>Picture</b>finished and still</small><span>Built from the product's own parts. Nothing in it moves: what moved looked like a page still loading.</span></div>
+      <div class="spec"><small><b>Words in it</b>none</small><span>The product draws every word and figure in the picture as a bar: an invented name reads as the school’s own record.</span></div>
       <div class="spec"><small><b>Decorative</b>for the eye only</small><span>Hidden from screen readers; nothing in it can be clicked.</span></div>
       <div class="spec"><small><b>Colour</b>tokens only</small><span>Works in light, dark and every school colour without changes.</span></div>
       <div class="spec"><small><b>Narrow</b>below 640 px</small><span>Every composition falls back to one column; on the phone each page has its own arrangement.</span></div>
-      <div class="spec"><small><b>Less motion</b>when asked</small><span>The last frame, still.</span></div>
       <div class="spec"><small><b>When</b>only when truly empty</small><span>Loading and error states stay as they are. A filter with no results is not an empty page.</span></div>
     </section>
     <div class="col" style="gap:24px">
@@ -31,26 +30,28 @@
       </section>
       <div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start">
         <div class="es-item"><div class="es-where">[[ib:device-mobile]]<b>Under 640 px</b><span>one column</span></div>
-          <section class="es tint" style="max-width:460px">
+          <section class="es" style="max-width:460px">
             <div class="lay" style="grid-template-columns:1fr 1fr;align-items:center">
-              <div class="sc" aria-hidden="true"><div class="paper print k1" style="padding:14px;font-size:12px"><b>INV-0001</b><div class="r2"><span class="grow">Tuition</span><b>2,400.00</b></div><span class="stamp pop k3" style="display:inline-block;margin-top:8px">PAID</span></div></div>
+              <div class="sc" aria-hidden="true"><div class="paper" style="padding:14px;font-size:12px"><b>INV-0001</b><div class="r2"><span class="grow">Tuition</span><b>2,400.00</b></div><span class="stamp" style="display:inline-block;margin-top:8px">PAID</span></div></div>
               [[t:sm|Invoices and receipts, numbered and kept|Nothing has been billed yet. Invoices are made from your fee structure.|Create invoices]]
             </div>
           </section></div>
-        <div class="es-item"><div class="es-where">[[ib:pause]]<b>Reduced motion</b><span>last frame, still</span></div>
-          <section class="es still">
+        <div class="es-item"><div class="es-where">[[ib:books]]<b>A picture</b><span>whole from the first moment</span></div>
+          <section class="es">
             <div class="lay" style="grid-template-columns:1fr;gap:16px;padding:24px">
-              <div class="sc" aria-hidden="true" style="display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:6px solid var(--s3)"><span class="spine sp-lime fu k1" style="height:80px"></span><span class="spine sp-rose fu k1" style="height:96px"></span><span class="spine sp-cyan fu k2" style="height:70px"></span><span class="spine sp-blue fu k2" style="height:90px"></span><span class="spine sp-violet fu k3" style="height:100px"></span><span class="spine sp-green fu k3" style="height:84px"></span></div>
+              <div class="sc" aria-hidden="true" style="display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:6px solid var(--s3)"><span class="spine sp-lime" style="height:80px"></span><span class="spine sp-rose" style="height:96px"></span><span class="spine sp-cyan" style="height:70px"></span><span class="spine sp-blue" style="height:90px"></span><span class="spine sp-violet" style="height:100px"></span><span class="spine sp-green" style="height:84px"></span></div>
               <div class="ew sm"><h2>Books, and who has them</h2></div>
             </div>
           </section></div>
       </div>
       <section class="card">
-        <div class="ch"><h2>The 10-second story</h2><small>six beats shared by every scene</small></div>
-        <div class="gr" style="grid-template-columns:repeat(6,1fr) 1.4fr;gap:6px">
-          <span class="mini"><b class="d">1</b><small>0.6 s</small></span><span class="mini"><b class="d">2</b><small>1.8 s</small></span><span class="mini"><b class="d">3</b><small>3.0 s</small></span><span class="mini"><b class="d">4</b><small>4.2 s</small></span><span class="mini"><b class="d">5</b><small>5.4 s</small></span><span class="mini"><b class="d">6</b><small>6.6 s</small></span><span class="mini" style="background:var(--brand-soft)"><b class="d">Hold</b><small>to 9.2 s, then fade and loop</small></span>
+        <div class="ch"><h2>How a picture is coloured</h2><small>never the grey of a page still loading</small></div>
+        <div class="gr" style="grid-template-columns:repeat(4,1fr);gap:10px">
+          <div class="mini"><b class="d" style="font-size:16px">Ground</b><small>The soft tint of the school's colour</small></div>
+          <div class="mini"><b class="d" style="font-size:16px">Paper</b><small>White by day, a lighter step of the ground in the dark</small></div>
+          <div class="mini"><b class="d" style="font-size:16px">Lines</b><small>Two steps of the school's colour: a heading, a text</small></div>
+          <div class="mini"><b class="d" style="font-size:16px">Chips and blocks</b><small>Solid: green done, amber watch, red late, a subject's own</small></div>
         </div>
-        <span class="cap">Parts rise, grow, pop, print, wipe or slide in on their beat; a part being replaced fades as its successor arrives; numbers count up.</span>
       </section>
     </div>
   </div>
