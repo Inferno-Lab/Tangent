@@ -40,7 +40,7 @@ class RosterView extends GetView<RosterController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.teacher,
+          emptyArt: EmptyArt.roster,
           emptyTitle: 'teacher.roster_empty',
           emptyBody: 'teacher.roster_empty_body',
           child: Column(

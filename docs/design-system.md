@@ -17,7 +17,7 @@ school's tint (`APP_NEUTRALS` in `packages/contracts/src/hue.ts`): chalk, paper 
 **deep** for the dock and headline cards, and marigold **bright** for the one thing that matters now (the period on
 now, the chosen tab, the Pay button). Actions are the school's **brand**; state is ok, warn, bad and info; subjects take
 one of twelve **spectrum** colours. The boards each screen is built from are in `design/hue/src` (ParentHome,
-TeacherHome, ParentFees, ParentResults, RollCall, AppKit, EmptyApp1–4).
+TeacherHome, ParentFees, ParentResults, RollCall, AppKit).
 
 ## Colour
 
@@ -65,8 +65,9 @@ danger, plain), fields 52.
 ## Empty states
 
 `ViewStateView(emptyArt:, emptyTitle:, emptyBody:, emptyActions:)` with an `EmptyArt` scene from
-`empty_kit.dart`: the app boards' scenes as still pictures in the school's colour (nothing in an empty state moves: what moved
-read as a page still loading), drawn without words: every word or figure is a bar. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
+`empty_kit.dart`: a still picture of what the screen will hold, in the school's colour (nothing in an empty state moves: what moved
+read as a page still loading), drawn without words: every word or figure is a bar. A new kind of screen gets its own picture;
+`test/tool/empty_sheet_test.dart` lays them all on one sheet. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
 
 ## Icons
 

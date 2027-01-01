@@ -80,7 +80,7 @@ class DiaryView extends GetView<DiaryController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.homework,
+          emptyArt: EmptyArt.diary,
           emptyTitle: 'diary.empty',
           emptyBody: 'diary.empty_body',
           child: Column(
@@ -132,7 +132,7 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.assign,
+          emptyArt: EmptyArt.diary,
           emptyTitle: 'diary.no_classes',
           emptyBody: 'diary.no_classes_body',
           child: Column(
@@ -142,7 +142,7 @@ class TeacherDiaryView extends GetView<TeacherDiaryController> {
               if (controller.classes.length > 1)
                 Wrap(spacing: 8, runSpacing: 8, children: [for (final c in controller.classes) Chip2(c.name, on: c.id == cls?.id, onTap: () => unawaited(controller.pick(c.id)))]),
               if (controller.entries.isEmpty)
-                const Padding(padding: EdgeInsets.only(top: 24), child: EmptyState(art: EmptyArt.assign, title: 'diary.nothing_yet', body: 'diary.nothing_yet_body'))
+                const Padding(padding: EdgeInsets.only(top: 24), child: EmptyState(art: EmptyArt.diary, title: 'diary.nothing_yet', body: 'diary.nothing_yet_body'))
               else
                 for (final (i, e) in controller.entries.indexed)
                   Rise(

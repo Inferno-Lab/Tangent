@@ -30,7 +30,7 @@ class FormsView extends GetView<FormsController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.notices,
+          emptyArt: EmptyArt.forms,
           emptyTitle: 'forms.empty',
           emptyBody: 'forms.empty_body',
           child: Column(

@@ -42,7 +42,7 @@ class GatePassScreen extends GetView<GatePassController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.leave,
+          emptyArt: EmptyArt.gatePass,
           emptyTitle: 'gate.empty',
           emptyBody: 'gate.empty_body',
           child: v == null ? const SizedBox.shrink() : Column(

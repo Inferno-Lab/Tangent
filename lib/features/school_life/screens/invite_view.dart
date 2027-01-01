@@ -32,14 +32,14 @@ class InviteView extends GetView<InviteController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.events,
+          emptyArt: EmptyArt.visitors,
           emptyTitle: 'visitors.empty',
           emptyBody: 'visitors.empty_body',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
-              if (controller.invites.isEmpty) const EmptyState(art: EmptyArt.events, title: 'visitors.empty', body: 'visitors.empty_body'),
+              if (controller.invites.isEmpty) const EmptyState(art: EmptyArt.visitors, title: 'visitors.empty', body: 'visitors.empty_body'),
               for (final (i, v) in controller.invites.indexed)
                 Rise(
                   index: i + 1,

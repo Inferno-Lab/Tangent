@@ -10,6 +10,7 @@ import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
+import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
@@ -31,7 +32,7 @@ class ReceiptView extends StatelessWidget {
     if (receipt == null) {
       return const PageFrame(
         leading: BackGlass(close: true),
-        children: [EmptyState(title: 'fees.no_receipt', body: 'fees.no_receipt_body')],
+        children: [EmptyState(art: EmptyArt.fees, title: 'fees.no_receipt', body: 'fees.no_receipt_body')],
       );
     }
     // The school's own receipt number; sample receipts show their id.

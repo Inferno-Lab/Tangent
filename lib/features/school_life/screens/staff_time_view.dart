@@ -49,7 +49,7 @@ class StaffTimeView extends GetView<StaffTimeController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.leave,
+          emptyArt: EmptyArt.staffDay,
           emptyTitle: 'staff.empty',
           emptyBody: 'staff.empty_body',
           child: d == null ? const SizedBox.shrink() : Column(

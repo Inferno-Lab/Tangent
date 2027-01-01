@@ -32,7 +32,7 @@ class HomeWelcome extends StatelessWidget {
         children: [
           const Center(child: EmptyArtView(EmptyArt.home)),
           const SizedBox(height: 12),
-          Text('home.welcome_title'.trp({'school': AppConfig.schoolName.split(' ').first}), style: context.type.h2),
+          Text('home.welcome_title'.trp({'school': AppConfig.schoolName}), style: context.type.h2),
           const SizedBox(height: 6),
           Text('home.welcome_body'.tr, style: context.type.b.copyWith(color: c.ink2)),
           const SizedBox(height: 12),

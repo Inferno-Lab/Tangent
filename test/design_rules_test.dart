@@ -43,6 +43,18 @@ bool _off(String numbers, List<int> scale, {int max = 1 << 30}) => RegExp(r'-?\d
   return v <= max && !scale.contains(v);
 });
 
+/// The calls the one at [at] is written inside, each up to its open bracket.
+Iterable<String> _around(String code, int at) sync* {
+  var closed = 0;
+  for (var i = at - 1; i >= 0; i--) {
+    if (code[i] == ')') closed++;
+    if (code[i] == '(' && --closed < 0) {
+      closed = 0;
+      yield code.substring((i - 40).clamp(0, i), i + 1);
+    }
+  }
+}
+
 void main() {
   final features = _ui.where((p) => p.startsWith('lib/features/'));
   final drawn = _ui.where((p) => !_art(p));
@@ -67,7 +79,20 @@ void main() {
               File(f).readAsStringSync().substring(m.start, (m.start + 400).clamp(0, File(f).readAsStringSync().length))))
             '$f  ${File(f).readAsStringSync().substring(m.start, (m.start + 120).clamp(0, File(f).readAsStringSync().length)).split('\n').take(2).join(' ').trim()}',
     ];
-    expect(small, isEmpty, reason: 'an empty list or tab uses its EmptyArt scene (homework, teacher…); EmptyArt.search is for no match');
+    expect(small, isEmpty, reason: 'an empty list or tab uses its own EmptyArt picture (homework, library…); EmptyArt.search is for no match');
+  });
+
+  // What moved made people wait for something to appear (the owner, 1 January 2027); test/empty_state_test.dart draws each one.
+  test('an empty or a broken page is a still picture', () {
+    final moves = RegExp(r'(?:^|[^\w])(Rise|Sweep|Animated(?!Switcher)\w+|\w+Transition|TweenAnimationBuilder(?:<\w+>)?)\($');
+    final found = [
+      for (final f in _ui)
+        for (final m in RegExp(r'\b(?:EmptyState|EmptyArtView|ErrorState)\(').allMatches(File(f).readAsStringSync()))
+          for (final call in _around(File(f).readAsStringSync(), m.start))
+            if (moves.hasMatch(call)) '$f  ${call.trim().split(RegExp(r'\s')).last}',
+      if (RegExp(r'AnimationController|Ticker|\bAnimated\w+\(|\.repeat\(').hasMatch(File('lib/core/widgets/empty_kit.dart').readAsStringSync())) 'lib/core/widgets/empty_kit.dart  moves',
+    ];
+    expect(found, isEmpty, reason: 'its picture and words stand still and show at once');
   });
 
   test('text is set from the type roles', () {

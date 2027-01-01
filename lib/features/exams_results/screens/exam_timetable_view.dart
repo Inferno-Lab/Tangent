@@ -30,7 +30,7 @@ class ExamTimetableView extends GetView<ExamTimetableController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.results,
+          emptyArt: EmptyArt.examTimetable,
           emptyTitle: 'exams.timetable_empty',
           emptyBody: 'exams.timetable_empty_body',
           child: Column(

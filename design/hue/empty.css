@@ -40,12 +40,6 @@
 .es.deep .ew p,.ond2{color:var(--on-deep2)}
 .es.deep .ew .btn.pri{background:var(--bright);color:var(--on-bright)}
 .hue .es.deep .ew .lk{color:var(--bright)}
-.phone .ew{max-width:none}
-.phone .ew .acts{width:100%;flex-direction:column;align-items:stretch;gap:8px;text-align:center}
-.phone .ew .btn{height:56px;border-radius:18px;font-size:17px}
-.phone .ew h2{font-size:23px;line-height:27px}
-.phones{display:flex;gap:40px;align-items:flex-start}
-.phones>.phone{flex:none;border-radius:32px}
 
 /* scene parts (only inside a scene) */
 /* Inside a picture every neutral is a step of the school's colour. */
@@ -61,7 +55,7 @@
 .sc .blk,.sc .per{background:var(--c,var(--s1));color:var(--pap)}
 .sc .blk{border-radius:10px;min-height:40px;padding:6px 9px;font-size:12px;line-height:16px;font-weight:650}
 .sc .solid{background:var(--c,var(--brand));color:var(--pap)}
-.sc :is(.solid,.blk,.per) *{color:inherit}
+.hue .sc :is(.solid,.blk,.per) *{color:inherit}
 .sc .bub{background:var(--s1);color:var(--t1);border-radius:16px 16px 16px 6px;padding:9px 12px;max-width:78%;align-self:flex-start;box-shadow:var(--lift)}
 .sc .bub.me{background:var(--brand);color:var(--on-brand);border-radius:16px 16px 6px 16px;align-self:flex-end;box-shadow:none}
 .sc .bub small{display:block;font-size:11px;line-height:14px;opacity:.8}

@@ -36,7 +36,7 @@ class MeetingsView extends GetView<MeetingsController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.events,
+          emptyArt: EmptyArt.meetings,
           emptyTitle: 'meetings.empty',
           emptyBody: 'meetings.empty_body'.own,
           child: Column(
@@ -152,7 +152,7 @@ class TeacherMeetingsView extends GetView<TeacherMeetingsController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.events,
+          emptyArt: EmptyArt.meetings,
           emptyTitle: 'meetings.no_times',
           emptyBody: 'meetings.no_times_body',
           child: Column(

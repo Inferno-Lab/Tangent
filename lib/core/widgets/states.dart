@@ -127,37 +127,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class ClosedNotebooks extends StatelessWidget {
-  const ClosedNotebooks({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget book(String subject, double dx, double angle) => Transform.translate(
-      offset: Offset(dx, 0),
-      child: Transform.rotate(
-        angle: angle,
-        child: Container(
-          width: 150,
-          height: 22,
-          decoration: BoxDecoration(
-            color: AppColors.subject(subject).fill,
-            borderRadius: BorderRadius.circular(2),
-            boxShadow: [BoxShadow(color: AppColors.amoled.chalk.withValues(alpha: 0.18), offset: const Offset(0, -4), spreadRadius: -2)],
-          ),
-        ),
-      ),
-    );
-    return Column(
-      children: [
-        book('hindi', 6, -.052),
-        book('science', 0, .026),
-        book('maths', 8, -.017),
-        book('english', 2, .035),
-      ],
-    );
-  }
-}
-
 /// What a screen shows when it could not load: in the middle of the space it has, a drawing that says why (the school's
 /// server out of reach, the phone offline, or something else), what happened, and a way to try again.
 class ErrorState extends StatelessWidget {
@@ -190,21 +159,14 @@ class ErrorState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Rise(child: _Signal(icon: icon)),
+              _Signal(icon: icon),
               const SizedBox(height: 20),
-              Rise(index: 1, child: Text(title.tr, textAlign: TextAlign.center, style: context.type.h2)),
+              Text(title.tr, textAlign: TextAlign.center, style: context.type.h2),
               const SizedBox(height: 8),
-              Rise(
-                index: 2,
-                child: Text(
-                  (offline ? 'errors.offline_body' : key).tr,
-                  textAlign: TextAlign.center,
-                  style: context.type.b.copyWith(color: c.ink2),
-                ),
-              ),
+              Text((offline ? 'errors.offline_body' : key).tr, textAlign: TextAlign.center, style: context.type.b.copyWith(color: c.ink2)),
               if (!refused) ...[
                 const SizedBox(height: 20),
-                Rise(index: 3, child: Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
+                Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry),
               ],
             ],
           ),
@@ -214,37 +176,12 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-/// The could-not-load drawing: its icon on a soft disc, with rings going out from it and fading, a signal that does not
-/// arrive. Still under Reduce motion.
-class _Signal extends StatefulWidget {
+/// The could-not-load drawing: its icon on a soft disc, with the rings of a signal that did not arrive. Still, as every
+/// picture on an empty or broken page is.
+class _Signal extends StatelessWidget {
   const _Signal({required this.icon});
 
   final IconData icon;
-
-  @override
-  State<_Signal> createState() => _SignalState();
-}
-
-class _SignalState extends State<_Signal> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: AppMotion.loop * 1.5);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      _c
-        ..stop()
-        ..value = .35;
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -252,36 +189,25 @@ class _SignalState extends State<_Signal> with SingleTickerProviderStateMixin {
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: 148,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, child) => Stack(
-            alignment: Alignment.center,
-            children: [
-              // Two rings half a loop apart, each growing from the disc and fading as it goes.
-              for (final shift in const [0.0, .5])
-                Builder(
-                  builder: (context) {
-                    final p = (_c.value + shift) % 1;
-                    return Transform.scale(
-                      scale: .55 + .45 * kEase.transform(p),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c.badText.withValues(alpha: .35 * (1 - p)), width: 2),
-                        ),
-                      ),
-                    );
-                  },
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            for (final (size, alpha) in const [(148.0, .14), (116.0, .28)])
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.badText.withValues(alpha: alpha), width: 2),
                 ),
-              child!,
-            ],
-          ),
-          child: Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(color: c.badSoft, shape: BoxShape.circle),
-            child: Icon(widget.icon, size: 38, color: c.badText),
-          ),
+              ),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(color: c.badSoft, shape: BoxShape.circle),
+              child: Icon(icon, size: 38, color: c.badText),
+            ),
+          ],
         ),
       ),
     );

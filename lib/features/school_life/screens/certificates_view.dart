@@ -34,14 +34,14 @@ class CertificatesView extends GetView<CertificatesController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.results,
+          emptyArt: EmptyArt.certificates,
           emptyTitle: 'certificates.empty',
           emptyBody: 'certificates.empty_body',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
-              if (v == null || v.certificates.isEmpty) const EmptyState(art: EmptyArt.results, title: 'certificates.empty', body: 'certificates.empty_body'),
+              if (v == null || v.certificates.isEmpty) const EmptyState(art: EmptyArt.certificates, title: 'certificates.empty', body: 'certificates.empty_body'),
               for (final (i, c) in (v?.certificates ?? const []).indexed)
                 Rise(
                   index: i + 1,

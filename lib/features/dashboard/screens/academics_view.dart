@@ -55,7 +55,7 @@ class AcademicsView extends GetView<AcademicsController> {
             errorKey: controller.errorMessage.value,
             emptyTitle: 'academics.empty',
             emptyBody: 'academics.empty_body',
-            emptyArt: EmptyArt.results,
+            emptyArt: EmptyArt.subjects,
             emptyActions: [if (SchoolConfig.has('chat')) EmptyAction('common.ask_teacher', icon: PhosphorIconsRegular.chatCircle, onTap: () => ShellController.showTab('chat'))],
             // A school with neither exams, a timetable nor homework has no subjects to show, only its records.
             child: Column(

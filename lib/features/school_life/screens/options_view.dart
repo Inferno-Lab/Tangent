@@ -27,7 +27,7 @@ class OptionsView extends GetView<OptionsController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.timetable,
+          emptyArt: EmptyArt.options,
           emptyTitle: 'options.empty',
           emptyBody: 'options.empty_body',
           child: Column(

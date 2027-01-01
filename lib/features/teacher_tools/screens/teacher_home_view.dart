@@ -358,10 +358,7 @@ class _Body extends StatelessWidget {
           ),
         ] else ...[
           const SizedBox(height: 20),
-          Rise(
-            index: 3,
-            child: EmptyState(art: SchoolConfig.has('homework') ? EmptyArt.grading : EmptyArt.notifications, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
-          ),
+          EmptyState(art: SchoolConfig.has('homework') ? EmptyArt.grading : EmptyArt.notifications, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
         ],
         // Whose birthday it is, so the class can wish them: names and the day, nothing more.
         if (controller.birthdays.isNotEmpty) ...[

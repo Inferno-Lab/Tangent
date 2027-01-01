@@ -64,7 +64,7 @@ class TeacherClassesView extends GetView<TeacherHomeController> {
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
-            emptyArt: EmptyArt.teacher,
+            emptyArt: EmptyArt.classes,
             emptyTitle: 'teacher.no_classes',
             emptyBody: 'teacher.no_classes_body',
             child: Column(

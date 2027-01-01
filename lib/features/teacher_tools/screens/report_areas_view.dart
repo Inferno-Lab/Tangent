@@ -32,7 +32,7 @@ class ReportAreasView extends GetView<ReportAreasController> {
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.teacher,
+          emptyArt: EmptyArt.marks,
           emptyTitle: 'report.empty',
           emptyBody: 'report.empty_body',
           child: v == null

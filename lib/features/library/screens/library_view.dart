@@ -54,7 +54,7 @@ class LibraryView extends GetView<LibraryController> {
             errorKey: controller.errorMessage.value,
             emptyTitle: 'library.empty',
             emptyBody: 'library.empty_body',
-            emptyArt: EmptyArt.homework,
+            emptyArt: EmptyArt.library,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
