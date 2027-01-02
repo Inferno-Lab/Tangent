@@ -14,7 +14,7 @@
 .pg-students .strip4>.sm span.l{font:700 13px var(--fb);color:var(--ink3)}
 .pg-students .strip4>.sm .v{font:700 34px/1 var(--fd);letter-spacing:-.035em;display:flex;align-items:baseline}
 .pg-students .strip4>.sm .v em{font-style:normal;opacity:.4}
-.pg-students .strip4>.sm .s{font:600 12px var(--fb);color:var(--ink3);display:flex;gap:8px;align-items:center}
+.pg-students .strip4>.sm .s{font:600 12px var(--fb);color:var(--ink3);display:flex;gap:8px;align-items:center;min-height:22px}
 .pg-students .tcard{background:var(--s1);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh1);overflow:hidden}
 .pg-students .tcap{display:flex;align-items:center;gap:12px;padding:20px 24px 16px}
 .pg-students .tcap h2{margin:0;font:700 17px var(--fd);letter-spacing:-.02em;flex:1}

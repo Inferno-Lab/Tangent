@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Keep the markup and class names as designed.
 import { Fragment, type CSSProperties } from "react";
-import { Roll, PageScope, Presence, Segmented, Panel, Icon, EmptyState, EmptyNote } from "@tangent/web-ui";
+import { Roll, PageScope, Presence, Segmented, Panel, Icon, EmptyState, EmptyNote, NotYet, Skeleton } from "@tangent/web-ui";
 import "./students.css";
 import { t as tr } from '@tangent/web-ui';
 import { Face } from '../../app/kit';
@@ -37,7 +37,7 @@ export function StudentsView({ v }: { v: any }) {
           <div className="sm">
             <span className="l">{tr('admin.students.view.students_in_view')}</span>
             <div className="v">{v.sum.inView}</div>
-            <div className="s">{tr('admin.students.view.of')}{' '}{v.sum.total}</div>
+            <div className="s">{v.sum.came && <>{tr('admin.students.view.of')}{' '}{v.sum.total}</>}</div>
           </div>
           {v.has.attendance && (
           <div className="sm">
@@ -46,8 +46,8 @@ export function StudentsView({ v }: { v: any }) {
             <div className="v">
               {v.sum.marked ? <><Roll digits={v.sum.presD} /><em>/{v.sum.marked}</em></> : '–'}
             </div>
-            <div className="s">
-              <span className="tr">{v.sum.unmarked}</span>{tr('admin.students.view.not_marked_yet')}</div>
+            <div className="s">{v.sum.came && <>
+              <span className="tr">{v.sum.unmarked}</span>{tr('admin.students.view.not_marked_yet')}</>}</div>
           </div>
           )}
           {v.has.fees && (
@@ -56,19 +56,19 @@ export function StudentsView({ v }: { v: any }) {
             <div className="v">
               {v.sum.overdue}
             </div>
-            <div className="s">
-              <span className="tr dn">{v.sum.families}</span>{tr('admin.students.view.past_the_due_date')}</div>
+            <div className="s">{v.sum.came && <>
+              <span className="tr dn">{v.sum.families}</span>{tr('admin.students.view.past_the_due_date')}</>}</div>
           </div>
           )}
           {v.has.attendance && (
           <div className="sm">
             <span className="l">{tr('admin.students.view.average_attendance')}</span>
             <div className="v">
-              {v.sum.avgNone ? "–" : v.sum.avg}
-              {!v.sum.avgNone && <em>%</em>}
+              {v.sum.avg ?? '–'}
+              {v.sum.avg !== null && <em>%</em>}
             </div>
-            <div className="s">
-              <span className={`tr ${v.sum.deltaCls}`}>{v.sum.delta}</span>{tr('admin.students.view.vs_the_12_days_before')}</div>
+            <div className="s">{v.sum.avg !== null && <>
+              <span className={`tr ${v.sum.deltaCls}`}>{v.sum.delta}</span>{tr('admin.students.view.vs_the_12_days_before')}</>}</div>
           </div>
           )}
         </section>
@@ -96,6 +96,7 @@ export function StudentsView({ v }: { v: any }) {
               />
             </div>
           </div>
+          {v.waiting && <div style={{ padding: '8px 20px 20px' }}><Skeleton kind="table" rows={8} /></div>}
           {v.hasRows && (
             <>
               <div className="scroll-x">
@@ -228,12 +229,12 @@ export function StudentsView({ v }: { v: any }) {
                 </span>
                 <div>
                   <div className="fd" style={{ fontSize: "28px", letterSpacing: "-.03em", lineHeight: "1.1" } as CSSProperties}>
-                    {v.d.n}
+                    {v.d.n ?? <span className="skc" style={{ display: "block", width: "180px", height: "30px", borderRadius: "8px" } as CSSProperties} />}
                   </div>
                   {v.d.local && <div dir="auto" style={{ font: "600 15px var(--fb)", color: "var(--ink2)", marginTop: "2px" } as CSSProperties}>{v.d.local}</div>}
-                  <div style={{ font: "600 13px var(--fb)", color: "var(--ink3)", marginTop: "4px" } as CSSProperties}>
+                  {v.d.n && <div style={{ font: "600 13px var(--fb)", color: "var(--ink3)", marginTop: "4px" } as CSSProperties}>
                     {tr('admin.students.view.adm')}{' '}{v.d.adm} {tr('admin.students.view.class_2')}{' '}{v.d.cls} {tr('admin.students.view.roll')}{' '}{v.d.roll}
-                  </div>
+                  </div>}
                 </div>
                 <button className="xbtn" aria-label={tr('admin.students.view.close')} onClick={v.close}>
                   <Icon name="close" size={20} />
@@ -253,6 +254,7 @@ export function StudentsView({ v }: { v: any }) {
               </div>
             </div>
             <div className="db">
+              {!v.record.data ? <NotYet q={v.record} rows={6} /> : <>
               <div className="facts">
                 {v.d.show.att && <div className="fc t-v" style={{ "--d": ".05s" } as CSSProperties}>
                   <span>{tr('admin.students.view.attendance_this_term')}</span>
@@ -309,8 +311,9 @@ export function StudentsView({ v }: { v: any }) {
                 {v.own.map((l: { label: string; text: string }) => <div className="kv" key={l.label}><span>{l.label}</span><b style={{ textAlign: 'end' } as CSSProperties}>{l.text}</b></div>)}
               </div>
               )}
+              </>}
               {v.files}
-              <div>
+              {v.record.data && <div>
                 <h3>{tr('admin.students.view.activity')}</h3>
                 {v.d.activity.length === 0 && <EmptyNote icon="pulse" title={tr('admin.students.view.nothing_yet')} body={tr('admin.students.view.notes_about_this_student_appear')} />}
                 {v.d.activity.map((e: any, $i: number) => (
@@ -322,10 +325,10 @@ export function StudentsView({ v }: { v: any }) {
                     </div>
                   </div>
                 ))}
-              </div>
+              </div>}
             </div>
             {/* The actions wrap onto a second line in a narrow drawer instead of running off its edge. */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", padding: "16px 24px 24px", borderTop: "1px solid var(--line)" } as CSSProperties}>
+            {v.record.data && <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", padding: "16px 24px 24px", borderTop: "1px solid var(--line)" } as CSSProperties}>
               <button className="btn pri" style={{ flex: "1 1 100%" } as CSSProperties} onClick={v.messageOne}>
                 {tr('admin.students.view.message_guardians')}</button>
               {v.may.edit && (
@@ -344,7 +347,7 @@ export function StudentsView({ v }: { v: any }) {
                 <button className="btn" style={{ flex: "1 1 auto" } as CSSProperties} data-tip={tr('admin.students.view.record_that_this_student_left')} onClick={v.leave}>
                   {tr('admin.students.view.leaving')}</button>
               )}
-            </div>
+            </div>}
           </Panel>
       )}</Presence>
     </PageScope>
