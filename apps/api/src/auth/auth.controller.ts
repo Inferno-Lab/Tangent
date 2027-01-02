@@ -190,10 +190,12 @@ export class MeController {
   async brand(@Tenant() t: TenantCtx): Promise<SchoolBrand> {
     const cfg = await this.settings.effective(t);
     const hue = hueOf(cfg.school.color || DEFAULT_BRAND);
+    // The children's age decides the picture; a school that has not made its classes yet is told by what it uses.
+    const { small } = (await t.pool.query<{ small: boolean | null }>('select bool_and(c.grade <= 0) small from classes c join academic_years y on y.id = c.year_id and y.current')).rows[0]!;
     return {
       ...cfg.school, logoUrl: await this.files.logoUrl(t), logoId: await this.settings.value<string>(t, 'brand.logoFileId', ''),
       splash: { ground: await this.settings.value<SplashGround>(t, 'app.splashGround', 'school'), tagline: await this.settings.value<boolean>(t, 'app.splashTagline', true), poweredBy: await this.settings.value<boolean>(t, 'app.splashPoweredBy', true) }, hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
-      privacy: cfg.privacy, scene: cfg.modules.includes('daily') && !cfg.modules.includes('timetable') ? 'blocks' : 'day',
+      privacy: cfg.privacy, scene: small ?? (cfg.modules.includes('daily') && !cfg.modules.includes('timetable')) ? 'blocks' : 'day',
       signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
       askRole: await this.settings.value<boolean>(t, 'app.askRole', false),

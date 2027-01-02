@@ -133,12 +133,22 @@ describe('sign-in', () => {
   it('gives the sign-in page building blocks for a school of small children, and a day of lessons for every other', async () => {
     const scene = async () => (await h.call('GET', '/v1/brand')).json.scene;
     const { modules } = (await h.registry.query('select entitlement from schools where slug = $1', [h.slug])).rows[0].entitlement;
+    expect(modules, 'a timetable says nothing about the children’s age').toContain('timetable');
+    const classes = await h.schoolSql<{ id: string; grade: number }>('select id, grade from classes');
+    const [year] = await h.schoolSql<{ id: string }>('select id from academic_years where current');
     expect(await scene()).toBe('day');
-    await h.entitle({ modules: [...modules.filter((m: string) => m !== 'timetable'), 'daily'] });
-    expect(await scene()).toBe('blocks');
-    await h.entitle({ modules: [...modules, 'daily'] });
+    await h.schoolSql('update classes set grade = grade - 20');
+    expect(await scene(), 'every class is UKG or below').toBe('blocks');
+    await h.schoolSql('update classes set grade = 1 where id = (select min(id) from classes)');
     expect(await scene(), 'a school with its own pre-primary').toBe('day');
+    await h.schoolSql('update academic_years set current = false');
+    await h.entitle({ modules: [...modules.filter((m: string) => m !== 'timetable'), 'daily'] });
+    expect(await scene(), 'no classes yet: a preschool’s modules').toBe('blocks');
     await h.entitle({ modules });
+    expect(await scene(), 'no classes yet: a school’s modules').toBe('day');
+    for (const c of classes) await h.schoolSql('update classes set grade = $2 where id = $1', [c.id, c.grade]);
+    await h.schoolSql('update academic_years set current = true where id = $1', [year!.id]);
+    expect(await scene()).toBe('day');
   });
   it('needs a known school and a token', async () => {
     expect((await h.call('GET', '/v1/me', { school: 'no-such-school' })).status).toBe(404);
