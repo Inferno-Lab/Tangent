@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 import { Illustration, type Scene } from './illustrations/Illustration';
 import { Skeleton } from './Skeleton';
@@ -84,7 +84,7 @@ export function EmptyNote({ icon = 'info', title, body, action }: { icon?: IconN
  * In a list's place until its data has come: its skeleton while it loads, what went wrong when it failed. A list says it is
  * empty only when the data says so (`!q.data ? <NotYet q={q} /> : !rows.length ? <EmptyNote … /> : …`).
  */
-export function NotYet({ q, rows }: { q: { error: Error | null; refetch: () => unknown }; rows?: number }) {
+export function NotYet({ q, rows, kind }: { q: { error: Error | null; refetch: () => unknown } } & Pick<ComponentProps<typeof Skeleton>, 'rows' | 'kind'>) {
   return q.error ? <div className="nyet"><EmptyNote icon="warning" title={t('ui.not_yet.did_not_load')} body={q.error.message} action={<button type="button" className="btn sm" onClick={() => void q.refetch()}>{t('ui.empty_card.try_again')}</button>} /></div>
-    : <Skeleton rows={rows} className="nyet" />;
+    : <Skeleton kind={kind} rows={rows} className="nyet" />;
 }

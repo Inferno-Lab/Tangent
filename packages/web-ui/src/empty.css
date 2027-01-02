@@ -49,9 +49,8 @@
 .nest .en .ena{flex:none;display:flex;gap:8px;flex-wrap:wrap}
 .nest * + .en{margin-top:12px}
 .nest .card[style*="padding: 0"]>.en,.nest .card[style*="padding:0"]>.en{margin:0 20px 20px}
-/* NotYet: a list's place before its data, inset as its rows are in a card that runs to its edges. */
-.nest .nyet{padding:20px}
-.nest .stack>.nyet{padding:0}
+/* NotYet: a list's place before its data, where its rows will stand: only a card that runs to its edges has it bring its own inset. */
+.nest .card:is([style*="padding: 0"],[style*="padding:0"],.flush) .nyet{padding:20px}
 /* A note that ends a card fills the height its row gives the card (a taller card beside it), so no blank is left under it;
    the card itself never grows for it. */
 .nest .card>.en:last-child{flex:1 1 auto}
