@@ -71,7 +71,8 @@ export class SettingsService {
     const own = checkSchoolChanges(patch.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, user.permissions);
     if (own.length) throw new ApiError('validation', own[0]!.message, { fields: Object.fromEntries(own.map((p) => [p.key, p.message])) });
     const sets = Object.fromEntries(Object.entries(patch.changes).filter(([, v]) => v !== null));
-    const checked = validateSettingsChanges(sets, [], t.info.country);
+    const now = (await this.effective(t)).settings as Record<string, unknown>;
+    const checked = validateSettingsChanges(sets, [], t.info.country, now['fields.custom'] as CustomFieldsSetting | undefined);
     if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: Object.fromEntries(checked.problems.map((p) => [p.key, p.message])) });
     const changes = { ...checked.values, ...Object.fromEntries(Object.keys(patch.changes).filter((k) => patch.changes[k] === null).map((k) => [k, null])) };
     const risky = Object.keys(changes).filter((k) => SETTINGS_META[k as keyof typeof SETTINGS_META]?.risky);
@@ -82,7 +83,6 @@ export class SettingsService {
       const id = newId('apr');
       const labels = risky.map((k) => rawOf(SETTINGS_META)[k as keyof typeof SETTINGS_META].label).join(', ');
       // As each setting is now, so the person who decides sees what changes (the change itself is checked again then).
-      const now = (await this.effective(t)).settings as Record<string, unknown>;
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, now[k] ?? null]));
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",

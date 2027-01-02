@@ -60,6 +60,16 @@ export function toE164(raw: string, country: string): string | null {
   return national.length >= min && national.length <= max ? `+${code}${national}` : null;
 }
 
+/**
+ * A number in the form it is kept where it is only shown, called or texted (a school's office phone, a field of its own): in full,
+ * so it works from anywhere. One already written in full keeps its own spaces, and what is no number stays as it was typed.
+ */
+export function fullPhone(raw: string, country: string): string {
+  const typed = raw.trim();
+  const e164 = toE164(typed, country);
+  return e164 && e164 !== typed.replace(/[\s()-]/g, '') ? e164 : typed;
+}
+
 /** The calling code an international number starts with (the longest that matches), and the rest. */
 export function splitE164(e164: string): { code: string; national: string } {
   const d = e164.replace(/\D/g, '');

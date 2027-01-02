@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ListItem, itemName, listKey } from './lists.js';
 import { isLanguage, tx } from './i18n.js';
 import { schoolCountry } from './locale.js';
-import { phoneProblem } from './phones.js';
+import { fullPhone, phoneProblem } from './phones.js';
 
 /**
  * The school's own fields on its records (docs/one-shot-plan.md §3.6.3): a school that keeps a passport number, a bus pass or
@@ -66,8 +66,9 @@ const NO = ['no', 'n', 'false', '0', 'non', 'nein', 'nahi', 'नहीं', 'न
 /**
  * Checks values typed for a record's custom fields (a form sends values as they are, an import sends text) and returns them in
  * the shape they are kept in. `whole`: the record is new, so a required field must be there; otherwise only the values sent change.
+ * `country`: the school's, which decides what a local phone number looks like (its length, its trunk 0), as everywhere else.
  */
-export function checkCustom(defs: readonly FieldDef[], input: Record<string, unknown>, whole: boolean): { values: CustomValues; errors: Record<string, string> } {
+export function checkCustom(defs: readonly FieldDef[], input: Record<string, unknown>, whole: boolean, country = schoolCountry()): { values: CustomValues; errors: Record<string, string> } {
   const values: CustomValues = {};
   const errors: Record<string, string> = {};
   for (const f of defs) {
@@ -122,10 +123,8 @@ export function checkCustom(defs: readonly FieldDef[], input: Record<string, unk
         if (EMAIL.test(text)) values[f.key] = text.toLowerCase(); else errors[f.key] = tx('Check the email.');
         break;
       case 'phone': {
-        // The school's country decides what a local number looks like (its length, its trunk 0), as everywhere else.
-        const country = schoolCountry();
         const problem = country ? phoneProblem(text, country) : /^\+?[\d\s()-]{6,20}$/.test(text) ? null : tx('Check the phone number.');
-        if (problem) errors[f.key] = tx(problem); else values[f.key] = text;
+        if (problem) errors[f.key] = tx(problem); else values[f.key] = fullPhone(text, country);
         break;
       }
       default:

@@ -133,6 +133,20 @@ describe('the school changes its own settings', () => {
   });
 });
 
+describe('the school’s own numbers', () => {
+  it('keeps the office phone, and a phone field of its own, in full however it was typed', async () => {
+    const fields = (await view()).json.values['fields.custom'] ?? {};
+    const own = { ...fields, school: [...(fields.school ?? []), { key: 'hotline', label: 'Hotline', kind: 'phone' }] };
+    expect((await change({ 'fields.custom': own, 'school.phone': '98450 04100' })).status).toBe(200);
+    const r = await change({ 'school.numbers': { hotline: '098450 04101' } });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const now = (await view()).json.values;
+    expect([now['school.phone'], now['school.numbers'].hotline]).toEqual(['+919845004100', '+919845004101']);
+    // Its fields were set before this change: a number that cannot be one is still refused.
+    expect((await change({ 'school.numbers': { hotline: '12' } })).status).toBe(400);
+  });
+});
+
 describe('the school’s own fields on its records', () => {
   it('keeps what the school adds to a student, checks it, and imports it', async () => {
     const fields = { student: [

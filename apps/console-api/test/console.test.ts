@@ -106,7 +106,8 @@ describe('the new-school wizard', () => {
     expect(dbs.rows[0].n).toBe(0);
   });
   it('sets a school up for real, and the school can then be used', async () => {
-    const run = await launch(wizardPayload('freshschool', { data: { start: 'empty' } }));
+    const p = wizardPayload('freshschool', { data: { start: 'empty' } });
+    const run = await launch({ ...p, basics: { ...p.basics, contactPhone: '90000 11111' }, admin: { ...p.admin, phone: '090000 22222' } });
     expect(run.status).toBe('succeeded');
     expect(run.steps.map((s: any) => s.key)).not.toContain('build-profile');
     expect(run.steps.every((s: any) => s.status === 'done')).toBe(true);
@@ -117,6 +118,9 @@ describe('the new-school wizard', () => {
     // The invite waits in the sandbox inbox with a temporary password.
     const inbox = (await h.c('GET', '/console/v1/sandbox?school=freshschool', { token: t })).json;
     const invite = inbox.find((m: any) => m.channel === 'email');
+    // Numbers typed as people there write them are kept in full, and the invite is texted to the full one.
+    expect(school.contact.phone).toBe('+919000011111');
+    expect(inbox.find((m: any) => m.channel === 'sms').to).toBe('+919000022222');
     const password = /temporary password (\S+)\./.exec(invite.body)![1]!.replace(/\.$/, '');
     // Sign in to the new school with it.
     const login = await h.s('POST', '/v1/auth/login', { school: 'freshschool', body: { identifier: 'asha@freshschool.test', password } });

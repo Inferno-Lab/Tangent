@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Injectable, Param, Patch, Query } from '@nestjs/common';
 import { POOLS } from './tokens.js';
 import { PRICE_CURRENCY, activeModules, closeModules, moduleByKey } from '@tangent/config-engine';
-import { SchoolDetailsPatch, SchoolPrice, formatProblem, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
+import { SchoolDetailsPatch, SchoolPrice, formatProblem, fullPhone, isZone, tx, type BuildRow, type DeployTarget, type FleetSummary, type SchoolDetail, type SchoolRow, type SchoolStatus } from '@tangent/contracts';
 import { newId } from '@tangent/db';
 import { notFound, ApiError, ZodPipe } from '@tangent/nest-kit';
 import type { PoolManager } from '@tangent/tenancy';
@@ -118,7 +118,7 @@ export class Schools {
     const was = r.contract as { endsOn?: string | null; noticeDays?: number };
     const renewalMoved = !!b.contract && ((was.endsOn ?? null) !== b.contract.endsOn || (was.noticeDays ?? 60) !== b.contract.noticeDays);
     await this.db.pool.query('update schools set contact = $2, tax_number = $3, board = $4, contract = contract || $5::jsonb, residency = $6, renewal_reminded = case when $7 then null else renewal_reminded end, web_address = $8 where id = $1',
-      [r.id, JSON.stringify(b.contact), b.taxNumber, b.board, JSON.stringify(b.contract ?? {}), b.residency, renewalMoved, web]);
+      [r.id, JSON.stringify({ ...b.contact, phone: fullPhone(b.contact.phone, country) }), b.taxNumber, b.board, JSON.stringify(b.contract ?? {}), b.residency, renewalMoved, web]);
     await this.setGroup(r.id, b.group);
     await this.db.audit(user, 'school.details', 'school', r.id, { board: b.board, contract: b.contract, residency: b.residency, group: b.group, webAddress: web });
   }

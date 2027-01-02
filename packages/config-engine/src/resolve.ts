@@ -4,9 +4,11 @@ import {
   TIGHTEN,
   formatMessage,
   formatProblem,
+  fullPhone,
   keepStandardFields,
   checkCustom,
   type CustomFieldsSetting,
+  type CustomValues,
   importKind,
   wordsFor,
   settingOwner,
@@ -183,6 +185,8 @@ export function validateSettingsChanges(
   locked: readonly string[],
   /** The school's country: a phone, an email or a tax registration must have its shape there (SETTINGS_META `format`). */
   country = '',
+  /** The fields of its own the school has now: its own numbers are checked by them, unless the change sets them too. */
+  own: CustomFieldsSetting = {},
 ): { ok: true; values: Record<string, unknown> } | { ok: false; problems: SettingsProblem[] } {
   // A change that also sets the country is checked against the country it sets.
   const where = typeof changes['school.country'] === 'string' && changes['school.country'] ? String(changes['school.country']) : country;
@@ -206,14 +210,14 @@ export function validateSettingsChanges(
     else if (shape2) problems.push({ key, message: shape2 });
     // A school's fields keep its country's standard ones (taking one out hides it).
     else if (key === 'school.numbers') {
-      // The country's own numbers (a UDISE code, a URN) must have their shape.
-      // shortcut: a pattern on one of the school's own numbers is checked only when its fields change in the same request; pass the school's settings here when one needs it.
-      const defs = keepStandardFields((changes['fields.custom'] ?? {}) as CustomFieldsSetting, where).school ?? [];
-      const { errors } = checkCustom(defs, res.data as Record<string, unknown>, false);
+      // The country's own numbers (a UDISE code, a URN) and the school's must have their shape.
+      const defs = keepStandardFields((changes['fields.custom'] ?? own) as CustomFieldsSetting, where).school ?? [];
+      const { errors, values: kept } = checkCustom(defs, res.data as Record<string, unknown>, false, where);
       const bad = Object.keys(errors)[0];
       if (bad) problems.push({ key, message: `${defs.find((f) => f.key === bad)?.label ?? bad}: ${errors[bad]}` });
-      else values[key] = res.data;
-    } else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
+      else values[key] = { ...(res.data as CustomValues), ...kept };
+    } else if (format === 'phone') values[key] = fullPhone(res.data as string, where);
+    else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };
 }
