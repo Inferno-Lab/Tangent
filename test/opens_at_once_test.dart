@@ -1,3 +1,6 @@
+@Tags(['school'])
+library;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';

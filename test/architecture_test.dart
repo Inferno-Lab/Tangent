@@ -68,4 +68,14 @@ void main() {
     }
     expect(bad, isEmpty);
   });
+
+  // Without a local school the checks before a push leave out what is tagged `school` (dart_test.yaml); an untagged one fails there.
+  test('a test that signs in at the school is tagged so', () {
+    final untagged = [
+      for (final f in Directory('test').listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('_test.dart'))
+          if (f.readAsStringSync() case final s when s.contains(' signIn(') && !s.contains("@Tags(['school'])")) f.path,
+    ];
+    expect(untagged, isEmpty);
+  });
 }
