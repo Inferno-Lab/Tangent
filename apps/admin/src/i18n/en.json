@@ -2692,7 +2692,6 @@
  "admin.admissions_page.days_on_average": "{n} {n, plural, one {day} other {days}} from enquiry, on average",
  "admin.admissions_page.n_this_week": "{n} this week",
  "admin.admissions_page.n_waiting_over_a_week": "{n} waiting over a week",
- "admin.admissions_page.pct_reach_it": "{pct}% of enquiries reach it",
  "admin.admissions_page.doc_missing": "{doc} missing",
  "admin.admissions_page.docs_missing": "{n} documents missing",
  "admin.admissions_page.scored": "Scored {score}",

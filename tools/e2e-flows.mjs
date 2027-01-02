@@ -703,31 +703,33 @@ await flow('admin: add a staff member, find them and switch them off', { storage
 });
 
 await flow('admin: an enquiry moves along the admissions board', { storage: staffAs.office }, async (p) => {
+  // A name of its own: one left in a later stage by an earlier run opens instead.
+  const child = `E2E Child ${Date.now() % 100000}`;
   await p.goto(A('/admissions'), { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: 'New enquiry' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Add enquiry' }).click();
   await expectVisible(p.getByText('Enter the child’s name.'), 'the name error');
-  await p.getByLabel('Child’s name').fill('E2E Child');
+  await p.getByLabel('Child’s name').fill(child);
   await p.getByLabel('Guardian’s name').fill('E2E Guardian');
   await p.getByLabel('Phone').fill('+91 98000 55555');
   await p.getByRole('button', { name: 'Add enquiry' }).click();
   await expectVisible(p.getByText('Enquiry added.'), 'the added toast');
   // A card opens; the move is in it. Found by name, as a lane shows its first five.
-  await p.getByLabel('Find').fill('E2E Child');
-  const open = () => p.getByRole('button', { name: 'Open E2E Child' }).first().click();
+  await p.getByLabel('Find').fill(child);
+  const open = () => p.getByRole('button', { name: `Open ${child}` }).first().click();
   await open();
   await p.getByRole('dialog').getByRole('button', { name: 'Move to Applied' }).click();
-  await expectVisible(p.getByText(/E2E Child moved to Applied/), 'the moved toast');
+  await expectVisible(p.getByText(`${child} moved to Applied`), 'the moved toast');
   // A stage that happens on a day asks for the day.
   await open();
   await p.getByRole('dialog').getByRole('button', { name: 'Move to Entrance test' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }).click();
-  await expectVisible(p.getByText(/E2E Child moved to Entrance test/), 'the test toast');
+  await expectVisible(p.getByText(`${child} moved to Entrance test`), 'the test toast');
   // A stage that messages the family asks first.
   await open();
   await p.getByRole('dialog').getByRole('button', { name: 'Move to Offer' }).click();
   await p.getByRole('dialog').getByRole('button', { name: 'Move and tell the family' }).click();
-  await expectVisible(p.getByText(/E2E Child moved to Offer\. E2E Guardian is told/), 'the told toast');
+  await expectVisible(p.getByText(`${child} moved to Offer. E2E Guardian is told`), 'the told toast');
   // The application page says it is closed until the school turns it on.
   await p.goto(A('/apply'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('The school is not taking applications online'), 'the closed application page');

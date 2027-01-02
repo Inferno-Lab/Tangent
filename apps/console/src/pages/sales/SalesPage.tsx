@@ -13,6 +13,8 @@ import { usePageTabs } from '../../app/tabs';
 const daysFrom = (day: string) => Math.round((Date.parse(day) - Date.parse(schoolToday())) / 86_400_000);
 /** The stages a deal moves through on the board; a lost deal leaves it. */
 const LANES = DEAL_STAGES.filter((s) => s !== 'lost');
+/** What a stage is, in a few words under its name. */
+const ABOUT = { contact: 'console.sales_page.about_contact', demo: 'console.sales_page.about_demo', proposal: 'console.sales_page.about_proposal', agreed: 'console.sales_page.about_agreed' } as const;
 
 /** The day of a next step: how late it is, today, or the date. */
 function when(day: string): string {
@@ -103,15 +105,16 @@ export function SalesPage() {
             {(due > 0 || dueOnly) && <button type="button" className={`fp ${dueOnly ? 'on' : ''}`} aria-pressed={dueOnly} onClick={() => setDueOnly(!dueOnly)}>{t('console.sales_page.due_now')}<b className={`num ${found.some(isLate) ? 'down' : ''}`}>{due}</b></button>}
           </div>
 
-          {!shown.some((d) => d.stage !== 'lost') && shown.length < all.length ? <EmptyNote icon="search" title={t('console.sales_page.no_deal_matches')} body={t(lost.length ? 'console.sales_page.try_another_word_or_lost' : 'console.sales_page.try_another_word')} /> : <Board<DealRow, DealStage> className="worth" items={shown} laneOf={(d) => d.stage} on={dlg?.deal?.id} name={(d) => d.schoolName} openLabel={(d) => t('console.sales_page.open_it', { name: d.schoolName })} onOpen={(d) => setDlg({ deal: d })}
+          {!shown.some((d) => d.stage !== 'lost') && shown.length < all.length ? <EmptyNote icon="search" title={t('console.sales_page.no_deal_matches')} body={t(lost.length ? 'console.sales_page.try_another_word_or_lost' : 'console.sales_page.try_another_word')} /> : <Board<DealRow, DealStage> items={shown} laneOf={(d) => d.stage} on={dlg?.deal?.id} name={(d) => d.schoolName} openLabel={(d) => t('console.sales_page.open_it', { name: d.schoolName })} onOpen={(d) => setDlg({ deal: d })}
             onMove={canWrite ? act : undefined} out={{ key: 'lost', label: t('console.sales_page.mark_lost') }}
             lanes={LANES.map((stage) => {
-              const here = shown.filter((d) => d.stage === stage), waiting = here.filter(waits).length;
-              return { key: stage, label: DEAL_STAGE_LABELS[stage], head: <p className="num">{worth(here)}<small>{t('console.sales_page.a_year')}</small>{waiting > 0 && <small>{t('console.sales_page.n_to_set_up', { n: waiting })}</small>}</p> };
+              const here = shown.filter((d) => d.stage === stage), waiting = here.filter(waits).length, priced = here.some((d) => d.yearly > 0);
+              return { key: stage, label: DEAL_STAGE_LABELS[stage], head: <><small>{t(ABOUT[stage])}</small>{(priced || waiting > 0) && <p>{priced && <span className="num">{t('console.sales_page.amount_a_year', { amount: worth(here) })}</span>}{waiting > 0 && <span>{t('console.sales_page.n_to_set_up', { n: waiting })}</span>}</p>}</> };
             })}
             card={(d) => <>
-              <span><b>{d.schoolName}</b><span className="kr"><small>{[d.renews && t('console.sales_page.renewal'), d.students ? t('console.sales_page.n_students', { n: d.students }) : t('console.sales_page.size_not_known')].filter(Boolean).join(' · ')}</small>{d.yearly > 0 && <small className="num">{m(d.yearly)}</small>}</span></span>
-              <span className="kr"><small className={d.nextStep && 'do'}>{d.nextStep || t('console.sales_page.no_next_step')}</small>{d.nextOn && <small className={`num ${isLate(d) ? 'down' : isDue(d) ? 'due' : ''}`}>{when(d.nextOn)}</small>}</span>
+              <span className="kw"><b>{d.schoolName}</b><small>{[d.renews && t('console.sales_page.renewal'), d.students ? t('console.sales_page.n_students', { n: d.students }) : t('console.sales_page.size_not_known')].filter(Boolean).join(' · ')}</small></span>
+              {d.yearly > 0 && <span className="kp num">{m(d.yearly)}<small>{t('console.sales_page.a_year')}</small></span>}
+              <span className="ks"><small className={d.nextStep && 'do'}>{d.nextStep || t('console.sales_page.no_next_step')}</small>{d.nextOn && <span className={`kl num ${isLate(d) ? 'bad' : isDue(d) ? 'warn' : ''}`}><Icon name="calendar" size={16} />{when(d.nextOn)}</span>}</span>
             </>}
             extra={(d) => d.stage === 'agreed' && !d.renews && canWrite && app.can('schools.write') && <button type="button" className="btn sm ton" disabled={busyFor(setUp, d)} onClick={() => setUp.mutate(d)}>{d.draftId ? t('console.sales_page.open_the_set_up') : t('console.sales_page.set_it_up')}</button>} />}
         </div>

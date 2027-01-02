@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Board, Stream, pull, type BoardProps } from './Board';
+import { Board, pull, type BoardProps } from './Board';
 
 interface Card { id: string; name: string; at: 'one' | 'two' | 'done' | 'out' }
 const cards: Card[] = [{ id: 'a', name: 'Asha', at: 'one' }, { id: 'c', name: 'Chitra', at: 'done' }, { id: 'b', name: 'Bela', at: 'one' }];
@@ -57,22 +57,5 @@ describe('dragging near an edge', () => {
   it('never pulls harder than the edge itself, however far past it the pointer is', () => {
     expect(pull(-300, 0, 800)).toBe(-1);
     expect(pull(2000, 0, 800)).toBe(1);
-  });
-});
-
-describe('the stream across the heads', () => {
-  const ends = (shares: number[], at: number) => {
-    const d = /d="([^"]+)"/.exec(renderToStaticMarkup(<Stream shares={shares} at={at} />))![1]!;
-    const n = d.match(/-?[\d.]+/g)!.map(Number);
-    // M x,y C …3 points… x,y C …3 points… x,y: where the top line starts and where it ends.
-    return { from: n[1], to: n[13] };
-  };
-  it('joins each stage to the next, so its pieces read as one shape', () => {
-    const shares = [1, 0.66, 0.66, 0.2, 0];
-    for (let i = 0; i < shares.length - 1; i++) expect(ends(shares, i).to).toBe(ends(shares, i + 1).from);
-  });
-  it('is as tall as the share that got there', () => {
-    expect(ends([1], 0).from).toBeLessThan(ends([0.5], 0).from!);
-    expect(ends([0.5], 0).from).toBeLessThan(ends([0], 0).from!);
   });
 });

@@ -1022,3 +1022,33 @@ export const pairs = () => {
   }
   return [...new Set(out)].slice(0, 12);
 };
+
+/**
+ * Stages: every column of a board says which stage it is in the biggest words on the board, and still says it once its cards
+ * have scrolled; and its cards are not small print (the owner, January 2027: the names read as part of a chart across the heads).
+ */
+export const stages = async () => {
+  const out = new Set();
+  const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+  const drawn = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+  for (const b of document.querySelectorAll('.board')) {
+    const cols = [...b.querySelectorAll('.kcol')].map((c) => ({ name: c.getAttribute('aria-label'), h: c.querySelector('.kh h2') }));
+    const words = [...b.querySelectorAll('.kco *')].filter((el) => !el.closest('.av') && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+    const most = Math.max(0, ...words.map(size));
+    for (const { name, h } of cols) {
+      if (!h?.offsetHeight || h.innerText.trim() !== name) out.add(`a column does not say it is “${name}”`);
+      else if (size(h) < most * 1.1) out.add(`“${name}” (${size(h)}px) hardly stands out from the words on a card (${most}px)`);
+    }
+    const tiny = words.find((el) => size(el) < (el.matches('b') ? 16 : 13));
+    if (tiny) out.add(`a card says “${tiny.textContent.trim().slice(0, 30)}” in small print (${size(tiny)}px)`);
+    const from = scrollY, r = b.getBoundingClientRect();
+    if (r.height > innerHeight) {
+      scrollTo({ top: from + r.bottom - innerHeight * 0.7, behavior: 'instant' });
+      await drawn();
+      for (const { name, h } of cols) { const at = h?.getBoundingClientRect(); if (at && (at.top < 0 || at.bottom > innerHeight)) out.add(`“${name}” goes out of sight when its cards scroll`); }
+      scrollTo({ top: from, behavior: 'instant' });
+      await drawn();
+    }
+  }
+  return [...out].slice(0, 12);
+};
