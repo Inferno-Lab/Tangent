@@ -217,7 +217,15 @@ await flow('admin: a class teacher saves the roll once, then asks for a change',
 });
 
 await flow('admin: a saved roll is corrected by someone who approves requests', { storage: adminStore }, async (p) => {
+  // On a school day the page opens on a roll only the class's teacher takes, so they take it first; after one it is saved already.
+  const as = { token: (await tokenOf('classTeacher')).accessToken, school: slug };
+  const classId = (await call('/v1/classes', as)).find((c) => c.name === people.classTeacher.class).id;
+  const date = (await call('/v1/dashboard', as)).day.date;
+  const roll = await call(`/v1/attendance/day?classId=${classId}&date=${date}`, as);
+  if (!roll.submitted) await call('/v1/attendance/day', { method: 'PUT', body: { classId, date, marks: roll.marks.map((m) => ({ studentId: m.studentId, status: 'present' })) }, ...as });
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
+  await p.getByRole('combobox', { name: 'Class' }).click();
+  await p.getByRole('option', { name: `Class ${people.classTeacher.class}`, exact: true }).click();
   const first = p.getByRole('group', { name: /^Attendance for/ }).first();
   await expectVisible(first, 'the roll');
   await first.locator('button[aria-pressed="false"]').first().click();
