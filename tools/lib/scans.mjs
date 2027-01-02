@@ -969,7 +969,8 @@ export const numbers = () => {
 
 /**
  * Pairs: rows of one list answer alike. In some rows the value sat beside its label and in others it had dropped under it (the
- * owner's "What reaches this school's families"), and rows side by side started their labels at different heights.
+ * owner's "What reaches this school's families"), and rows side by side started their labels at different heights. Figures one
+ * under another start on one line (on a phone all but the first stood 12px in).
  */
 export const pairs = () => {
   const out = [];
@@ -993,6 +994,8 @@ export const pairs = () => {
         const under = same.filter((x) => x.dropped);
         if (under.length && under.length < same.length) out.push(`${under.length} of ${same.length} rows drop their value under the label, the others keep it beside (.${same[0].el.className.split(' ')[0]}): “${txt(under[0].el)}”`);
       }
+      const figs = rows.filter((x) => x.el.matches('.kpi'));
+      figs.slice(1).forEach((x, i) => { const in_ = x.first.left - figs[i].first.left; if (x.r.top >= figs[i].r.bottom - 1 && Math.abs(in_) > 1) out.push(`figure “${txt(x.el)}” starts ${Math.round(in_)}px off the one above it`); });
       const side = rows.filter((x) => x.el.matches('.kv'));
       for (const a of side) for (const b of side) if (a.r.left < b.r.left && Math.abs(a.r.top - b.r.top) < 12) {
         const mid = (x) => (x.first.top + x.first.bottom) / 2;

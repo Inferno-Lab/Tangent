@@ -477,7 +477,7 @@
 /* A KPI divides itself from the one beside it, so one that stands alone (a number under its label) draws no line at its edge. */
 .nest .hb :not(.kpis)>.kpi{border:0}
 /* six tiles in a card of 650px leave a word like "WhatsApp" 60px: the tiles give their padding back as the row narrows */
-@container (max-width:760px){.nest .hb .kpis .kpi{padding-inline:12px}.nest .hb .kpis .kpi:first-child{padding-inline-start:0}}
+@media (min-width:601px){@container (max-width:760px){.nest .hb .kpis .kpi{padding-inline:12px}.nest .hb .kpis .kpi:first-child{padding-inline-start:0}}}
 /* The offline notice: a pill at the top of the window, over the page, never in its flow. */
 .nest .offbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--s1);font:700 13px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t2) var(--es) both}
 /* Pressed: every control that answers a press says so for 120ms (buttons, ticks and switches already did). Colour and a small
