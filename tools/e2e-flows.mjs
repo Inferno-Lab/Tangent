@@ -208,6 +208,8 @@ await flow('admin: a class teacher saves the roll once, then asks for a change',
   // On a school day the roll may still be open; after it, or on a holiday, the page opens on a day already saved.
   const save = p.getByRole('button', { name: 'Save roll' });
   if (await save.count()) {
+    // The whole class, as a teacher does: a child left unmarked can still be marked, so nobody would need asking.
+    await p.getByRole('button', { name: 'Mark all present' }).click();
     await marks(p).first().getByRole('button', { name: 'Absent' }).click();
     await save.click();
     await expectVisible(p.getByRole('status'), 'the saved toast');
