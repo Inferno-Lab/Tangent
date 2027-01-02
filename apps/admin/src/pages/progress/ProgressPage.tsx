@@ -36,7 +36,7 @@ export function ProgressPage() { const app = useApp();
       filters={<>{picker}{tab !== 'observations' && (d?.terms.length ?? 0) > 1 && <Select compact aria-label={t('admin.progress.term')} value={d!.termId} onChange={setTerm} options={d!.terms.map((x) => ({ value: x.id, label: x.name }))} />}</>}
       actions={tab === 'observations' ? can('progress.write') && d?.students.length ? <AddBtn onClick={() => setNoting(true)}>{t('admin.progress.write_note')}</AddBtn> : undefined
         : any ? <><button className="btn" disabled={busyFor(print, undefined)} onClick={() => print.mutate(undefined)}><Icon name="print" />{t('admin.progress.print_all')}</button>
-          {can('progress.send') && due > 0 && <button className="btn pri" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.progress.send_q', { n: due }), body: t('admin.progress.send_body'), yes: t('admin.kit.send') }, () => send.mutate())}>{t('admin.progress.send')}</button>}</> : undefined}
+          {can('progress.send') && due > 0 && <button className="btn pri" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.progress.send_q', { n: due }), body: t('admin.progress.send_body'), yes: t('admin.kit.send'), danger: false }, () => send.mutate())}>{t('admin.progress.send')}</button>}</> : undefined}
       overlays={<>
         {filling && d && <FillDialog page={d} child={filling} onClose={() => setFilling(null)} onDone={(p) => { qc.setQueryData(key, p); setFilling(null); say(t('admin.kit.saved')); }} />}
         {card && d && <CardDialog child={card} termId={d.termId} onClose={() => setCard(null)} />}

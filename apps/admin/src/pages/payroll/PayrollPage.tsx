@@ -152,7 +152,7 @@ function RunView({ id, canManage, say, onClose }: { id: string; canManage: boole
               <button type="button" className="btn pri" disabled={busy || !r.slips.length} onClick={() => approve.mutate()}>{r.secondPerson ? t('admin.payroll.send_for_approval') : t('admin.payroll.approve')}</button>
             </>}
             {canManage && r.status === 'approved' && <button type="button" className="btn pri" disabled={busy}
-              onClick={() => confirmFirst({ title: t('admin.payroll.paid_q'), body: t('admin.payroll.paid_body', { n: r.people }), yes: t('admin.payroll.mark_paid') }, () => paid.mutate())}>{t('admin.payroll.mark_paid')}</button>}
+              onClick={() => confirmFirst({ title: t('admin.payroll.paid_q'), body: t('admin.payroll.paid_body', { n: r.people }), yes: t('admin.payroll.mark_paid'), danger: false }, () => paid.mutate())}>{t('admin.payroll.mark_paid')}</button>}
           </div>
         </div>
       )}

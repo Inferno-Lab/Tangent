@@ -111,6 +111,6 @@ function Given({ rows, manages, onAdd, say }: { rows: StockMove[]; manages: bool
     return <ListRow key={m.id} title={given ? `${m.student} · ${m.itemName}` : m.itemName} sub={[m.className, stamp(m.at), m.by, m.note]}>
       <span className="chip">{given ? t('admin.stock.gave', { n: -m.qty }) : m.qty > 0 ? t('admin.stock.in_n', { n: m.qty }) : t('admin.stock.out_n', { n: -m.qty })}</span>
       {m.charged > 0 && <span className={`chip ${m.paid ? 'g' : 'a'}`}>{m.paid ? t('admin.stock.paid', { amount: fmtMoney(m.charged) }) : t('admin.stock.on_fees', { amount: fmtMoney(m.charged) })}</span>}
-      {m.back ? <span className="chip">{t('admin.stock.came_back')}</span> : given && manages && <button className="btn sm" disabled={busyFor(back, m.id)} onClick={() => confirmFirst({ title: t('admin.stock.back_q'), body: `${m.student} · ${m.itemName}`, yes: t('admin.stock.back') }, () => back.mutate(m.id))}>{t('admin.stock.back')}</button>}
+      {m.back ? <span className="chip">{t('admin.stock.came_back')}</span> : given && manages && <button className="btn sm" disabled={busyFor(back, m.id)} onClick={() => confirmFirst({ title: t('admin.stock.back_q'), body: `${m.student} · ${m.itemName}`, yes: t('admin.stock.back'), danger: false }, () => back.mutate(m.id))}>{t('admin.stock.back')}</button>}
     </ListRow>; })}{more}</Card>;
 }

@@ -445,6 +445,7 @@
  "ui.settings.text_example": "पेमेंट के लिए धन्यवाद।",
  "ui.settings.who_signs_example": "क्लास टीचर\nहेड टीचर",
  "ui.confirm.keep": "रहने दें",
+ "ui.confirm.not_now": "अभी नहीं",
  "ui.settings.who_uses_it": "{name} कौन इस्तेमाल करता है",
  "ui.settings.only_these_roles": "सिर्फ़ ये रोल:",
  "ui.settings.every_role": "हर रोल (या कुछ चुनें):",

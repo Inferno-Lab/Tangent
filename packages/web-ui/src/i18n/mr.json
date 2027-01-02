@@ -11,6 +11,7 @@
  "ui.colour_picker.saturation_and_brightness": "{label}: संपृक्तता आणि तेज",
  "ui.colour_picker.saturation_brightness": "{p0}% संपृक्तता, {p1}% तेज",
  "ui.confirm.keep": "ठेवा",
+ "ui.confirm.not_now": "आत्ता नाही",
  "ui.custom_fields.issued_by": "{label}: कोणी दिले",
  "ui.custom_fields.issued_by_example": "उदा. पासपोर्ट ऑफिस",
  "ui.custom_fields.for_example": "उदा. {example}",

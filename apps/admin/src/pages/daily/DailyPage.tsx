@@ -32,7 +32,7 @@ export function DailyPage() { const app = useApp();
       error={error ?? (q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : null)}
       filters={<div className="fend">{picker}<DateField compact label={t('admin.kit.day')} value={date} max={schoolToday()} min={addDays(schoolToday(), -365)} onChange={(v) => v && setDate(v)} /></div>}
       actions={writes && here.length ? <>
-        {unsent.length > 0 && <button className="btn" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.daily.send_q', { n: unsent.length }), body: t('admin.daily.send_body'), yes: t('admin.kit.send') }, () => send.mutate())}>{t('admin.daily.send')}</button>}
+        {unsent.length > 0 && <button className="btn" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.daily.send_q', { n: unsent.length }), body: t('admin.daily.send_body'), yes: t('admin.kit.send'), danger: false }, () => send.mutate())}>{t('admin.daily.send')}</button>}
         <AddBtn onClick={() => setOpen('all')}>{t('admin.daily.for_everyone')}</AddBtn></> : undefined}
       overlays={<>
         {open === 'all' && d && <EveryoneDialog page={d} here={here} onClose={() => setOpen(null)} onDone={done} />}

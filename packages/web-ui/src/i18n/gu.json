@@ -445,6 +445,7 @@
  "ui.settings.text_example": "પેમેન્ટ માટે આભાર.",
  "ui.settings.who_signs_example": "ક્લાસ ટીચર\nહેડ ટીચર",
  "ui.confirm.keep": "રહેવા દો",
+ "ui.confirm.not_now": "હમણાં નહીં",
  "ui.settings.who_uses_it": "{name} કોણ વાપરે છે",
  "ui.settings.only_these_roles": "ફક્ત આ રોલ:",
  "ui.settings.every_role": "દરેક રોલ (અથવા થોડા પસંદ કરો):",
