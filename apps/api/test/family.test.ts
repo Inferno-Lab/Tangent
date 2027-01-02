@@ -621,8 +621,9 @@ describe('the teacher’s class', () => {
     expect(other).not.toHaveProperty('attendancePct');
   });
   it('fills approved leave into the roll call and keeps a past day within the correction window', async () => {
-    // Yesterday, or the school day before it when yesterday was a holiday.
+    // Yesterday, whose roll may be saved already: here whoever takes it may change it.
     const day = await h.openDay(-1);
+    await h.setSettings({ 'attendance.changeSaved': 'taker' });
     // Marked absent first: the leave approved afterwards turns that absence into leave (and undoing it turns it back).
     expect((await post(teacher, `/attendance?date=${day}`, { [aarav]: 'absent' })).status).toBe(200);
     const applied = await post(parent, '/leave', { studentId: aarav, from: day, to: day, reason: 'Family function', note: 'A wedding in the family.' });
@@ -638,6 +639,7 @@ describe('the teacher’s class', () => {
     expect((await f(teacher, `/attendance/roll?classId=${cls}&date=${day}`)).json.marks.find((m: any) => m.studentId === aarav).status).toBe('absent');
     // A file someone else uploaded cannot be attached.
     expect((await post(parent, '/leave', { studentId: aarav, from: '2099-03-01', to: '2099-03-01', reason: 'Family function', fileIds: ['fil_nope'] })).status).toBe(400);
+    await h.setSettings({ 'attendance.changeSaved': 'approver' });
     // Today, when the school is open: a child marked absent and then present is a correction the family hears about.
     if ((await h.openDay(0)) === schoolToday()) {
       await post(teacher, '/attendance', { [aarav]: 'absent' });

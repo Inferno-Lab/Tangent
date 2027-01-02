@@ -109,7 +109,9 @@ describe('days the school is closed', () => {
       const marks = (await as('GET', `/v1/attendance/day?classId=${cls}&date=${date}`)).json.marks;
       return as('PUT', '/v1/attendance/day', { classId: cls, date, marks: marks.map((m: any) => ({ studentId: m.studentId, status: 'present' })) });
     };
-    // Five closed days up to today, with two days to correct: the page opens on the day before them.
+    // Five closed days up to today, with two days to correct: the page opens on the day before them. That day's roll may be saved already,
+    // which is another rule.
+    await h.setSettings({ 'attendance.changeSaved': 'taker' });
     const e = (await call('POST', '/v1/events', { title: 'Winter break', kind: 'holiday', audience: 'everyone', startsAt: `${addDays(schoolToday(), -4)}T06:00:00.000Z`, endsAt: `${schoolToday()}T06:00:00.000Z` })).json;
     try {
       const last = (await as('GET', '/v1/dashboard')).json.day.date as string;
@@ -121,6 +123,7 @@ describe('days the school is closed', () => {
       expect((await save(schoolToday())).status).toBe(400);
     } finally {
       await call('DELETE', `/v1/events/${e.id}`);
+      await h.setSettings({ 'attendance.changeSaved': 'approver' });
     }
   });
 });
