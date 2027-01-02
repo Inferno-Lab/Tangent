@@ -67,7 +67,7 @@ export function HealthPage() { const app = useApp();
               <Fact label={tr('console.health_page.slowest_answer')} value={slow ? tr('console.health_page.ms', { healthMs: count(slow.healthMs ?? 0) }) : '–'}
                 note={slow ? [slow.name, timed[1] ? tr('console.health_page.the_rest_under', { ms: count(timed[1].healthMs ?? 0) }) : ''] : [tr('console.health_page.no_heartbeat_yet')]} />
               <Fact label={tr('console.health_page.last_restore_drill')} value={lastDrill ? (lastDrill.ok ? tr('console.health_page.passed') : tr('console.health_page.failed')) : '–'} bad={lastDrill && !lastDrill.ok}
-                note={lastDrill ? [`${ago(lastDrill.at)} · ${lastDrill.schoolName}`, lastDrill.ok ? tr('console.health_page.rows_in', { rows: count(lastDrill.rows), s: Math.round(lastDrill.ms / 1000) }) : (lastDrill.error ?? '')] : [tr('console.health_page.no_drill_has_run_yet')]} />
+                note={lastDrill ? [`${ago(lastDrill.at)} · ${lastDrill.schoolName}`, lastDrill.ok ? tr('console.health_page.rows_in', { rows: count(lastDrill.rows), s: Math.round(lastDrill.ms / 1000) }) : (lastDrill.error ?? '')] : drills.data ? [tr('console.health_page.no_drill_has_run_yet')] : []} />
               {history.data && <Fact last label={tr('console.health_page.console_history')} value={history.data.ok ? tr('console.health_page.whole') : tr('console.health_page.changed')} bad={!history.data.ok}
                 note={history.data.ok ? [tr('console.health_page.entries_checked', { n: history.data.entries }), tr('console.health_page.line_by_line')] : [tr('console.health_page.changed_at', { when: when(history.data.brokenAt!.at) })]} />}
             </div>
