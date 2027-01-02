@@ -7,7 +7,7 @@ export type JobKind = (typeof JOB_KINDS)[number];
 
 export interface Job { id: string; schoolId: string | null; kind: JobKind; payload: Record<string, unknown>; attempts: number }
 
-const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 3;
 const LEASE_SECONDS = 300;
 
 /**
