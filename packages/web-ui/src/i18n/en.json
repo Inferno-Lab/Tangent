@@ -605,6 +605,7 @@
  "ui.custom_fields.not_right": "This does not look right. Check it and try again.",
  "ui.custom_fields.issued_by": "{label}: issued by",
  "ui.custom_fields.issued_by_example": "e.g. Passport Office",
+ "ui.custom_fields.for_example": "e.g. {example}",
  "ui.custom_fields.valid_until": "{label}: valid until",
  "ui.login.enroll.copied": "Copied",
  "ui.login.enroll.copy": "Copy key",

@@ -94,8 +94,8 @@ export function NoticesPage() {
                 { value: 'pending', label: t('admin.notices_page.waiting'), count: count('pending'), countTone: 'a' },
               ]} />
               <div className="fbar">
-                <div style={{ flex: 1, minWidth: 0 }}><Field label="" icon="search" type="search" aria-label={t('admin.notices_page.find')} placeholder={t('admin.notices_page.find_a_notice')} value={find} onChange={setFind} /></div>
-                <Select style={{ width: 150 }} aria-label={t('admin.notices_page.category')} value={kind} onChange={setKind} options={[{ value: '', label: t('admin.notices_page.every_kind') }, ...cats.map((c) => ({ value: c.key, label: c.name }))]} />
+                <div style={{ flex: '1 1 200px' }}><Field label="" icon="search" type="search" aria-label={t('admin.notices_page.find')} placeholder={t('admin.notices_page.find_a_notice')} value={find} onChange={setFind} /></div>
+                <Select style={{ flex: '1 1 150px' }} aria-label={t('admin.notices_page.category')} value={kind} onChange={setKind} options={[{ value: '', label: t('admin.notices_page.every_kind') }, ...cats.map((c) => ({ value: c.key, label: c.name }))]} />
               </div>
               {!shown.length ? <EmptyNote icon="search" title={t('admin.notices_page.nothing_matches')} body={t('admin.notices_page.nothing_matches_body')} /> : (
                 <div className="vc lscroll" style={{ flex: '1 1 300px', minHeight: 240, maxHeight: 'none', gap: 2 }}>

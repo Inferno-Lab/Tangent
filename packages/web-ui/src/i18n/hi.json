@@ -381,6 +381,7 @@
  "ui.custom_fields.not_right": "यह सही नहीं लगता। देखकर फिर से करें।",
  "ui.custom_fields.issued_by": "{label}: किसने जारी किया",
  "ui.custom_fields.issued_by_example": "जैसे पासपोर्ट ऑफ़िस",
+ "ui.custom_fields.for_example": "जैसे {example}",
  "ui.custom_fields.valid_until": "{label}: कब तक मान्य",
  "ui.login.enroll.copied": "कॉपी हो गया",
  "ui.login.enroll.copy": "की कॉपी करें",

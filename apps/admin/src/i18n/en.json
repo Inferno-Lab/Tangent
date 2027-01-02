@@ -2860,7 +2860,7 @@
  "admin.staff_page.department_optional_example": "Mathematics",
  "admin.staff_page.designation_example": "Maths teacher",
  "admin.staff_page.full_name_example": "Grace Mensah",
- "admin.staff_time.why_example": "The dates were entered wrongly",
+ "admin.staff_time.why_example": "The dates were wrong",
  "admin.staff_time.reason_optional_example": "Family wedding",
  "admin.staff_time.why_optional_example": "Covering a colleague's lessons",
  "admin.staff_time.by_machine": "on the machine",

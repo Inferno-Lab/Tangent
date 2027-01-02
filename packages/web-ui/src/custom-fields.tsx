@@ -4,6 +4,9 @@ import { AreaField, Field, PhoneField, SelectField } from './forms';
 import { currentLanguage, t as tr } from './i18n';
 
 const labelOf = (f: FieldDef) => f.names?.[currentLanguage()] || tx(f.label);
+/** An example stands in the empty box; one too long to be read whole there (a school may write 60 letters) is read under it. */
+const exampleIn = (example: string, hint: string) => example.length > 24
+  ? { box: undefined, under: [hint, tr('ui.custom_fields.for_example', { example })].filter(Boolean).join(' ') } : { box: example || undefined, under: hint || undefined };
 
 /**
  * The school's own fields on a form (§3.6.3), each drawn by its kind. Values go back as they are typed; the server checks and
@@ -21,13 +24,14 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
         const v = values[f.key];
         const error = errors[`custom.${f.key}`];
         const common = { label, error, disabled, hint: f.hint };
+        const eg = exampleIn(f.example || packExample(schoolCountry(), 'field', f.key) || '', tx(f.hint || f.patternHint || ''));
         switch (f.kind) {
           case 'number':
             return <NumberField key={f.key} {...common} decimals placeholder={f.example || undefined} value={v === null || v === undefined ? '' : String(v)} onChange={(x) => set(f.key, x === '' ? null : Number(x))} />;
           case 'date':
             return <DateField key={f.key} {...common} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x || null)} />;
           case 'yesno':
-            return <div key={f.key} className="fld" style={{ justifyContent: 'flex-end' }}><Checkbox checked={v === true} disabled={disabled} label={label} onChange={(x) => set(f.key, x)} />{error && <div className="emsg">{error}</div>}</div>;
+            return <div key={f.key} className="fld"><Checkbox checked={v === true} disabled={disabled} label={label} onChange={(x) => set(f.key, x)} />{error && <div className="emsg">{error}</div>}</div>;
           case 'choice':
             return <SelectField key={f.key} label={label} error={error} disabled={disabled} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x || null)}
               options={[{ value: '', label: tr('ui.custom_fields.not_given') }, ...listOptions(f.options, typeof v === 'string' ? v : null).map((o) => ({ value: o.key, label: listLabel([o], o.key, currentLanguage()) }))]} />;
@@ -53,7 +57,7 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
               return (
                 <div key={f.key} className="fld" role="group" aria-label={label} style={{ gridColumn: '1 / -1' }}>
                   <div className="two">
-                    <Field {...common} hint={tx(f.hint || f.patternHint || '') || undefined} maxLength={200} placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
+                    <Field {...common} placeholder={eg.box} hint={eg.under} maxLength={200}
                       format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
                       value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />
                     <Field label={tr('ui.custom_fields.issued_by', { label: labelOf(f) })} placeholder={tr('ui.custom_fields.issued_by_example')} error={errors[`custom.${k.by}`]} disabled={disabled} maxLength={120}
@@ -69,8 +73,7 @@ export function CustomFieldInputs({ defs, values, onChange, errors = {}, disable
             // A long answer gets a box of lines across the row.
             if (f.kind === 'longText') return <div key={f.key} style={{ gridColumn: '1 / -1' }}><AreaField {...common} hint={tx(f.hint || '') || undefined} rows={3} maxLength={2000}
               placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined} value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} /></div>;
-            return <Field key={f.key} {...common} hint={tx(f.hint || f.patternHint || '') || undefined} type={f.kind === 'email' ? 'email' : 'text'} maxLength={200}
-              placeholder={f.example || packExample(schoolCountry(), 'field', f.key) || undefined}
+            return <Field key={f.key} {...common} placeholder={eg.box} hint={eg.under} type={f.kind === 'email' ? 'email' : 'text'} maxLength={200}
               format={f.pattern ? { pattern: f.pattern, message: tx(f.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
               value={typeof v === 'string' ? v : ''} onChange={(x) => set(f.key, x)} />;
         }
@@ -99,13 +102,13 @@ export function AddressFields({ format, parts, onChange, errors = {}, optional }
 }) {
   return (
     <div className="two" style={{ flexWrap: 'wrap' }}>
-      {format.map((p) => (
-        <Field key={p.key} label={optional ? tr('ui.custom_fields.optional', { label: tx(p.label) }) : tx(p.label)} value={parts[p.key] ?? ''} maxLength={120}
-          placeholder={p.example || packExample(schoolCountry(), 'address', p.key) || ADDRESS_PART_EXAMPLES[p.key]}
-          error={errors[`address.${p.key}`]} hint={tx(p.patternHint ?? '') || undefined}
+      {format.map((p) => {
+        const eg = exampleIn(p.example || packExample(schoolCountry(), 'address', p.key) || ADDRESS_PART_EXAMPLES[p.key] || '', tx(p.patternHint ?? ''));
+        return <Field key={p.key} label={optional ? tr('ui.custom_fields.optional', { label: tx(p.label) }) : tx(p.label)} value={parts[p.key] ?? ''} maxLength={120}
+          placeholder={eg.box} hint={eg.under} error={errors[`address.${p.key}`]}
           format={p.pattern ? { pattern: p.pattern, message: tx(p.patternHint ?? '') || tr('ui.custom_fields.not_right') } : undefined}
-          onChange={(v) => onChange({ ...parts, [p.key]: v })} />
-      ))}
+          onChange={(v) => onChange({ ...parts, [p.key]: v })} />;
+      })}
     </div>
   );
 }

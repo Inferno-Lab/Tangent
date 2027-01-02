@@ -199,10 +199,6 @@ export const cutoff = () => {
     }
     // An empty field's example must show whole; a typed value longer than its box scrolls inside it, as every input does.
     if (el.matches('input,textarea') && el.placeholder && !el.value && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
-    if (el.matches('input[placeholder]') && !el.value) {
-      const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if (c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) out.push(`placeholder cut: ${name(el)} "${el.placeholder}"`);
-    }
   }
   return [...new Set(out)].slice(0, 25);
 };
@@ -428,7 +424,9 @@ export const tips = async () => {
 /**
  * Fields side by side (always run, failing): the boxes of fields that share a row start and end on one line, and a button
  * beside them lines up with them. A label that wraps to two lines, or a field with no label beside one with a label, pushed
- * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts.
+ * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts. And a pair takes
+ * the room its fields take (an empty line kept for a message set the next row 6px further off than after a single field).
+ * An empty field's hint shows whole: an example cut off mid-word explains nothing. A popup's title keeps off its first field.
  */
 export const fields = () => {
   const out = [];
@@ -456,7 +454,8 @@ export const fields = () => {
     seen.add(p);
     const kids = [...p.children].filter(shown).flatMap((k) => {
       const fld = k.matches('.fld') ? k : k.querySelectorAll('.fld').length === 1 && [...k.querySelectorAll('*')].every((x) => !x.matches(CONTROL) || x.closest('.fld')) ? k.querySelector('.fld') : null;
-      if (fld) return [fld];
+      // (a tick that is a field of its own has no box: it stands level with its neighbour's)
+      if (fld) return [box(fld) ? fld : fld.querySelector('[role="checkbox"]') ?? fld];
       if (k.querySelector('.fld')) return [];
       // (a table row's own buttons are never beside a field: a search field with no Scan button beside it climbed to the page and read them)
       return k.matches(CONTROL) ? [k] : [...k.querySelectorAll(CONTROL)].filter((x) => shown(x) && !x.parentElement.closest(CONTROL) && !x.closest('.rw,.grd,.trow,tr'));
@@ -488,6 +487,32 @@ export const fields = () => {
         out.push(`${off.map((x) => `“${(x.k.getAttribute('aria-label') ?? (x.k.closest('label')?.textContent || x.k.textContent) ?? '').trim().slice(0, 24)}”`).join(', ')} beside ${name(boxes[0].k)} ${off.length === 1 ? 'is' : 'are'} not level with its box (${Math.round(Math.max(...off.map((x) => Math.abs(mid(x.b) - mid(boxes[0].b)))))}px)`);
       }
     }
+  }
+  for (const h of root.querySelectorAll('.dlg>h3')) {
+    const f = h.parentElement.querySelector('.fld'), gap = f && shown(f) ? f.getBoundingClientRect().top - h.getBoundingClientRect().bottom : 99;
+    if (gap < 12) out.push(`the title “${h.textContent.trim().slice(0, 28)}” stands ${Math.round(gap)}px over its first field`);
+  }
+  const pen = document.createElement('canvas').getContext('2d');
+  for (const el of root.querySelectorAll('input[placeholder]')) {
+    // A translation's hint repeats the school's own words, which stand whole in their own field above it.
+    if (el.value || !shown(el) || [...root.querySelectorAll('input,textarea')].some((x) => x.value === el.placeholder)) continue;
+    // The hint's own box: a search field's clear button takes its room from it, seen or not.
+    const cs = getComputedStyle(el, '::placeholder');
+    pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; pen.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    const over = pen.measureText(el.placeholder).width - parseFloat(cs.width);
+    if (over > 0.5) out.push(`the hint “${el.placeholder}” is cut: ${Math.ceil(over)}px more than its field`);
+  }
+  for (const two of root.querySelectorAll('.two')) {
+    const parts = [...two.querySelectorAll('.fld>*')].filter(shown).map((x) => x.getBoundingClientRect());
+    if (!shown(two) || !parts.length || [...two.children].some((k) => shown(k) && !k.querySelector('.fld') && !k.matches('.fld'))) continue;
+    // The room to the next line that a negative margin takes back is none of its own.
+    const r = two.getBoundingClientRect(), over = Math.min(...parts.map((q) => q.top)) - r.top, under = r.bottom + Math.min(0, parseFloat(getComputedStyle(two).marginBottom)) - Math.max(...parts.map((q) => q.bottom));
+    for (const [gap, side] of [[over, 'above'], [under, 'under']]) if (gap > 2) out.push(`an empty line of ${Math.round(gap)}px ${side} the fields ${name(two)}`);
+    // And its lines stand evenly: what starts below everything before it starts a line.
+    const lines = [];
+    for (const q of parts.sort((a, b) => a.top - b.top)) { const at = lines.at(-1); if (at && q.top < at.end + 12) at.end = Math.max(at.end, q.bottom); else lines.push({ top: q.top, end: q.bottom }); }
+    const between = lines.slice(1).map((l, i) => l.top - lines[i].end);
+    if (between.length > 1 && Math.max(...between) - Math.min(...between) > 2) out.push(`the lines of fields ${name(two)} stand ${between.map((x) => Math.round(x)).join(', ')}px apart`);
   }
   return [...new Set(out)];
 };

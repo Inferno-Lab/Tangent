@@ -13,6 +13,7 @@
  "ui.confirm.keep": "ठेवा",
  "ui.custom_fields.issued_by": "{label}: कोणी दिले",
  "ui.custom_fields.issued_by_example": "उदा. पासपोर्ट ऑफिस",
+ "ui.custom_fields.for_example": "उदा. {example}",
  "ui.custom_fields.not_given": "दिलेले नाही",
  "ui.custom_fields.not_right": "हे बरोबर दिसत नाही. तपासून पुन्हा प्रयत्न करा.",
  "ui.custom_fields.optional": "{label} (ऐच्छिक)",
