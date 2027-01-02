@@ -2,7 +2,7 @@
    build.mjs adds them to the canvas's hue.css and to the product's hue-parts.css (pages built from a board, inside .hb). */
 /* the product's dark surfaces (WEB_NEUTRALS.dark in packages/contracts/src/hue.ts): the seed never tints them, ink marks "you are here" */
 .hue.nestd.dark,.hue.nestd.dark .dark{--bg:#111113;--s1:#19191C;--s2:#1E1E22;--s3:#26262A;--line:#2A2A2E;--line2:#34343A;--field:#6B6B72;--t1:#F2F2F3;--t2:#B8B8BE;--t3:#8E8E96;
-  --deep:#0A0A0B;--deep2:#1E1E22;--deep3:#34343A;--hero:#1E1E22;--hero2:#26262A;--on-deep:#FFFFFF;--on-deep2:#B8B8BE;--bright:#F2F2F3;--on-bright:#111113}
+  --deep:#0A0A0B;--deep2:#1E1E22;--deep3:#34343A;--hero:#1E1E22;--hero2:#26262A;--on-deep:#FFFFFF;--on-deep2:#B8B8BE;--bright:#F2F2F3;--on-bright:#111113;--bd:#0A0A0B}
 .hue.nestd .card.deep{box-shadow:inset 0 0 0 1px var(--line2)}
 .hue .num,.hue .fig,.hue .tn{font-variant-numeric:lining-nums proportional-nums}
 .hue .mono{font-family:ui-monospace,'SF Mono',Consolas,monospace;letter-spacing:.02em}
@@ -52,58 +52,45 @@
 .hue .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;line-height:18px;color:var(--t2)}
 .hue .meta b{color:var(--t1);font-weight:600}
 
-/* stage columns (packages/web-ui/src/Board.tsx): cards under their stage's name, no box around a column. The cards set the height
-   and the page scrolls. Heads share a row, so the first cards start level; the room round the cards is the well a column shows
-   while a card is held, and the board reaches 8px past the page's content so the cards themselves line up with it. */
-.hue .board{position:relative;display:grid;grid-template-columns:repeat(var(--cn,5),minmax(196px,1fr));grid-template-rows:auto minmax(280px,1fr);margin-inline:-8px}
-.hue .kcol{display:grid;grid-row:1/-1;grid-template-rows:subgrid;min-width:0}
-.hue .kh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;align-content:start;padding:4px 8px 12px}
-.hue .kh h2{font:700 15px/20px var(--fd);letter-spacing:-0.01em;overflow-wrap:anywhere}
-.hue .kh>b{font:700 15px/20px var(--fd);color:var(--t3)}
-.hue .kh>:is(small,p,hr){grid-column:1/-1}
-.hue .kh small{font-size:12px;line-height:16px;color:var(--t3)}
-.hue .kb{margin-inline:2px;padding:8px 6px;border-radius:24px;min-width:0}
+/* stage columns (packages/web-ui/src/Board.tsx): a column is one tray. Its coloured top says which stage it is in the biggest words
+   on the board, then how many are in it, what the stage is, and what matters there now; the last stage, where everyone is headed,
+   has the full colour. The tops share a row, so the first cards start level. The colour is drawn on ::before: the square under it
+   is the page's, so cards that scroll behind a top that stays in sight never show at its round corners. */
+.hue .board{position:relative;display:grid;grid-template-columns:repeat(var(--cn,5),minmax(206px,1fr));grid-template-rows:auto minmax(280px,1fr);column-gap:10px;margin-inline:-8px}
+.hue .kcol{display:grid;grid-row:1/-1;grid-template-rows:subgrid;min-width:0;border-radius:0 0 24px 24px;background:var(--bd)}
+.hue .kh{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-content:start;align-items:start;padding:16px 14px 16px 18px;background:var(--bg);color:var(--brand-ink)}
+.hue .kh::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:24px 24px 0 0;background:var(--brand-soft)}
+.hue .kcol:last-child .kh{color:var(--on-brand)}
+.hue .kcol:last-child .kh::before{background:var(--brand)}
+.hue .kh h2{font:700 20px/28px var(--fd);letter-spacing:-0.02em;overflow-wrap:anywhere}
+.hue .kh>b{display:grid;place-items:center;min-width:32px;height:28px;padding:0 9px;border-radius:999px;background:var(--s1);color:var(--t1);font:700 14px/1 var(--ft)}
+.hue .kh>:is(small,p){grid-column:1/-1}
+.hue .kh small{font:500 13px/18px var(--ft)}
+.hue .kh p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;margin:4px 0 0;font:700 14px/20px var(--ft)}
+.hue .kb{padding:10px 8px 12px;border-radius:0 0 24px 24px;min-width:0}
 .hue .kb ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px;margin:0;padding:0;list-style:none}
 .hue .kc{position:relative;min-width:0;background:var(--s1);border:1px solid var(--line);border-radius:18px}
-.hue .kco{display:block;width:100%;padding:14px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:start}
-.hue .kco>span{display:flex;flex-direction:column;gap:10px;min-width:0}
-.hue .kco .kt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;align-items:center}
-.hue .kco .kt>small{grid-column:1/-1}
-.hue .kc b{display:block;font-weight:650;font-size:14px;line-height:20px;overflow-wrap:anywhere}
-.hue .kc small{display:block;font-size:12px;line-height:16px;color:var(--t2);overflow-wrap:anywhere}
-/* what matters about a card, a line each: an icon that says what kind, and its words */
-.hue .kl{display:flex;align-items:flex-start;gap:6px;font:600 12px/16px var(--ft);color:var(--t2);overflow-wrap:anywhere}
-.hue .kl>:first-child{width:14px;height:14px;margin-top:1px;flex:none}
-.hue .kl.warn{color:var(--warn-i)}
-.hue .kl.bad{color:var(--bad-i)}
-.hue .kl.ok{color:var(--ok-i)}
-.hue .kf{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 6px 4px;font:600 13px/18px var(--ft);color:var(--brand-ink)}
+.hue .kco{display:block;width:100%;padding:16px 14px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:start}
+.hue .kco>span{display:flex;flex-direction:column;gap:12px;min-width:0}
+.hue .kc b{display:block;font:700 17px/23px var(--ft);letter-spacing:-0.01em;overflow-wrap:anywhere}
+.hue .kc small{display:block;font:500 14px/20px var(--ft);color:var(--t2);overflow-wrap:anywhere}
+/* a card, top to bottom: a child's picture and grade; the name, with who or how many under it; what it is worth; what comes next */
+.hue .kt{display:flex;align-items:center;gap:10px}
+.hue .kw{display:flex;flex-direction:column;gap:2px}
+.hue .kp{font:700 18px/24px var(--fd);letter-spacing:-0.02em}
+.hue .kp small{display:inline;margin-inline-start:5px;font-size:13px;letter-spacing:0}
+.hue .ks{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.hue .ks .do{font-weight:600;color:var(--t1)}
+/* what matters about a card, a line each: an icon that says what kind, and its words; what needs someone is filled */
+.hue .kl{display:flex;align-items:flex-start;gap:8px;font:600 13px/18px var(--ft);color:var(--t2);overflow-wrap:anywhere}
+.hue .kl>:first-child{width:16px;height:16px;margin-top:1px;flex:none}
+.hue .kl:is(.warn,.bad,.ok){margin-inline:-6px;padding:7px 8px;border-radius:12px;gap:6px}
+.hue .kl.warn{background:var(--warn-s);color:var(--warn-i)}
+.hue .kl.bad{background:var(--bad-s);color:var(--bad-i)}
+.hue .kl.ok{background:var(--ok-s);color:var(--ok-i)}
+.hue .kf{display:flex;align-items:center;justify-content:center;gap:6px;padding:14px 6px 6px;font:600 14px/20px var(--ft);color:var(--brand-ink)}
 .hue .tag.xs{height:22px;padding:0 8px;font-size:11px}
-
-/* Admissions: the heads are one dark band, and a stream runs through them that narrows by how many got that far */
-.hue .board.way::before{content:"";position:absolute;inset:0 8px;grid-area:1/1/2/-1;border-radius:24px;background:var(--hero)}
-.hue .board.way .kh{position:relative;padding:18px 22px 56px;color:var(--on-deep)}
-.hue .board.way .kcol:first-child .kh{margin-inline-start:8px;padding-inline-start:14px;border-end-start-radius:24px;overflow:clip}
-.hue .board.way .kcol:last-child .kh{margin-inline-end:8px;padding-inline-end:14px;border-end-end-radius:24px;overflow:clip}
-.hue .board.way .kh>b{font-size:26px;line-height:32px;letter-spacing:-0.03em;color:var(--on-deep)}
-.hue .board.way .kh small{color:var(--on-deep2)}
-.hue .board.way .kb{margin-top:4px}
-.hue .strm{position:absolute;inset:auto -1px 0;width:calc(100% + 2px);height:44px;fill:color-mix(in srgb,var(--bright) 24%,var(--hero))}
-.hue .strm .ln{fill:none;stroke:var(--bright);stroke-width:2px;vector-effect:non-scaling-stroke}
-/* Sales: no band. Each stage says what it is worth over a line, and the deals that make it up stand under it. */
-.hue .board.worth .kh{grid-template-rows:auto 1fr;align-content:stretch;gap:4px 10px;padding-bottom:6px}
-.hue .board.worth .kh p{align-self:stretch;display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;gap:0 6px;margin:0;padding-bottom:14px;border-bottom:1px solid var(--line2);font:700 26px/32px var(--fd);letter-spacing:-0.03em}
-.hue .board.worth .kh p small{font:500 12px/16px var(--ft);letter-spacing:0}
-.hue .board.worth .kh p small+small{margin-inline-start:auto}
-/* a row of a card: what it is, then its figure or its day; the next row stands under a line, and what to do there reads first */
-.hue .kr{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.hue .kr>:first-child{flex:1;min-width:0}
-.hue .kr>.num{flex:none;font-weight:600;color:var(--t1)}
-.hue .kr>.do{color:var(--t1)}
-.hue .kr>.down{color:var(--bad-i)}
-.hue .kr>.due{color:var(--warn-i)}
-.hue .kco>span>.kr{padding-top:10px;border-top:1px solid var(--line)}
-.hue .kc>.btn{margin:0 14px 14px}
+.hue .kc>.btn{margin:0 14px 16px}
 
 /* one school year in a band: months across, terms, periods and holidays in rows */
 .hue .yr{display:grid;grid-template-columns:120px repeat(12,minmax(0,1fr));row-gap:10px;position:relative}

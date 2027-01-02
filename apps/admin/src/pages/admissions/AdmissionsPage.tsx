@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { admissionStages, papersMissing, addDays, fmtDate, fmtMoney, itemName, schoolInstant, schoolMinutes, schoolToday, stageName, tx, visibleFields, type AdmissionSlotPut, type AdmissionSlotRow, type CustomValues, type AdmissionCategory, type AdmissionStage, type EnquiryPatch, type EnquiryRow, type EnquiryStage, type ListItem, type PointRule, papersHeld, type CustomFieldsSetting, type StudentPaper } from '@tangent/contracts';
-import { Board, EmptyNote, NotYet, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, gradeLabel, Icon, Stream, useGoing, type IconName, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
+import { Board, EmptyNote, NotYet, Checkbox, CustomFieldInputs, customLines, DateField, Dialog, ErrorLine, Field, gradeLabel, Icon, useGoing, type IconName, NumberField, PhoneField, Select, SelectField, TimeField, currentLanguage, useShake, EmptyState, t, useUnsaved, confirmFirst, FormError } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { FormDialog } from '../../app/parts';
@@ -106,16 +106,15 @@ function Enquiries({ tabs }: { tabs: ReactNode }) {
   const sources = [...new Set(rows.map((r) => r.source))].sort();
   const words = find.trim().toLowerCase();
   const shown = rows.filter((r) => (!words || r.childName.toLowerCase().includes(words) || r.guardianName.toLowerCase().includes(words)) && (!gradeOf || String(r.gradeSought) === gradeOf) && (!sourceOf || r.source === sourceOf));
-  // The heads say how many of the children shown got to each stage (one in a stage the school removed had applied, and that stage is as far along as the one before it), and what is worth knowing there.
   const live = shown.filter((r) => r.stage !== 'declined');
-  const share = (s: EnquiryStage) => { const i = flow.includes(s) ? flow.indexOf(s) : flow.length - 2; return live.length ? live.filter((r) => { const at = flow.indexOf(r.stage); return at < 0 ? i <= 1 : at >= i; }).length / live.length : 0; };
-  const note = (c: Column) => {
+  /** What matters in a stage now, under what the stage is; nothing where nothing does. */
+  const now = (c: Column) => {
     const here = live.filter((r) => r.stage === c.stage);
-    if (c.stage === 'enrolled' && here.length) return t('admin.admissions_page.days_on_average', { n: Math.round(here.reduce((a, r) => a + days(r.createdAt, r.stageAt), 0) / here.length) });
-    if (c.stage === 'enrolled' || c.stage === 'enquiry' || !c.def) return c.hint;
-    if (c.def.needsDate) return t('admin.admissions_page.n_this_week', { n: here.filter((r) => r.stageOn && r.stageOn >= today && r.stageOn <= addDays(today, 6)).length });
-    if (c.def.tellFamily) return t('admin.admissions_page.n_waiting_over_a_week', { n: here.filter((r) => days(r.stageAt, new Date().toISOString()) > 7).length });
-    return t('admin.admissions_page.pct_reach_it', { pct: Math.round(share(c.stage) * 100) });
+    if (c.stage === 'enrolled') return here.length ? t('admin.admissions_page.days_on_average', { n: Math.round(here.reduce((a, r) => a + days(r.createdAt, r.stageAt), 0) / here.length) }) : undefined;
+    const soon = c.def?.needsDate ? here.filter((r) => r.stageOn && r.stageOn >= today && r.stageOn <= addDays(today, 6)).length : 0;
+    if (soon) return t('admin.admissions_page.n_this_week', { n: soon });
+    const slow = c.def?.tellFamily ? here.filter((r) => days(r.stageAt, new Date().toISOString()) > 7).length : 0;
+    return slow ? t('admin.admissions_page.n_waiting_over_a_week', { n: slow }) : undefined;
   };
   /** What matters about a child's application, a line each: what is in the way first, then what is set. */
   const lines = (r: EnquiryRow) => {
@@ -167,13 +166,14 @@ function Enquiries({ tabs }: { tabs: ReactNode }) {
             <Select style={{ flex: '1 1 158px', maxWidth: 170 }} aria-label={t('admin.admissions_page.how_they_found_us')} value={sourceOf} onChange={setSourceOf} options={[{ value: '', label: t('admin.admissions_page.every_source') }, ...sources.map((x) => ({ value: x, label: sourceLabel(x) }))]} />
           </div>
 
-          {!live.length && shown.length < rows.length ? <EmptyNote icon="search" title={t('admin.admissions_page.nobody_matches')} body={t(declined.length ? 'admin.admissions_page.try_another_word_or_declined' : 'admin.admissions_page.try_another_word_or_clear')} /> : <Board<EnquiryRow, EnquiryStage> className="way" items={live} laneOf={(r) => r.stage} on={dlg?.row.id} name={(r) => r.childName} openLabel={(r) => t('admin.admissions_page.open', { childName: r.childName })} onOpen={(r) => setDlg({ kind: 'view', row: r })}
+          {!live.length && shown.length < rows.length ? <EmptyNote icon="search" title={t('admin.admissions_page.nobody_matches')} body={t(declined.length ? 'admin.admissions_page.try_another_word_or_declined' : 'admin.admissions_page.try_another_word_or_clear')} /> : <Board<EnquiryRow, EnquiryStage> items={live} laneOf={(r) => r.stage} on={dlg?.row.id} name={(r) => r.childName} openLabel={(r) => t('admin.admissions_page.open', { childName: r.childName })} onOpen={(r) => setDlg({ kind: 'view', row: r })}
             onMove={canWrite ? act : undefined} refuse={refuse} out={{ key: 'declined', label: t('admin.admissions_page.decline') }}
-            lanes={columns.map((c, i) => ({ key: c.stage, label: c.label, head: <><small>{note(c)}</small><Stream shares={columns.map((x) => share(x.stage))} at={i} /></>,
+            lanes={columns.map((c) => ({ key: c.stage, label: c.label, head: <>{c.hint && <small>{c.hint}</small>}{now(c) && <p>{now(c)}</p>}</>,
               foot: c.stage === 'enrolled' && live.some((r) => r.stage === 'enrolled') && <a className="kf" href={`${app.base}/students`} onClick={(e) => { e.preventDefault(); app.go('/students'); }}>{t('admin.admissions_page.open_in_students')}<Icon name="next" size={14} /></a> }))}
             card={(r) => <>
-              <span className="kt"><Avatar name={r.childName} size={28} /><b>{r.childName}</b><small>{grade(r.gradeSought)} · {r.stage === 'enrolled' && r.admissionNo ? r.admissionNo : r.guardianName}</small></span>
-              {lines(r).map((x) => <span key={x.text} className={`kl ${x.tone ?? ''}`}><Icon name={x.icon} size={14} />{x.text}</span>)}
+              <span className="kt"><Avatar name={r.childName} size={36} /><small>{grade(r.gradeSought)}</small></span>
+              <span className="kw"><b>{r.childName}</b><small>{r.stage === 'enrolled' && r.admissionNo ? r.admissionNo : r.guardianName}</small></span>
+              {lines(r).map((x) => <span key={x.text} className={`kl ${x.tone ?? ''}`}><Icon name={x.icon} size={16} />{x.text}</span>)}
             </>} />}
         </div>
       )}

@@ -3221,7 +3221,6 @@
  "admin.admissions_page.days_on_average": "चौकशीपासून सरासरी {n} {n, plural, one {दिवस} other {दिवस}}",
  "admin.admissions_page.n_this_week": "या आठवड्यात {n}",
  "admin.admissions_page.n_waiting_over_a_week": "{n} एका आठवड्यापेक्षा जास्त वाट पाहत आहेत",
- "admin.admissions_page.pct_reach_it": "{pct}% चौकश्या इथपर्यंत पोहोचतात",
  "admin.admissions_page.doc_missing": "{doc} नाही",
  "admin.admissions_page.docs_missing": "{n} दस्तऐवज नाहीत",
  "admin.admissions_page.scored": "{score} गुण",

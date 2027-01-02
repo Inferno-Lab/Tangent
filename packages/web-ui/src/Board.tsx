@@ -10,7 +10,7 @@ import { LEAVE_MS } from './Presence';
 export interface BoardLane<K extends string> {
   key: K;
   label: string;
-  /** What the page says about the stage, under its name and how many it holds. */
+  /** What the page says about the stage, under its name and how many it holds: what it is (`small`), then what matters there now (`p`). */
   head?: ReactNode;
   foot?: ReactNode;
 }
@@ -35,7 +35,6 @@ export interface BoardProps<T extends { id: string }, K extends string> {
   refuse?: (x: T, to: K) => string | undefined;
   /** A way off the board (declined, lost): a strip at the foot of the window while a card is held, and the last line of its menu. */
   out?: { key: K; label: string };
-  className?: string;
 }
 
 /** How near an edge starts to pull, how fast it scrolls there (px a ms), and how long a finger rests on a card to lift it. */
@@ -98,7 +97,7 @@ class Glide extends Component<{ box: RefObject<HTMLElement | null>; children: Re
  * (`useGoing`); the board shows where it can go, says why it cannot, and carries it there.
  */
 export function Board<T extends { id: string }, K extends string>(props: BoardProps<T, K>) {
-  const { lanes, items, laneOf, name, card, openLabel, onOpen, on, extra, onMove, refuse, out, className } = props;
+  const { lanes, items, laneOf, name, card, openLabel, onOpen, on, extra, onMove, refuse, out } = props;
   const uid = useId();
   const box = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
@@ -128,6 +127,15 @@ export function Board<T extends { id: string }, K extends string>(props: BoardPr
     el.addEventListener('touchmove', keep, { passive: false });
     return () => { el.removeEventListener('touchmove', keep); press.current?.off(); clearTimeout(landing.current); };
   }, []);
+
+  // A stage's name stays in sight while its cards scroll (blocks.css): `data-fits` says every stage has room, so nothing scrolls
+  // sideways and the name can stick to the window; a board that does scroll holds what is sticky in it, and needs its height.
+  useEffect(() => {
+    const el = box.current!;
+    const size = new ResizeObserver(() => { el.toggleAttribute('data-fits', el.scrollWidth <= el.clientWidth); el.style.setProperty('--h', `${el.offsetHeight}px`); });
+    size.observe(el);
+    return () => size.disconnect();
+  }, [lanes.length]);
 
   /** From the hand to where the card now belongs: its new lane, or the one it came from. */
   const land = (id: string) => {
@@ -227,7 +235,7 @@ export function Board<T extends { id: string }, K extends string>(props: BoardPr
   return (
     <>
       <Glide box={box}>
-        <div ref={box} className={`board ${className ?? ''}`} style={{ '--cn': lanes.length } as CSSProperties} data-held={inHand ? '' : undefined}
+        <div ref={box} className="board" style={{ '--cn': lanes.length } as CSSProperties} data-held={inHand ? '' : undefined}
           onPointerDown={onMove && down} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.preventDefault(); e.stopPropagation(); } }}>
           {lanes.map((l) => {
             const mine = items.filter((x) => laneOf(x) === l.key);
@@ -275,18 +283,4 @@ export function Board<T extends { id: string }, K extends string>(props: BoardPr
 function Cards<T>({ items, least, draw }: { items: readonly T[]; least: number; draw: (x: T) => ReactNode }) {
   const [rows, more] = useMore(items, 8, least);
   return <><ul>{rows.map(draw)}</ul>{more}</>;
-}
-
-/** The stream's box: 44 tall, its line kept clear of the top edge and seen even at nothing. */
-const TALL = 44, TOP = 2, FOOT = 42;
-/**
- * One stage's piece of the stream that runs across the heads of a board: as tall as the share of everyone who got that far, and
- * joined to its neighbours halfway, so the pieces read as one shape that narrows from stage to stage.
- */
-export function Stream({ shares, at }: { shares: readonly number[]; at: number }) {
-  const y = (i: number) => TOP + (1 - (shares[Math.max(0, Math.min(i, shares.length - 1))] ?? 0)) * (FOOT - TOP);
-  const r = (n: number) => Math.round(n * 100) / 100;
-  const here = y(at), before = (y(at - 1) + here) / 2, after = (here + y(at + 1)) / 2;
-  const line = `M0,${r(before)} C12.5,${r((before + here) / 2)} 25,${r(here)} 50,${r(here)} C75,${r(here)} 87.5,${r((here + after) / 2)} 100,${r(after)}`;
-  return <svg className="strm" viewBox={`0 0 100 ${TALL}`} preserveAspectRatio="none" aria-hidden="true"><path d={`${line} V${TALL} H0 Z`} /><path className="ln" d={line} /></svg>;
 }

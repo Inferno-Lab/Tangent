@@ -319,7 +319,7 @@ async function worker() {
     for (const f of await page.evaluate(scans.fields).catch((e) => [`scan failed: ${e.message}`])) found.push(`fields: ${f}`);
     // The owner's December list: controls off one line or of two heights, things that look like they do something and do not, and
     // dropdowns and calendars that run out of the window.
-    for (const s of ['holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
+    for (const s of ['holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'stages', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
     if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
     for (const f of await page.evaluate(scans.corners).catch((e) => [`scan failed: ${e.message}`])) found.push(`corners: ${f}`);
     for (const f of await page.evaluate(scans.emptysize).catch((e) => [`scan failed: ${e.message}`])) found.push(`empty size: ${f}`);

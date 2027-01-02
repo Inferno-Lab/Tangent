@@ -2692,7 +2692,6 @@
  "admin.admissions_page.days_on_average": "પૂછપરછથી સરેરાશ {n} {n, plural, one {દિવસ} other {દિવસ}}",
  "admin.admissions_page.n_this_week": "આ અઠવાડિયે {n}",
  "admin.admissions_page.n_waiting_over_a_week": "{n} એક અઠવાડિયાથી વધારે સમયથી રાહમાં",
- "admin.admissions_page.pct_reach_it": "{pct}% પૂછપરછ અહીં સુધી પહોંચે છે",
  "admin.admissions_page.doc_missing": "{doc} બાકી છે",
  "admin.admissions_page.docs_missing": "{n} ડૉક્યુમેન્ટ બાકી",
  "admin.admissions_page.scored": "{score} માર્ક્સ",

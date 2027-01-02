@@ -2692,7 +2692,6 @@
  "admin.admissions_page.days_on_average": "पूछताछ से औसतन {n} {n, plural, one {दिन} other {दिन}}",
  "admin.admissions_page.n_this_week": "इस हफ़्ते {n}",
  "admin.admissions_page.n_waiting_over_a_week": "{n} एक हफ़्ते से ज़्यादा से इंतज़ार में",
- "admin.admissions_page.pct_reach_it": "{pct}% पूछताछ यहाँ तक पहुँचती हैं",
  "admin.admissions_page.doc_missing": "{doc} बाकी है",
  "admin.admissions_page.docs_missing": "{n} डॉक्यूमेंट बाकी",
  "admin.admissions_page.scored": "{score} मार्क्स",
