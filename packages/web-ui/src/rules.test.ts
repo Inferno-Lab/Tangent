@@ -99,6 +99,11 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
   });
 
+  it('keeps the last buttons of a row with two ends at its end when the row breaks', () => {
+    // Justified by hand, the part that wrapped (Cancel and Save, a list's pages) started on the left, under what removes.
+    expect(hits(allTsx, /justifyContent: 'space-between'[^}]*flexWrap: 'wrap'|flexWrap: 'wrap'[^}]*justifyContent: 'space-between'|className="[^"]*tgrow[^"]*" style=\{\{[^}]*space-between/), 'write className="tgrow ends" (blocks.css)').toEqual([]);
+  });
+
   it('fits the dock’s open tab to its whole label in every language, never a fixed width that cuts it', () => {
     const dock = read(path.join(root, 'packages/web-ui/src/shell/shell.css'));
     const rule = (sel: string) => [...dock.matchAll(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join(';');

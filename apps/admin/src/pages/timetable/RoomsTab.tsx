@@ -124,7 +124,7 @@ function RoomDialog({ room, onClose, onDone }: { room: RoomRow | null; onClose: 
         <Field placeholder={t('admin.rooms_tab.note_optional_example')} label={t('admin.rooms_tab.note_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} maxLength={120} />
         <Checkbox checked={f.bookable} onChange={(bookable) => setF({ ...f, bookable })} label={t('admin.rooms_tab.people_can_book_it')} />
         <FormError err={err} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div className="tgrow ends">
           <span>{room && (sure
             ? <span style={{ display: 'flex', gap: 8 }}><button className="btn sm dng" disabled={remove.isPending} onClick={() => remove.mutate()}>{t('admin.rooms_tab.yes_remove')}</button><button className="btn sm" onClick={() => setSure(false)}>{t('admin.rooms_tab.keep')}</button></span>
             : <button className="btn dng" onClick={() => setSure(true)}>{t('admin.rooms_tab.remove_room')}</button>)}</span>

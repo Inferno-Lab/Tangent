@@ -331,7 +331,7 @@ export function WizardPage() {
         <div className={shake.cls} style={{ minWidth: 0 }}>
           <Card title={STEPS[step]!.label} chip={<span className="chip">{step + 1} {tr('console.wizard_page.of')}{' '}{STEPS.length}</span>}>
             <div className="stack">{body}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
+            <div className="tgrow ends" style={{ marginTop: 24 }}>
               <button className="btn" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>{tr('console.wizard_page.back')}</button>
               {last ? (
                 <span className="tgrow">

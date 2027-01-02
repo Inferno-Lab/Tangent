@@ -83,7 +83,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
                     ))}
                   </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 24px 20px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+                <div className="tgrow ends" style={{ padding: '16px 24px 20px', borderTop: '1px solid var(--line)' }}>
                   <span className="help">{tr('admin.invoices_page.page')}{' '}{page} {tr('admin.invoices_page.of')}{' '}{pages} · {fmtNumber(inv.data!.total)} {tr('admin.invoices_page.invoices_2')}</span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{tr('admin.invoices_page.previous')}</button><button className="btn sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{tr('admin.invoices_page.next')}</button></span>
                 </div>
@@ -109,7 +109,7 @@ export function InvoicesPage({ view, tabs }: { view: 'invoices' | 'receipts'; ta
                 ))}
               </div>
               {rec.data!.total > 25 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 24px 20px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+                <div className="tgrow ends" style={{ padding: '16px 24px 20px', borderTop: '1px solid var(--line)' }}>
                   <span className="help">{tr('admin.invoices_page.range_of_receipts', { from: (rpage - 1) * 25 + 1, to: (rpage - 1) * 25 + rec.data!.items.length, total: rec.data!.total })}</span>
                   <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={rpage <= 1} onClick={() => setRpage(rpage - 1)}>{tr('admin.invoices_page.previous')}</button><button className="btn sm" disabled={rpage * 25 >= rec.data!.total} onClick={() => setRpage(rpage + 1)}>{tr('admin.invoices_page.next')}</button></span>
                 </div>

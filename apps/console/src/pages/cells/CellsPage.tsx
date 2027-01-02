@@ -192,7 +192,7 @@ function ManageCell({ cell, onClose, onDone }: { cell: CellRow; onClose: () => v
         </div>
         <FormError err={err} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+      <div className="tgrow ends" style={{ marginTop: 20 }}>
         {cell.schools === 0 ? (sure
           ? <span className="tgrow"><button className="btn sm dngf" disabled={remove.isPending} onClick={() => remove.mutate()}>{tr('console.cells_page.yes_remove_it')}</button><button className="btn sm" onClick={() => setSure(false)}>{tr('console.cells_page.keep')}</button></span>
           : <button className="btn dng" onClick={() => setSure(true)}>{tr('console.cells_page.remove_this_cell')}</button>) : <span className="help" style={{ margin: 0 }}>{tr('console.cells_page.an_empty_cell_can_be')}</span>}

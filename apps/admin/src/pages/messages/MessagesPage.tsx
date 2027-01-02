@@ -142,7 +142,7 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
             <FilePick className="btn sm" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={files.length >= 5} onPick={(f) => setFiles([...files, f])}>{tr('admin.messages_page.attach_a_file')}</FilePick>
             {files.map((f, i) => <button key={`${f.name}-${i}`} type="button" className="chip v" data-tip={tr('admin.messages_page.remove')} onClick={() => setFiles(files.filter((_, j) => j !== i))}>{f.name} ×</button>)}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="tgrow ends">
             <span className="help">{tr('admin.messages_page.the_family_sees_this_in')}{t.status === 'closed' ? tr('admin.messages_page.replying_reopens_the_conversation') : ''}</span>
             <button className="btn pri" disabled={reply.isPending} onClick={send}><Ico d={SEND} />{reply.isPending ? tr('admin.messages_page.sending') : tr('admin.messages_page.send_reply')}</button>
           </div>

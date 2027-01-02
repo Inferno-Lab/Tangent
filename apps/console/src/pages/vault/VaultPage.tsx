@@ -381,7 +381,7 @@ function VersionDialog({ item, versionId, onClose, onDone }: { item: VaultItem; 
           {x.password && <div className="kv"><span>{t('console.vault_page.secret')}</span><b className="num" style={{ overflowWrap: 'anywhere' }}>{show ? x.password : '••••••••••••'}</b></div>}
           {x.fields.filter((f) => f.value).map((f, i) => <div key={i} className="kv"><span>{f.label}</span><b style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{f.secret && !show ? '••••••••' : f.value}</b></div>)}
           {back.isError && <div className="emsg" role="alert">{(back.error as Error).message}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div className="tgrow ends">
             <button className="btn" onClick={() => setShow(!show)}><Icon name={show ? 'hide' : 'show'} />{show ? t('console.vault_page.hide') : t('console.vault_page.show')}</button>
             <span className="tgrow"><button className="btn" onClick={onClose}>{t('console.vault_page.back')}</button><button className="btn pri" disabled={back.isPending} onClick={() => back.mutate()}>{t('console.vault_page.put_this_version_back')}</button></span>
           </div>

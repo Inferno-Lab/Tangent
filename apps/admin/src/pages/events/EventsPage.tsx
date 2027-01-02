@@ -230,7 +230,7 @@ function EventDialog({ event, defaultDay, onClose, onDone, onResults }: { event:
         <FormError err={err} />
       </div>
       )}
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+      <div className="tgrow ends" style={{ marginTop: 20 }}>
         {event && canWrite ? (confirm
           ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{tr('admin.events_page.remove_this_event')}</span><button className="btn dngf sm" onClick={() => del.mutate()}>{tr('admin.events_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(false)}>{tr('admin.events_page.keep')}</button></span>
           : <button className="btn dng" onClick={() => setConfirm(true)}>{tr('admin.events_page.remove')}</button>) : <span />}

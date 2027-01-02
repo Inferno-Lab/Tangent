@@ -99,6 +99,8 @@
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A row with two ends (what removes and what saves, a list's count and its pages): its last part stays at the end when the row breaks. */
+.nest .ends>:last-child:not(:first-child){margin-inline-start:auto}
 /* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
 /* A setting that is a whole structure, folded to one line (SettingRow): its value in words, Change at the end. */
 .nest .sset{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}

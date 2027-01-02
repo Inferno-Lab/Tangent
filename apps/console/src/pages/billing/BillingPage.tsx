@@ -227,7 +227,7 @@ function InvoicePanel({ r, can, onDone }: { r: InvoiceRowC; can: boolean; onDone
       </div>}
       {(mode === 'cancel' || mode === 'dispute') && <AreaField rows={2} label={mode === 'cancel' ? tr('console.billing_page.why_cancel') : tr('console.billing_page.what_they_dispute')} value={f.note} onChange={(note) => set({ note })} error={err.note} maxLength={300} placeholder={mode === 'cancel' ? tr('console.billing_page.why_cancel_example') : tr('console.billing_page.what_they_dispute_example')} />}
       <FormError err={err} />
-      <div className={`fx ${shake.cls}`} style={{ gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+      <div className={`fx ${shake.cls}`} style={{ gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
         {mode ? <>
           {mode === 'pay' && <button className="btn sm pri" disabled={pay.isPending} onClick={() => pay.mutate()}>{tr('console.billing_page.record_the_payment')}</button>}
           {mode === 'cancel' && <button className="btn sm dngf" disabled={credit.isPending} onClick={() => credit.mutate()}>{tr('console.billing_page.cancel_the_invoice')}</button>}

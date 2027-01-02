@@ -188,7 +188,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
         <div><button className="btn" disabled={totp.isPending || !f.password} onClick={() => totp.mutate()}>{tr('console.use_chrome.set_up_a_new_authenticator')}</button></div>
         <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.where_you_are_signed_in')}</h3>
         {sessions.isError ? <div className="emsg" role="alert">{(sessions.error as Error).message}</div> : (sessions.data ?? []).map((s) => (
-          <div key={s.id} className="tgrow" style={{ justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid var(--line)' }}>
+          <div key={s.id} className="tgrow ends" style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
             <span style={{ minWidth: 0 }}>
               <b style={{ display: 'block', font: '700 14px var(--fb)' }}>{s.device}{s.current && <span className="chip g" style={{ marginInlineStart: 8 }}>{tr('console.use_chrome.this_device')}</span>}</b>
               <small style={{ color: 'var(--ink3)' }}>{[s.ip, tr('console.use_chrome.since', { when: when(s.since) })].filter(Boolean).join(' · ')}</small>

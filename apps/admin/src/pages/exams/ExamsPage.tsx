@@ -301,7 +301,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
       })()}
       {!m || !ex ? <Skeleton kind="table" rows={6} /> : (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', margin: '4px 0 12px' }}>
+          <div className="tgrow ends" style={{ margin: '4px 0 12px' }}>
             <Segmented value={tab} onChange={setTab} label={t('admin.exams_page.exam_view')} options={[{ value: 'marks', label: t('admin.exams_page.marks_2') }, { value: 'results', label: t('admin.exams_page.results') }, { value: 'remarks', label: t('admin.exams_page.remarks') }]} />
             <span className="tgrow">
               <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
@@ -382,7 +382,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
             )
           )}
           {err && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{err}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="tgrow ends" style={{ marginTop: 16 }}>
             {editable ? (confirm === 'remove'
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{t('admin.exams_page.remove_this_exam_and_its')}</span><button className="btn dngf sm" onClick={() => remove.mutate()}>{t('admin.exams_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(null)}>{t('admin.exams_page.keep')}</button></span>
               : <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn dng" onClick={() => setConfirm('remove')}>{t('admin.exams_page.remove_exam')}</button><button className="btn" onClick={() => onChange(ex)}>{t('admin.exams_page.change_exam')}</button></span>)

@@ -297,7 +297,7 @@ function Costs({ say }: { say: Say }) {
   const over = v.settings.budget !== null && v.total > v.settings.budget;
   return (
     <>
-      <div className="tgrow" style={{ justifyContent: 'space-between' }}>
+      <div className="tgrow ends">
         <MonthField compact label={t('console.cockpit_page.month')} value={month} onChange={setMonth} />
         {app.can('billing.write') && <button className="btn" onClick={() => setEditing(!editing)}><Icon name="edit" />{editing ? t('console.cockpit_page.close_prices') : t('console.cockpit_page.prices_and_budget')}</button>}
       </div>
@@ -393,7 +393,7 @@ function SchoolHealth() {
         { label: t('console.cockpit_page.good'), value: rows.filter((r) => r.state === 'good').length, note: t('console.cockpit_page.70_and_over'), tone: 'g' },
       ]} />
       <Card title={t('console.cockpit_page.each_school')} chip={<span className="chip">{rows.length}</span>} style={{ padding: 0 }}>
-        <div className="tgrow" style={{ padding: '0 20px 12px', justifyContent: 'space-between' }}>
+        <div className="tgrow ends" style={{ padding: '0 20px 12px' }}>
           <span className="help" style={{ margin: 0 }}>{t('console.cockpit_page.health_help')}</span>
           <button className="btn sm" disabled={q.isFetching} onClick={() => setFresh(true)}><Icon name="refresh" />{t('console.cockpit_page.check_again')}</button>
         </div>
@@ -427,7 +427,7 @@ function Summary() {
   const list = (l: string[]) => (l.length ? l.join(', ') : t('console.cockpit_page.none'));
   return (
     <>
-      <div className="tgrow" style={{ justifyContent: 'space-between' }}>
+      <div className="tgrow">
         <span className="help" style={{ margin: 0 }}>{t('console.cockpit_page.summary_help', { when: when(s.at) })}</span>
       </div>
       <Tiles items={[

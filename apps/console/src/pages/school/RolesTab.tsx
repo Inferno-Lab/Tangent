@@ -108,7 +108,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
             </div>
             <FormError err={err} />
             {!readOnly && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              <div className="tgrow ends" style={{ marginTop: 12 }}>
                 {cur && !cur.people && !cur.locked ? (sure
                   ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm dng" onClick={() => remove.mutate()}>{tr('console.roles_tab.yes_delete')}</button><button className="btn sm" onClick={() => setSure(false)}>{tr('console.roles_tab.keep')}</button></span>
                   : <button className="btn dng" onClick={() => setSure(true)}>{tr('console.roles_tab.delete_role')}</button>) : <span className="help">{cur?.people ? tr('console.roles_tab.this_role', { people: cur.people }) : ''}</span>}

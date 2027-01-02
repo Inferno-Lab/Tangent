@@ -253,7 +253,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
             })}
           </div>
           {err && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{err}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+          <div className="tgrow ends" style={{ marginTop: 16 }}>
             {canWrite ? (confirm
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{t('admin.homework_page.remove_this_homework')}</span><button className="btn dngf sm" onClick={() => remove.mutate()}>{t('admin.homework_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(false)}>{t('admin.homework_page.keep')}</button></span>
               : <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn dng" onClick={() => setConfirm(true)}>{t('admin.homework_page.remove_homework')}</button>{d && <button className="btn" onClick={() => onChange(d)}>{t('admin.homework_page.change_2')}</button>}</span>) : <span />}

@@ -249,7 +249,7 @@ function StaffDialog({ person, onClose, onDone, onBook, onGive, onPay }: { perso
         )}
         <FormError err={err} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+      <div className="tgrow ends" style={{ marginTop: 20 }}>
         {person && !me && !ro ? <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className={`btn ${person.status === 'active' ? 'dng' : ''}`} disabled={toggle.isPending} onClick={() => toggle.mutate()}>{person.status === 'active' ? tr('admin.staff_page.switch_off') : tr('admin.staff_page.switch_on')}</button>
           {person.status === 'active' && person.access === 'signed_in' && <button className="btn" disabled={renew.isPending} onClick={() => renew.mutate()} data-tip={tr('admin.staff_page.new_authenticator_tip')}>{tr('admin.staff_page.new_authenticator')}</button>}

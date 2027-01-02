@@ -168,7 +168,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
         {row && kind.matchOn.length > 0 && <div className="help">{t('admin.setup_sections.to_rename_it_remove_it')}</div>}
         <FormError err={err} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+      <div className="tgrow ends" style={{ marginTop: 20 }}>
         <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {row && <button className="btn dng" disabled={busy} onClick={() => confirmFirst({ title: t('admin.setup_sections.remove_q'), body: t('admin.setup_sections.remove_q_body'), yes: t('admin.setup_sections.remove_q_yes') }, () => remove.mutate())}>{t('admin.setup_sections.remove')}</button>}
           {row && s.kind === 'fee_structures' && app.user.permissions.includes('fees.collect') && <button className="btn" disabled={busy} onClick={() => bill.mutate()}>{bill.isPending ? t('admin.setup_sections.adding') : t('admin.setup_sections.add_to_students_fees')}</button>}
