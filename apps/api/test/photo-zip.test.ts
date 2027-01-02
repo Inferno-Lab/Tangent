@@ -83,7 +83,7 @@ describe('photos from a zip', () => {
     const file = zip([
       { name: `${no(a)}.jpg`, content: jpeg },
       { name: `term 1/${no(a)} Report card.pdf`, content: Buffer.from('%PDF-1.4\n% term 1\n') },
-      { name: `term 2/${no(a)} Report card.pdf`, content: Buffer.from('%PDF-1.4\n% term 2\n') },
+      { name: `term 1/${no(a)} Report card.pdf`, content: Buffer.from('%PDF-1.4\n% term 2\n') },
       { name: `${no(b)} Birth certificate.pdf`, content: Buffer.from('%PDF-1.4\n% birth\n') },
     ]);
     const { HubService } = await import('../src/school/hub.service.js');

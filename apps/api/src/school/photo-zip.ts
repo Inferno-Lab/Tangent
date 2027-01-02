@@ -93,13 +93,13 @@ export class PhotoZipService implements OnModuleInit {
     const students = new Map((await s.pool.query<{ id: string; admission_no: string }>("select id, admission_no from students where admission_no <> ''")).rows.map((x) => [norm(x.admission_no), x.id]));
     await s.pool.query('update photo_imports set total = $2 where id = $1', [imp.id, photos.length]);
     // Each file's id comes from its place in the zip, so a run that starts again files nothing twice.
-    const idOf = (name: string) => `fil_${createHash('sha256').update(`${imp.id}/${name}`).digest('hex').slice(0, 20)}`;
+    const idOf = (place: number) => `fil_${createHash('sha256').update(`${imp.id}/${place}`).digest('hex').slice(0, 20)}`;
     const filed = new Set((await s.pool.query<{ id: string }>("select id from files where kind in ('student_photo', 'student_document') and created_at >= $1", [imp.created_at])).rows.map((x) => x.id));
     const unmatched: string[] = [];
     let matched = 0;
     let done = 0;
     const ids = new Map(students);
-    for (const entry of photos) {
+    for (const [place, entry] of photos.entries()) {
       const name = entry.name;
       const base = name.split('/').pop()!.replace(/\.[^.]+$/, '');
       let data: Buffer;
@@ -111,7 +111,7 @@ export class PhotoZipService implements OnModuleInit {
         const student = k ? ids.get(norm(words.slice(0, k).join(''))) : undefined;
         if (!student || data.subarray(0, 5).toString('latin1') !== '%PDF-' || data.length > 15 * MB) unmatched.push(!student ? base : `${base} (${data.length > 15 * MB ? tx('over 15 MB') : tx('not a PDF')})`);
         else {
-          const id = idOf(name);
+          const id = idOf(place);
           const label = words.slice(k).join(' ') || base;
           if (!filed.has(id)) {
             const key = `schools/${s.slug}/student_document/${id}/${base.replace(/[^\w.-]+/g, '_').slice(-80)}.pdf`;
@@ -127,7 +127,7 @@ export class PhotoZipService implements OnModuleInit {
       const mime = typeOf(data);
       if (!student || !mime || data.length > 5 * MB) unmatched.push(!student ? base : `${base} (${!mime ? tx('not a photo') : tx('over 5 MB')})`);
       else {
-        const id = idOf(name);
+        const id = idOf(place);
         if (!filed.has(id)) {
           const key = `schools/${s.slug}/student_photo/${id}/${name.split('/').pop()!.replace(/[^\w.-]+/g, '_').slice(-80)}`;
           await r.adapter.storage!.put(r.ctx, key, data, mime);
