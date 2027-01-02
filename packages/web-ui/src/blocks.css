@@ -404,6 +404,10 @@
 .nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
 .nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
 .nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}
+/* A part of a popup's form has a heading of its own, never as big as the popup's title, and nearer what it heads than what it follows. */
+.nest .dlg .stack>h3{margin:24px 0 0;font:700 15px var(--fd);letter-spacing:-.01em}
+.nest .dlg .stack>h3:first-child{margin-top:0}
+.nest .dlg .stack>h3+*{margin-top:10px}
 
 /* Board pages on a narrow window. A page rebuilt from an approved board (inside .hb) keeps the board's layout where it fits; the
    boards are drawn at desktop width, so here rows of cards stack (their columns are set on the page, hence !important), a

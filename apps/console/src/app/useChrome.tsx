@@ -172,14 +172,14 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={tr('console.use_chrome.my_account')} tag={{ text: user.email, tone: 'v' }} onClose={onClose} width={520} shake={shake.cls}>
       <div className="stack">
-        <h3 style={{ margin: 0 }}>{tr('console.use_chrome.password')}</h3>
+        <h3>{tr('console.use_chrome.password')}</h3>
         <Field label={tr('console.use_chrome.current_password')} type="password" value={f.current} onChange={set('current')} error={err.current} autoComplete="current-password" />
         <div className="two">
           <Field label={tr('console.use_chrome.new_password')} type="password" value={f.next} onChange={set('next')} error={err.next} autoComplete="new-password" hint={tr('console.use_chrome.at_least_10_characters')} />
           <Field label={tr('console.use_chrome.new_password_again')} type="password" value={f.again} onChange={set('again')} error={err.again} autoComplete="new-password" />
         </div>
         <div><button className="btn pri" disabled={pass.isPending} onClick={change}>{pass.isPending ? tr('console.use_chrome.saving') : tr('console.use_chrome.change_password')}</button></div>
-        <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.authenticator')}</h3>
+        <h3>{tr('console.use_chrome.authenticator')}</h3>
         <div className="help" style={{ marginTop: 0 }}>{tr('console.use_chrome.a_new_phone_drop_the')}</div>
         <div className="two">
           <Field label={tr('console.use_chrome.your_password')} type="password" value={f.password} onChange={set('password')} error={err.password} autoComplete="current-password" />
