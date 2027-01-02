@@ -180,7 +180,7 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div><button className="btn pri" disabled={pass.isPending} onClick={change}>{pass.isPending ? tr('console.use_chrome.saving') : tr('console.use_chrome.change_password')}</button></div>
         <h3>{tr('console.use_chrome.authenticator')}</h3>
-        <div className="help" style={{ marginTop: 0 }}>{tr('console.use_chrome.a_new_phone_drop_the')}</div>
+        <div className="help">{tr('console.use_chrome.a_new_phone_drop_the')}</div>
         <div className="two">
           <Field label={tr('console.use_chrome.your_password')} type="password" value={f.password} onChange={set('password')} error={err.password} autoComplete="current-password" />
           <Field label={tr('console.use_chrome.code_from_your_authenticator')} placeholder={tr('console.use_chrome.code_example')} value={f.code} onChange={set('code')} error={err.code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} hint={tr('console.use_chrome.lost_your_phone_another_super')} />

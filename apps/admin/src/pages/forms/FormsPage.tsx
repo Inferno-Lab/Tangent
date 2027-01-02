@@ -83,7 +83,7 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
           <DateField label={t('admin.forms_page.closes_after_optional')} value={f.closesOn ?? ''} min={schoolToday()} onChange={(v) => put({ closesOn: v || null })} error={err.closesOn} />
         </div>
         {f.audience === 'families' && <Checkbox checked={f.perChild} disabled={answered} label={t('admin.forms_page.once_for_each_child')} onChange={(on) => put({ perChild: on })} />}
-        {answered && <div className="help" style={{ marginTop: 0 }}>{t('admin.forms_page.answered_locked')}</div>}
+        {answered && <div className="help">{t('admin.forms_page.answered_locked')}</div>}
         <div className="lbl" style={{ marginTop: 6 }}>{t('admin.forms_page.questions')}</div>
         <FieldListEditor list={f.fields} setList={(fields) => put({ fields })} languages={languages} disabled={false} inApp={false} max={40} />
         {f.fields.length > 1 && (

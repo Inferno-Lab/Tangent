@@ -154,7 +154,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
       )}
       {given && (
         <Dialog title={given.name} tag={{ text: tr('console.roles_tab.shown_once'), tone: 'a' }} onClose={() => setGiven(null)} width={480}>
-          <p className="help" style={{ marginTop: 0 }}>{tr('console.roles_tab.shown_once_body')}</p>
+          <p>{tr('console.roles_tab.shown_once_body')}</p>
           <div className="kv"><span>{tr('console.roles_tab.signs_in_with')}</span><b>{given.signsInWith}</b></div>
           <div className="kv"><span>{tr('console.roles_tab.password')}</span><b>{given.password}</b></div>
           {given.pin && <div className="kv"><span>{tr('console.roles_tab.app_pin')}</span><b>{given.pin}</b></div>}

@@ -145,7 +145,7 @@ function DashboardDesktop() { const app = useApp();
       })(),
       widgetsDialog: widgets && (
         <Dialog title={tr('admin.dashboard_page.dashboard_widgets')} onClose={() => setWidgets(false)} width={460}>
-          <p className="help" style={{ margin: '0 0 12px' }}>{tr('admin.dashboard_page.choose_what_this_dashboard_shows')}</p>
+          <p>{tr('admin.dashboard_page.choose_what_this_dashboard_shows')}</p>
           <div className="stack">
             {widgetsOn.map(({ key: id, label: name, blurb }) => (
               <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '12px 0', borderTop: '1px solid var(--line)' }}>

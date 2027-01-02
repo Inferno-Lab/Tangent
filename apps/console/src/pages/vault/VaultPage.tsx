@@ -412,7 +412,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
     <Dialog title={item ? t('console.vault_page.change_item', { title: item.title }) : t('console.vault_page.add_an_item')} onClose={onClose} width={680} shake={shake.cls}>
       <div className="stack">
         {!item && <SelectField label={t('console.vault_page.kind')} value={f.kind} onChange={(k) => setF((x) => ({ ...start(k as VaultKind), title: x.title, folder: x.folder }))} options={KIND_OPTIONS} />}
-        <div className="help" style={{ marginTop: 0 }}>{info.help}</div>
+        <div className="help">{info.help}</div>
         <div className="two">
           <Field label={t('console.vault_page.name')} value={f.title} onChange={(title) => set({ title })} error={err.title} maxLength={120} placeholder={t('console.vault_page.name_example')} />
           <Field label={t('console.vault_page.folder')} value={f.folder ?? ''} onChange={(folder) => set({ folder })} error={err.folder} maxLength={60} placeholder={view.folders[0] ?? t('console.vault_page.folder_example')} hint={view.folders.length ? t('console.vault_page.folders_so_far', { list: view.folders.join(', ') }) : undefined} />

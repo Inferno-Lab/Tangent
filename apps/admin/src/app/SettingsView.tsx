@@ -85,7 +85,7 @@ export function SettingsEditor({ keys: asked, title = t('admin.settings_view.set
         <div style={{ width: 300, maxWidth: '100%' }}><Field label="" icon="search" type="search" aria-label={t('admin.settings_view.find')} placeholder={t('admin.settings_view.find_a_setting')} value={find} onChange={setFind} /></div>
         <Segmented label={t('admin.settings_view.show')} value={only} onChange={setOnly} options={[{ value: 'all', label: t('admin.settings_view.every_setting') }, { value: 'changed', label: t('admin.settings_view.changed_by_school'), count: ours }]} />
       </div>
-      {!can && <div className="help" style={{ margin: 0 }}>{t('admin.settings_view.you_can_see_these_settings')}</div>}
+      {!can && <div className="help">{t('admin.settings_view.you_can_see_these_settings')}</div>}
       {!shown.length && <EmptyNote icon="search" title={only === 'changed' && !needle ? t('admin.settings_view.nothing_changed') : t('admin.settings_view.no_setting_matches')} body={only === 'changed' && !needle ? t('admin.settings_view.nothing_changed_body') : undefined} />}
       {shown.map((p) => {
         const editing = p.key === open;

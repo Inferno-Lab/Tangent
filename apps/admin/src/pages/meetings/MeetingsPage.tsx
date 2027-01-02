@@ -160,7 +160,7 @@ function RegisterDialog({ meeting: m, onClose, onDone }: { meeting: MeetingRow; 
       <div className="stack">
         {(reg?.classes.length ?? 0) > 1 && <SelectField label={t('admin.meetings.class')} value={reg!.classId ?? ''} onChange={pick} options={reg!.classes.map((c) => ({ value: c.id, label: c.name }))} />}
         {!q.data ? <NotYet q={q} /> : !reg?.students.length ? <EmptyNote icon="people" title={t('admin.meetings.no_children')} /> : <>
-          <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.register_counts', { came: reg.students.filter((s) => !['', 'no'].includes(mark(s))).length, booked: reg.students.filter((s) => s.booked).length, n: reg.students.length })}</div>
+          <div className="help">{t('admin.meetings.register_counts', { came: reg.students.filter((s) => !['', 'no'].includes(mark(s))).length, booked: reg.students.filter((s) => s.booked).length, n: reg.students.length })}</div>
           <div className="lscroll" style={{ maxHeight: '52vh' }}>
             <div className="two">{reg.students.map((s) => (
               <SelectField key={s.studentId} label={s.booked ? t('admin.meetings.reg_booked', { roll: s.rollNo, name: s.name }) : t('admin.meetings.reg_row', { roll: s.rollNo, name: s.name })}
@@ -221,7 +221,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           {err.teacherIds && <div className="emsg">{err.teacherIds}</div>}
         </div>
         <Segmented label={t('admin.meetings.state')} value={f.status} onChange={(v) => put({ status: v })} options={(['draft', 'open', 'closed'] as const).map((s) => ({ value: s, label: STATE[s].label }))} />
-        {(meeting?.booked ?? 0) > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.booked_locked')}</div>}
+        {(meeting?.booked ?? 0) > 0 && <div className="help">{t('admin.meetings.booked_locked')}</div>}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

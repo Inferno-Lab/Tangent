@@ -309,7 +309,7 @@ function Pickup({ desk, say }: { desk: boolean; say: Say }) { const app = useApp
                 <button className="btn sm pri" disabled={(who[s.id] ?? '').trim().length < 2 || busyFor(record, s.id)} onClick={() => record.mutate({ studentId: s.id, pickupId: null, name: who[s.id]!, code })}>{t('admin.visitors.collected')}</button>
               </div>
             ))}
-            {!namedOnly && !!found.people.length && <small className="help" style={{ margin: 0 }}>{t('admin.visitors.named_people', { names: found.people.map((p) => `${p.name} (${p.relation})`).join(', ') })}</small>}
+            {!namedOnly && !!found.people.length && <p className="help">{t('admin.visitors.named_people', { names: found.people.map((p) => `${p.name} (${p.relation})`).join(', ') })}</p>}
           </div>
         )}
       </Card>

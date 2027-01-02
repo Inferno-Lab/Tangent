@@ -201,6 +201,7 @@ html:has(.nest .scrim:not([data-leaving])){background-color:var(--bd-dim);transi
 .nest .dlg{width:460px;max-width:calc(100% - 32px);background:var(--s1);border-radius:28px;box-shadow:var(--sh3);padding:32px;border:1px solid var(--line)}
 .nest .dlg.dk{background:var(--deep);color:var(--on-deep);border-color:color-mix(in srgb,var(--on-deep) 10%,transparent)}
 .nest .dlg h3{margin:12px 0 6px;font:700 22px/1.15 var(--fd);letter-spacing:-.025em}
+.nest .dlg>h3:first-child{margin-top:0}
 /* A title stands as far from a form's first field as its fields do from one another; a line that explains it, or a list, stays close. */
 .nest .dlg>h3:not(:has(+:is(p,.help,.rows,.kv),+*>:is(p,.help,.rows,.kv):first-child,+form>*>:is(p,.help,.rows,.kv):first-child)){margin-bottom:16px}
 /* The popup's own message; a note inside it (.help) keeps a note's size and place. */

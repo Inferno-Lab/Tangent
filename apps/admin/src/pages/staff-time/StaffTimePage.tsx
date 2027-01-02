@@ -125,7 +125,7 @@ function Leave({ canManage, say, onRecord }: { canManage: boolean; say: Say; onR
     </Card>}
     {cancelling && (
       <Dialog title={t('admin.staff_time.cancel_leave')} onClose={() => setCancelling(null)} width={460}>
-        <p className="help" style={{ marginTop: 0 }}>{t('admin.staff_time.cancel_leave_body', { name: cancelling.name })}</p>
+        <p>{t('admin.staff_time.cancel_leave_body', { name: cancelling.name })}</p>
         <Field placeholder={t('admin.staff_time.why_optional_example')} label={t('admin.staff_time.why_optional')} value={note} onChange={setNote} maxLength={200} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
           <button className="btn" onClick={() => setCancelling(null)}>{t('admin.staff_time.keep')}</button>
@@ -263,7 +263,7 @@ function CoverDay({ person, day, say, onClose }: { person: StaffDayRow; day: str
   const list = lessons.data ?? [];
   return (
     <Dialog title={t('admin.staff_time.cover_for', { name: person.name })} onClose={onClose} width={560}>
-      <p className="help" style={{ margin: '0 0 12px' }}>{t('admin.staff_time.cover_sub', { date: dateLabel(day) })}</p>
+      <p>{t('admin.staff_time.cover_sub', { date: dateLabel(day) })}</p>
       {!lessons.data ? <NotYet q={lessons} /> : !list.length ? <EmptyNote icon="timetable" title={t('admin.staff_time.cover_none')} body={t('admin.staff_time.cover_none_body')} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {list.map((l) => <CoverLesson key={l.slotId} lesson={l} day={day} person={person} busy={set.isPending} error={set.variables?.slotId === l.slotId ? set.error?.message : undefined} onPick={(teacherId) => set.mutate({ slotId: l.slotId, teacherId })} />)}

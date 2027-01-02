@@ -533,7 +533,10 @@ export const fields = () => {
     if (!shown(n)) continue;
     const s = getComputedStyle(n), says = `note “${n.textContent.trim().slice(0, 28)}”`;
     if (n.closest('.dlg') && parseFloat(s.fontSize) > 13) out.push(`${says} is ${s.fontSize}, not a note's 13px`);
-    if (n.parentElement.matches('.stack') && n.previousElementSibling && s.marginTop === '0px') out.push(`${says} stands right under what is above it`);
+    const up = n.previousElementSibling, gap = up && shown(up) ? n.getBoundingClientRect().top - up.getBoundingClientRect().bottom : 0;
+    if (n.parentElement.matches('.stack') && up && s.marginTop === '0px') out.push(`${says} stands right under what is above it`);
+    // (a hint further from its own field than its fields are from one another reads as the next one's)
+    if (n.parentElement.matches('.fld') && gap > 12) out.push(`${says} stands ${Math.round(gap)}px under its field`);
   }
   return [...new Set(out)];
 };
