@@ -90,8 +90,8 @@
 .nest .kv>:is(span,div,b):is(:not([class]),.tgrow):not(:first-child):has(.btn,.st){min-width:min-content}
 .nest .kv>:not(:first-child) .btn,.nest .kv>:not(:first-child) .st{overflow-wrap:break-word}
 .nest .kv>:is(span,b):not(:first-child):has(>.btn){flex-wrap:wrap;justify-content:flex-end}
-/* A label never breaks inside a word to make room for its value; the address under it may. */
-.nest .kv>:first-child{min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
+/* A label never breaks inside a word to make room for its value; the address under it may. (A lone bold is the value of a plain label.) */
+.nest .kv>:first-child:not(b:only-child){min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
 /* A row whose value is a set of controls: on a phone every one of them goes under its label. */
 @media (max-width:600px){.nest .kv.stk{flex-direction:column;align-items:stretch}.nest .kv.stk>b{margin-inline-start:0;justify-content:flex-start!important}}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
@@ -115,10 +115,13 @@
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
 .nest :is(.tgrow,.kv b)>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:break-word}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2) var(--es),background var(--t2) var(--es),transform var(--t3) var(--e)}
-.nest .opt:hover{transform:translateY(-2px)}
+.nest .opt:hover:enabled{transform:translateY(-2px)}
+.nest .opt:disabled{cursor:default}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}
 .nest .opt b{display:block;font:700 15px var(--fb)}
 .nest .opt small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);margin-top:2px}
+/* choices two to a row: an odd one at the end takes the whole row */
+.nest .two>.opt:last-child:nth-child(odd){grid-column:1/-1}
 .nest .opt .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center;margin-top:1px;transition:border-color var(--t2) var(--es),background var(--t2) var(--es)}
 .nest .opt.on .rd{border-color:var(--brand);background:var(--brand)}
 .nest .opt .rd svg{width:12px;height:12px;color:var(--on-brand);opacity:0;transition:opacity var(--t2) var(--es)}
