@@ -151,7 +151,12 @@ export class StudentsService {
     const w = 'where s.id = any($3::text[])';
     const split = addDays(last, -12);
     const { rows } = await t.pool.query<{ in_view: string; present: string; marked: string; since: string; overdue_amt: string; overdue_fam: string; a_now: number | null; a_prev: number | null }>(
-      `with od as (select i.student_id, sum(invoice_owed(i)) amt from fee_invoices i where i.due_on < $1::date group by i.student_id having sum(invoice_owed(i)) > 0)
+      // (attendance is worked out once for everyone: once per student, a school of 840 waited two seconds for it)
+      `with od as (select i.student_id, sum(invoice_owed(i)) amt from fee_invoices i where i.due_on < $1::date group by i.student_id having sum(invoice_owed(i)) > 0),
+       a as (select m.student_id,
+          avg(case when ses.date > '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) now_pct,
+          avg(case when ses.date <= '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) prev_pct
+          from attendance_marks m join attendance_sessions ses on ses.id = m.session_id where m.student_id = any($3::text[]) group by m.student_id)
        select count(*) in_view,
          count(*) filter (where ${presentSql('td.status')}) present, count(td.status) marked,
          count(*) filter (where ${presentSql('td.status')} and td.submitted_at >= ($2::date + time '03:30' )::timestamptz) since,
@@ -159,11 +164,8 @@ export class StudentsService {
          avg(a.now_pct) a_now, avg(a.prev_pct) a_prev
        from students s
        left join od on od.student_id = s.id
+       left join a on a.student_id = s.id
        left join lateral (select d.status, d.submitted_at from attendance_days d where d.student_id = s.id and d.date = $2::date) td on true
-       left join lateral (select
-          avg(case when ses.date > '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) now_pct,
-          avg(case when ses.date <= '${split}' then (case when ${presentSql('m.status')} then 1.0 else 0.0 end) end) prev_pct
-          from attendance_marks m join attendance_sessions ses on ses.id = m.session_id where m.student_id = s.id) a on true
        ${w}`, params);
     const r = rows[0]!;
     // The school's roll: students who have left are kept on record but are no longer in the total.
