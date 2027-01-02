@@ -38,7 +38,7 @@ class ClassHealthView extends GetView<ClassHealthController> {
           state: controller.state.value,
           skeleton: Skeleton([
             const SkeletonLabel(),
-            const ChildrenToCome(3),
+            const ChildrenToCome(2),
             const SkeletonLabel(),
             SkeletonCards(
               1,
