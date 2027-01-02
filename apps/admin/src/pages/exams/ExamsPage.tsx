@@ -293,7 +293,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
           <Dialog title={t('admin.exams_page.levels_for', { name: levelsFor.name, subject: sub.name })} onClose={() => setLevelsFor(null)} width={460}>
             <div className="stack">
               {sub.criteria.map((cr) => <NumberField key={cr.key} label={t('admin.exams_page.criterion_up_to', { name: cr.name, max: cr.max })} min={0} max={cr.max} value={c.criteria?.[cr.key] ?? ''} onChange={(v) => put(cr.key, v)} />)}
-              <p className="help" style={{ margin: 0 }}>{t('admin.exams_page.levels_total', { total, most, max: sub.maxMarks })}</p>
+              <p className="help">{t('admin.exams_page.levels_total', { total, most, max: sub.maxMarks })}</p>
               <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setLevelsFor(null)}>{t('admin.exams_page.done')}</button></div>
             </div>
           </Dialog>

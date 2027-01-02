@@ -89,7 +89,7 @@ function EveryoneDialog({ page, here, onClose, onDone }: { page: PageData; here:
     <FormDialog title={t('admin.daily.for_everyone')} tag={{ text: page.className, tone: 'v' }} width={600} form={values} ready={Object.keys(given).length > 0} label={t('admin.daily.fill_n', { n: here.length })} onClose={onClose} onDone={onDone}
       run={() => app.api.daily.save({ classId: page.classId, date: page.date, rows: here.map((s) => ({ studentId: s.studentId, values: { ...given, ...Object.fromEntries(Object.entries(s.values).filter(([, v]) => v)) } })) })}>
       {(err) => <>
-        <p className="help" style={{ margin: 0 }}>{t('admin.daily.for_everyone_help')}</p>
+        <p>{t('admin.daily.for_everyone_help')}</p>
         {page.items.length ? <ItemFields items={page.items} value={values} err={err} onChange={setValues} /> : <EmptyNote icon="daily" title={t('admin.daily.no_items')} body={t('admin.daily.no_items_body')} />}
       </>}
     </FormDialog>

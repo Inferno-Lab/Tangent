@@ -305,7 +305,7 @@ function Times({ stages, canWrite, onClose }: { stages: AdmissionStage[]; canWri
   return (
     <Dialog title={t('admin.admissions_page.test_times')} onClose={onClose} width={720}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.test_times_help')}</p>
+        <p>{t('admin.admissions_page.test_times_help')}</p>
         {err && <ErrorLine>{err}</ErrorLine>}
         {q.isError ? <EmptyNote icon="warning" title={t('admin.admissions_page.times_did_not_load')} body={(q.error as Error).message} />
           : !rows.length ? <EmptyNote icon="calendar" title={t('admin.admissions_page.no_times_yet')} body={t('admin.admissions_page.no_times_yet_body')} />
@@ -600,7 +600,7 @@ function Ranking({ first, stages, canWrite, onClose, onOpen }: { first: number; 
           {canWrite && r && r.rows.length > 0 && !r.drawnOn && <button className="btn" disabled={draw.isPending} onClick={() => confirmFirst({ title: t('admin.admissions_page.draw_lots_q'), body: t('admin.admissions_page.draw_lots_body', { n: r.rows.length }), yes: t('admin.admissions_page.draw_lots') }, () => draw.mutate())}>{t('admin.admissions_page.draw_lots')}</button>}</div>
         {r?.drawnOn && <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.lots_drawn_on', { date: dateLabel(r.drawnOn.slice(0, 10)) })}</p>}
         {r && r.seats !== null && <div className="tgrow">{r.pools.map((p) => <span key={p.category} className={`chip ${p.taken >= (p.seats ?? 0) ? 'a' : 'g'}`}>{t('admin.admissions_page.pool_left', { pool: poolName(p.category), left: Math.max(0, (p.seats ?? 0) - p.taken), seats: p.seats ?? 0 })}</span>)}</div>}
-        {r && r.seats === null && <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.no_seat_limit')}</p>}
+        {r && r.seats === null && <p className="help">{t('admin.admissions_page.no_seat_limit')}</p>}
         {err && <ErrorLine>{err}</ErrorLine>}
         {q.isError ? <EmptyNote icon="warning" title={t('admin.admissions_page.ranking_did_not_load')} body={(q.error as Error).message} />
           : !r ? <p className="help" style={{ margin: 0 }}>{t('admin.admissions_page.loading_ranking')}</p>

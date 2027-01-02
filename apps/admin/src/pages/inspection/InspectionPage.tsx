@@ -105,7 +105,7 @@ function ReadDialog({ row, onClose }: { row: ConcernRow; onClose: () => void }) 
       {d.notes.length > 0 && <div><div className="lbl">{t('admin.inspection.since_then')}</div>{d.notes.map((n, i) => <div key={i} className="kv"><span>{stamp(n.at)}<small className="help" style={{ display: 'block', margin: 0 }}>{n.by}</small></span><b>{n.note}</b></div>)}</div>}
       <AreaField label={t('admin.inspection.next_note')} placeholder={t('admin.inspection.next_note_example')} rows={3} maxLength={2000} value={f.note} error={err.note} onChange={(note) => setF({ ...f, note })} />
       {d.status === 'open' && <Checkbox label={t('admin.inspection.close_it')} checked={f.close} onChange={(close) => setF({ ...f, close })} />}
-      <p className="help" style={{ margin: 0 }}>{t('admin.inspection.read_by', { names: [...new Set(d.seen.map((s) => s.by))].join(', ') })}</p></>}
+      <p className="help">{t('admin.inspection.read_by', { names: [...new Set(d.seen.map((s) => s.by))].join(', ') })}</p></>}
   </FormDialog>;
 }
 

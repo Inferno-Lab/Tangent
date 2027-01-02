@@ -124,7 +124,7 @@ function StudentDialog({ s, r, classId, onClose, onPrint, onSaved }: { s: YearSt
         )}
         {(write || s.remark) && <AreaField rows={2} label={t('admin.year_results.remark')} placeholder={t('admin.year_results.remark_example')} maxLength={600} value={remark} disabled={!write} onChange={setRemark} />}
         {waive && <AreaField rows={2} label={t('admin.year_results.why_allowed')} hint={t('admin.year_results.why_allowed_help', { pct: r.minAttendancePct })} placeholder={t('admin.year_results.why_allowed_example')} maxLength={300} value={waiver} onChange={setWaiver} error={err.reason} />}
-        {!waive && s.waiver && <p className="help" style={{ margin: 0 }}>{t('admin.year_results.allowed_because', { reason: s.waiver })}</p>}
+        {!waive && s.waiver && <p className="help">{t('admin.year_results.allowed_because', { reason: s.waiver })}</p>}
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onPrint}>{t('admin.year_results.print_card')}</button>
@@ -156,7 +156,7 @@ function RateDialog({ r, classId, onClose, onSaved }: { r: YearResults; classId:
           <SelectField label={t('admin.year_results.area')} value={areaKey} disabled={changed.length > 0} onChange={setArea} options={r.areas.map((a) => ({ value: a.key, label: a.group ? `${a.group}: ${itemName(a)}` : itemName(a) }))} />
           {r.terms.length > 0 && <SelectField label={t('admin.year_results.term')} value={term} disabled={changed.length > 0} onChange={setTerm} options={r.terms.map((x) => ({ value: x.id, label: x.name }))} />}
         </div>
-        {changed.length > 0 && <p className="help" style={{ margin: 0 }}>{t('admin.year_results.save_first')}</p>}
+        {changed.length > 0 && <p className="help">{t('admin.year_results.save_first')}</p>}
         <div className="lscroll" style={{ maxHeight: 420 }}>
           {r.students.map((s) => (
             <div key={s.studentId} className="kv" style={{ alignItems: 'center' }}>
@@ -193,7 +193,7 @@ function BatchDialog({ onClose }: { onClose: () => void }) { const app = useApp(
   return (
     <Dialog title={t('admin.year_results.every_class_title')} onClose={onClose} width={620} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.year_results.every_class_help')}</p>
+        <p>{t('admin.year_results.every_class_help')}</p>
         <div className="fld">
           <label>{t('admin.year_results.classes')}</label>
           <div className="tgrow">{(classes.data ?? []).map((c) => <Checkbox key={c.id} checked={chosen.includes(c.id)} label={c.name} onChange={(on) => { setPicked(on ? [...chosen, c.id] : chosen.filter((x) => x !== c.id)); setErr({}); }} />)}</div>

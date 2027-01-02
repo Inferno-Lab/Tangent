@@ -215,7 +215,7 @@ function CopyDialog({ classId, classes, from, onClose, onDone }: { classId: stri
   return (
     <Dialog title={t('admin.syllabus.copy_title', { className: classes.find((c) => c.id === classId)?.name ?? '' })} onClose={onClose} width={480} shake={shake.cls}><form onSubmit={(e) => { e.preventDefault(); copy.mutate(); }}>
       {!others.length ? <EmptyNote icon="syllabus" title={t('admin.syllabus.nothing_to_copy')} /> : <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.syllabus.copy_help')}</p>
+        <p>{t('admin.syllabus.copy_help')}</p>
         <div className="two">
           <SelectField label={t('admin.syllabus.copy_from')} value={f.fromClassId} error={err.fromClassId} onChange={(v) => { setF({ fromClassId: v, subjectId: '' }); setErr({}); }} options={others.map((c) => ({ value: c.id, label: c.name }))} />
           <SelectField label={t('admin.syllabus.subject')} value={f.subjectId} error={err.subjectId} onChange={(v) => { setF({ ...f, subjectId: v }); setErr({}); }} options={[{ value: '', label: t('admin.syllabus.every_subject') }, ...subjects.map((r) => ({ value: r.subjectId, label: r.subjectName }))]} />

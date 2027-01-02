@@ -77,7 +77,7 @@ function BellDayDialog({ start, say, onClose }: { start: BellDay; say: (m: strin
   return (
     <Dialog title={t('admin.bell_days.a_day_with_its_own_times')} tag={own.length ? { text: t('admin.bell_days.n_changed', { n: own.length }), tone: 'v' } : undefined} onClose={onClose} width={620} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.bell_days.help')}</p>
+        <p>{t('admin.bell_days.help')}</p>
         <div className="two">
           <Select aria-label={t('admin.bell_days.day')} value={day} onChange={setDay} options={b.days.map((d) => ({ value: String(d.day), label: b.nameOf(d.day) }))} />
           <Select aria-label={t('admin.bell_days.which_classes')} value={classId} onChange={setClassId} options={[{ value: '', label: t('admin.bell_days.every_class') }, ...b.classes.map((c) => ({ value: c.id, label: c.name }))]} />

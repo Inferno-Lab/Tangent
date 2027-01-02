@@ -53,7 +53,7 @@ export function PayEdit({ pay, onClose, onDone }: { pay: StaffPay; onClose: () =
           <Field label={tx(code)} placeholder={t('admin.payroll.code_example')} value={bank.bankCode} maxLength={20} onChange={(v) => setBank((b) => ({ ...b, bankCode: v }))} error={err.bankCode} />
         </div>
         <Field label={t('admin.payroll.bank')} placeholder={t('admin.payroll.bank_example')} value={bank.bank} maxLength={60} onChange={(v) => setBank((b) => ({ ...b, bank: v }))} error={err.bank} />
-        <p className="help" style={{ margin: 0 }}>{t('admin.payroll.preview', { gross: fmtMoney(w.gross), off: fmtMoney(w.deductions), net: fmtMoney(w.net) })}</p>
+        <p className="help">{t('admin.payroll.preview', { gross: fmtMoney(w.gross), off: fmtMoney(w.deductions), net: fmtMoney(w.net) })}</p>
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn" onClick={onClose}>{t('admin.payroll.cancel')}</button>

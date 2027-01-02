@@ -299,7 +299,7 @@ function TakeDown({ n, onClose, onDone }: { n: NoticeRow; onClose: () => void; o
   const go = useMutation({ mutationFn: () => app.api.notices.remove(n.id), onSuccess: () => onDone(n.status === 'published' ? t('admin.notices_page.was_taken_down_it_no', { title: n.title }) : t('admin.notices_page.was_deleted', { title: n.title })) });
   return (
     <Dialog title={n.status === 'published' ? t('admin.notices_page.take_this_notice_down') : t('admin.notices_page.delete_this_notice')} onClose={onClose} width={460}>
-      <p className="help" style={{ margin: 0 }}>{n.status === 'published' ? t('admin.notices_page.it_leaves_every_phone_at') : t('admin.notices_page.it_was_never_sent_so')}</p>
+      <p>{n.status === 'published' ? t('admin.notices_page.it_leaves_every_phone_at') : t('admin.notices_page.it_was_never_sent_so')}</p>
       {go.isError && <div className="emsg" role="alert" style={{ marginTop: 12 }}>{(go.error as Error).message}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.notices_page.keep_it')}</button>

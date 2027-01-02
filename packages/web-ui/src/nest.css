@@ -203,7 +203,8 @@ html:has(.nest .scrim:not([data-leaving])){background-color:var(--bd-dim);transi
 .nest .dlg h3{margin:12px 0 6px;font:700 22px/1.15 var(--fd);letter-spacing:-.025em}
 /* A title stands as far from a form's first field as its fields do from one another; a line that explains it, or a list, stays close. */
 .nest .dlg>h3:not(:has(+:is(p,.help,.rows,.kv),+*>:is(p,.help,.rows,.kv):first-child,+form>*>:is(p,.help,.rows,.kv):first-child)){margin-bottom:16px}
-.nest .dlg p{margin:0 0 20px;font:500 15px/1.55 var(--fb);color:var(--ink2)}
+/* The popup's own message; a note inside it (.help) keeps a note's size and place. */
+.nest .dlg p:not(.help){margin:0 0 20px;font:500 15px/1.55 var(--fb);color:var(--ink2)}
 .nest .dlg.dk p{color:color-mix(in srgb,var(--on-deep) 72%,transparent)}
 .nest .toast{display:flex;align-items:center;gap:12px;padding-block:16px 16px;padding-inline:20px 16px;border-radius:24px;background:var(--deep);color:var(--on-deep);box-shadow:var(--sh3);font:600 14px var(--fb);transition:opacity var(--t3) var(--es),transform var(--t3) var(--e)}
 @starting-style{.nest .toast{opacity:0;transform:translateY(16px)}}

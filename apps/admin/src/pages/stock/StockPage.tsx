@@ -94,7 +94,7 @@ function GiveDialog({ items, first, onClose, onDone }: { items: StockItem[]; fir
         <SelectField label={t('admin.kit.class')} value={cls.classId} onChange={(id) => { cls.choose(id); setF({ ...f, off: [] }); }} options={cls.classes.map((c) => ({ value: c.id, label: c.name }))} />
         {kids.isLoading ? <div className="skc" style={{ height: 80, borderRadius: 12 }} /> : !all.length ? <EmptyNote icon="students" title={t('admin.health.no_children')} />
           : <div className="lscroll" style={{ maxHeight: 220 }}>{all.map((s) => <div key={s.id} style={{ padding: '6px 0' }}><Checkbox label={s.name} checked={!f.off.includes(s.id)} onChange={(on) => setF({ ...f, off: on ? f.off.filter((x) => x !== s.id) : [...f.off, s.id] })} /></div>)}</div>}</>}
-      {item && need > item.left && <p className="help" role="alert" style={{ margin: 0 }}>{t('admin.stock.not_enough', { need: fmtNumber(need), left: many(item, item.left) })}</p>}
+      {item && need > item.left && <p className="help" role="alert">{t('admin.stock.not_enough', { need: fmtNumber(need), left: many(item, item.left) })}</p>}
       {paid && <><Checkbox label={t('admin.stock.charge', { amount: fmtMoney(item!.price * (Number(f.qty) || 0)) })} checked={f.charge} onChange={(charge) => setF({ ...f, charge })} />
         {f.charge && <DateField label={t('admin.kit.due_on')} value={f.dueOn} min={schoolToday()} error={err.dueOn} onChange={(dueOn) => dueOn && setF({ ...f, dueOn })} />}</>}
       <AreaField label={t('admin.kit.note_optional')} placeholder={t('admin.stock.give_example')} rows={2} maxLength={200} value={f.note} error={err.note} onChange={(note) => setF({ ...f, note })} /></>}

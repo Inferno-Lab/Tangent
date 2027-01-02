@@ -92,7 +92,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
               </div>
             ))}
           </div>
-          {d.pending && <p className="help" style={{ margin: 0 }}>{t('admin.invoice_sheet.waiting_in_approvals')}{' '}{d.pending.title}.</p>}
+          {d.pending && <p className="help">{t('admin.invoice_sheet.waiting_in_approvals')}{' '}{d.pending.title}.</p>}
           {ask && (
             <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
               {(ask.kind === 'waive' || ask.kind === 'cancel') && <Segmented label={t('admin.invoice_sheet.what_to_ask')} value={ask.kind} onChange={(k) => setAsk({ kind: k })} options={[{ value: 'waive', label: t('admin.invoice_sheet.waive_part_of_it') }, { value: 'cancel', label: t('admin.invoice_sheet.cancel_the_left', { fmtMoney: fmtMoney(d.outstanding) }) }]} />}

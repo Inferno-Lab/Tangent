@@ -427,6 +427,7 @@ export const tips = async () => {
  * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts. And a pair takes
  * the room its fields take (an empty line kept for a message set the next row 6px further off than after a single field).
  * An empty field's hint shows whole: an example cut off mid-word explains nothing. A popup's title keeps off its first field.
+ * A note among the fields (.help) is one size whatever its tag, and keeps the gap its stack gives every part of it.
  */
 export const fields = () => {
   const out = [];
@@ -513,6 +514,12 @@ export const fields = () => {
     for (const q of parts.sort((a, b) => a.top - b.top)) { const at = lines.at(-1); if (at && q.top < at.end + 12) at.end = Math.max(at.end, q.bottom); else lines.push({ top: q.top, end: q.bottom }); }
     const between = lines.slice(1).map((l, i) => l.top - lines[i].end);
     if (between.length > 1 && Math.max(...between) - Math.min(...between) > 2) out.push(`the lines of fields ${name(two)} stand ${between.map((x) => Math.round(x)).join(', ')}px apart`);
+  }
+  for (const n of root.querySelectorAll('.help')) {
+    if (!shown(n)) continue;
+    const s = getComputedStyle(n), says = `note “${n.textContent.trim().slice(0, 28)}”`;
+    if (n.closest('.dlg') && parseFloat(s.fontSize) > 13) out.push(`${says} is ${s.fontSize}, not a note's 13px`);
+    if (n.parentElement.matches('.stack') && n.previousElementSibling && s.marginTop === '0px') out.push(`${says} stands right under what is above it`);
   }
   return [...new Set(out)];
 };

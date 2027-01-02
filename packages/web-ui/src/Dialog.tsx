@@ -124,7 +124,7 @@ export function LeaveGuard({ status, proceed, reset }: { status: 'blocked' | 'id
   return (
     <Dialog title={t('ui.unsaved.leave_title')} onClose={reset}>
       {/* Which settings, when the page says (a long editor does not show what is unsaved). */}
-      <p className="help">{names.length ? t('ui.unsaved.leave_body_named', { names: names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ') }) : t('ui.unsaved.leave_body')}</p>
+      <p>{names.length ? t('ui.unsaved.leave_body_named', { names: names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ') }) : t('ui.unsaved.leave_body')}</p>
       <div className="tgrow" style={{ justifyContent: 'flex-end', marginTop: 20 }}>
         <button type="button" className="btn" onClick={reset}>{t('ui.unsaved.stay')}</button>
         <button type="button" className="btn dngf" onClick={proceed}>{t('ui.unsaved.leave')}</button>

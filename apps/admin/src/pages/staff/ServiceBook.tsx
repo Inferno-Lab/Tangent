@@ -35,7 +35,7 @@ export function ServiceBook({ person, onClose }: { person: StaffRow; onClose: ()
   return (
     <Dialog title={t('admin.service_book.title', { name: person.name })} onClose={onClose} width={720}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.service_book.help')}</p>
+        <p>{t('admin.service_book.help')}</p>
         {err && <ErrorLine>{err}</ErrorLine>}
         {q.isError ? <EmptyNote icon="warning" title={t('admin.service_book.did_not_load')} body={(q.error as Error).message} />
           : q.isLoading ? <Skeleton rows={3} />

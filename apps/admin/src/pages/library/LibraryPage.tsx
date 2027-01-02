@@ -187,7 +187,7 @@ function BookDialog({ book, types, categories, onClose, onDone }: { book: BookRo
           <Field placeholder={tr('admin.library_page.barcode_optional_example')} label={tr('admin.library_page.barcode_optional')} value={f.barcode} onChange={set('barcode')} error={err.barcode} maxLength={40} />
         </div>
         {listOptions(types, book?.itemType).length > 1 && <NumberField label={tr('admin.library_page.copies_2')} value={f.copies} onChange={set('copies')} min={0} max={500} error={err.copies} />}
-        {book && Number(f.copies || 0) < book.copies && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.fewer_copies')}</p>}
+        {book && Number(f.copies || 0) < book.copies && <p className="help">{tr('admin.library_page.fewer_copies')}</p>}
         <div className="two"><Field label={tr('admin.library_page.publisher')} value={f.publisher} onChange={set('publisher')} maxLength={120} placeholder={tr('admin.library_page.publisher_example')} /><Field label={tr('admin.library_page.edition')} value={f.edition} onChange={set('edition')} maxLength={40} placeholder={tr('admin.library_page.edition_example')} /></div>
         <div className="two"><Field label={tr('admin.library_page.year')} value={f.year} onChange={(x) => set('year')(x.replace(/\D/g, '').slice(0, 4))} error={err.year} maxLength={4} placeholder={tr('admin.library_page.year_example')} /><NumberField label={tr('admin.library_page.pages')} value={f.pages} onChange={set('pages')} min={1} max={20000} error={err.pages} /></div>
         <div className="two"><Field label={tr('admin.library_page.language')} value={f.language} onChange={set('language')} maxLength={40} placeholder={tr('admin.library_page.language_example')} />
@@ -226,8 +226,8 @@ function IssueDialog({ book, to: preset, copy, held, loanDays, onClose, onDone }
         {to === 'student'
           ? <StudentPick label={tr('admin.library_page.to')} value={student} onChange={(s) => { setStudent(s); setErr({}); }} error={err.studentId} />
           : <SelectField label={tr('admin.library_page.to')} value={staffId} onChange={setStaffId} error={err.staffUserId} options={[{ value: '', label: tr('admin.library_page.choose_a_member_of_staff') }, ...(staff.data ?? []).filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: p.name }))]} />}
-        {copy && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.lending_copy', { accession: copy.accession })}</p>}
-        {held.length > 0 && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
+        {copy && <p className="help">{tr('admin.library_page.lending_copy', { accession: copy.accession })}</p>}
+        {held.length > 0 && <p className="help">{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
         <DateField label={tr('admin.library_page.due_back_blank_in_days', { loanDays })} value={due} onChange={setDue} />
         <FormError err={err} />
       </div>
@@ -257,15 +257,15 @@ function ReturnDialog({ loan, finesTo, lostTimes, onClose, onDone }: { loan: Loa
   return (
     <Dialog title={tr('admin.library_page.take_back_2', { title: loan.title })} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.from_borrower', { student: loan.student, className: loan.className })} {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
+        <p>{tr('admin.library_page.from_borrower', { student: loan.student, className: loan.className })} {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
         <Segmented label={tr('admin.library_page.how_it_came_back')} value={outcome} onChange={(o) => { setOutcome(o); setErr({}); if (o === 'lost' && !charge && loan.price > 0) setCharge(String(Math.round(loan.price * lostTimes * 100) / 100)); }} options={[{ value: 'returned', label: tr('admin.library_page.returned') }, { value: 'damaged', label: tr('admin.library_page.damaged') }, { value: 'lost', label: tr('admin.library_page.lost') }]} />
         {outcome !== 'returned' && <NumberField label={outcome === 'lost' ? tr('admin.library_page.what_it_costs_to_replace') : tr('admin.library_page.what_the_damage_costs')} value={charge} onChange={setCharge} min={0} max={100000} decimals
           hint={outcome === 'lost' && loan.price > 0 ? tr('admin.library_page.lost_suggested', { price: fmtMoney(loan.price), times: lostTimes }) : undefined} />}
-        {outcome === 'lost' && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.one_copy_fewer_is_on')}</p>}
+        {outcome === 'lost' && <p className="help">{tr('admin.library_page.one_copy_fewer_is_on')}</p>}
         {owed > 0 && <>
           <Segmented label={tr('admin.library_page.the_fine')} value={fine} onChange={(v) => { setFine(v); setErr({}); }} options={[...(fees ? [{ value: 'bill' as const, label: tr('admin.library_page.add_to_fees') }] : []), { value: 'paid', label: tr('admin.library_page.paid_at_the_desk_2') }, { value: 'waive', label: tr('admin.library_page.waive_it') }]} />
           {fine === 'waive' && <AreaField placeholder={tr('admin.library_page.why_example')} label={tr('admin.library_page.why')} value={reason} onChange={(v) => { setReason(v); setErr({}); }} error={err.reason} rows={2} maxLength={200} />}
-          <p className="help" style={{ margin: 0 }}>{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
+          <p className="help">{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
         </>}
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
@@ -322,7 +322,7 @@ function CopyEdit({ copy, onBack, onDone }: { copy: CopyRow; onBack: () => void;
   const go = () => (f.status === 'withdrawn' && f.why.trim().length < 3 ? (setErr({ why: tr('admin.library_page.say_why') }), shake.hit()) : save.mutate());
   return (
     <div className={`stack ${shake.cls}`}>
-      <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copy_no', { accession: copy.accession })}</p>
+      <p>{tr('admin.library_page.copy_no', { accession: copy.accession })}</p>
       <div className="two">
         <Field label={tr('admin.library_page.copy_label')} value={f.barcode} onChange={(v) => { setF({ ...f, barcode: v }); setErr({}); }} maxLength={40} error={err.barcode} placeholder={copy.accession} />
         <SelectField label={tr('admin.library_page.condition')} value={f.condition} onChange={(v) => setF({ ...f, condition: v as CopyRow['condition'] })} options={COPY_CONDITIONS.map((c) => ({ value: c, label: tr(`admin.library_page.cond_${c}`) }))} />
@@ -379,7 +379,7 @@ function ScanDialog({ busy, onClose, onCode }: { busy: boolean; onClose: () => v
     <Dialog title={tr('admin.library_page.scan_a_code')} onClose={onClose} width={460}>
       <div className="stack">
         {err ? <div className="emsg" role="alert">{err}</div> : <video ref={video} muted playsInline style={{ width: '100%', borderRadius: 16, background: 'var(--ink)', aspectRatio: '4 / 3', objectFit: 'cover' }} />}
-        <p className="help" style={{ margin: 0 }}>{busy ? tr('admin.library_page.looking_it_up') : tr('admin.library_page.hold_the_barcode_or_isbn')}</p>
+        <p className="help">{busy ? tr('admin.library_page.looking_it_up') : tr('admin.library_page.hold_the_barcode_or_isbn')}</p>
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{tr('admin.library_page.cancel')}</button></div>
       </div>
     </Dialog>

@@ -92,8 +92,8 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
               {cheque && <Field placeholder={t('admin.collect_fee.bank_example')} label={t('admin.collect_fee.bank')} value={bank} onChange={setBank} maxLength={60} />}
             </div>
           )}
-          {extra > 0 && advances && <p className="help" style={{ margin: 0 }}>{t('admin.collect_fee.kept_as_credit', { amount: fmtMoney(extra) })}</p>}
-          {cheque && <p className="help" style={{ margin: 0 }}>{t('admin.collect_fee.cheque_waits')}</p>}
+          {extra > 0 && advances && <p className="help">{t('admin.collect_fee.kept_as_credit', { amount: fmtMoney(extra) })}</p>}
+          {cheque && <p className="help">{t('admin.collect_fee.cheque_waits')}</p>}
           <FormError err={Object.fromEntries(Object.entries(err).filter(([k]) => k !== 'amount' && k !== 'reference' && k !== 'method' && !k.startsWith('lines.')))} />
           <Actions onClose={onClose} busy={busy} label={t('admin.collect_fee.record_payment')} />
         </form>

@@ -201,7 +201,7 @@ function NoteDialog({ title, label, example, need, action, busy, help, onClose, 
   return (
     <Dialog title={title} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        {help && <p className="help" style={{ margin: 0 }}>{help}</p>}
+        {help && <p>{help}</p>}
         <AreaField label={label} placeholder={example} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={300} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.online_payments_page.cancel')}</button>

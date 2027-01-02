@@ -96,7 +96,7 @@ export function OwnRequest({ title, action, busy, error, onClose, onSend }: { ti
   return (
     <Dialog title={title} onClose={onClose} width={480} shake={shake.cls}>
       <form className="stack" onSubmit={go} noValidate>
-        <p className="help" style={{ margin: 0 }}>{t('admin.approval_list.nobody_else_can')}</p>
+        <p>{t('admin.approval_list.nobody_else_can')}</p>
         <Field label={t('admin.approval_list.your_password')} type="password" value={password} onChange={(v) => { setPassword(v); setLocal(''); }} error={local || err.password} autoComplete="current-password" />
         <FormError err={err} />
         <DialogActions onClose={onClose} busy={busy} label={action} />

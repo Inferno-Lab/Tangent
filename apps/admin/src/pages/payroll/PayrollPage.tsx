@@ -80,7 +80,7 @@ function MakeRun({ onClose, onDone }: { onClose: () => void; onDone: (id: string
   return (
     <Dialog title={t('admin.payroll.work_out')} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.payroll.work_out_help')}</p>
+        <p>{t('admin.payroll.work_out_help')}</p>
         <MonthField label={t('admin.payroll.month')} value={month} onChange={setMonth} max={thisMonth()} />
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
@@ -118,13 +118,13 @@ function RunView({ id, canManage, say, onClose }: { id: string; canManage: boole
             <span className="chip g">{r.status === 'paid' ? t('admin.payroll.paid_n', { n: fmtMoney(r.net) }) : t('admin.payroll.to_pay_n', { n: fmtMoney(r.net) })}</span>
             {r.employer > 0 && <span className="chip">{t('admin.payroll.school_adds_n', { n: fmtMoney(r.employer) })}</span>}
           </div>
-          <p className="help" style={{ margin: 0 }}>
+          <p className="help">
             {r.status === 'draft' ? (r.secondPerson ? t('admin.payroll.draft_help_second') : t('admin.payroll.draft_help'))
               : r.status === 'waiting' ? t('admin.payroll.waiting_help')
               : r.status === 'approved' ? t('admin.payroll.approved_help', { name: r.approvedBy ?? '' })
               : t('admin.payroll.paid_help', { date: fmtDate(r.paidOn!, 'dayYear') })}
           </p>
-          {r.missing.length > 0 && r.status === 'draft' && <p className="help" style={{ margin: 0 }}>{t('admin.payroll.missing', { n: r.missing.length })}</p>}
+          {r.missing.length > 0 && r.status === 'draft' && <p className="help">{t('admin.payroll.missing', { n: r.missing.length })}</p>}
           {err && <ErrorLine>{err}</ErrorLine>}
           {!r.slips.length ? <EmptyNote icon="staff" title={t('admin.payroll.no_slips')} body={t('admin.payroll.no_slips_body')} /> : (
             <div className="rows lscroll">{r.slips.map((s) => (

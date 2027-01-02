@@ -176,7 +176,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
           {graded ? <NumberField label={t('admin.homework_page.marks_out_of')} min={1} max={100} value={f.maxMarks} onChange={set('maxMarks')} error={err.maxMarks} /> : <div className="help" style={{ alignSelf: 'center' }}>{t('admin.homework_page.checked_when_handed_in_not')}</div>}
         </div>
         {load.data && (
-          <p className="help" style={{ margin: 0 }}>
+          <p className="help">
             {load.data.busy && <span className="chip c" style={{ marginInlineEnd: 8 }}>{t('admin.homework_page.busy_day')}</span>}
             {[
               others.length ? t('admin.homework_page.due_that_day', { n: others.length, subjects: [...new Set(others.map((h) => h.subjectName))].join(', ') }) : t('admin.homework_page.nothing_due_that_day'),
