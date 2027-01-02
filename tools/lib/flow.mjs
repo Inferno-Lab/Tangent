@@ -47,5 +47,17 @@ export const pick = async (page, scope, label, option) => {
   await o.click();
 };
 export const expectVisible = async (loc, what, timeout = 8000) => { await loc.first().waitFor({ state: 'visible', timeout }).catch(() => { throw new Error(`expected to see ${what}`); }); };
+/** Drags a card by hand onto [to]: pressed, moved in steps the way a hand does, then let go (or still held, with `hold`). */
+export const drag = async (page, card, to, { hold = false } = {}) => {
+  await card.scrollIntoViewIfNeeded();
+  const a = await card.boundingBox();
+  await page.mouse.move(a.x + 30, a.y + 16);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 44, a.y + 24, { steps: 4 });
+  // Where it goes is read once the drag is on: a place that only shows while a card is held has no box before.
+  const b = await to.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 160), { steps: 10 });
+  if (!hold) await page.mouse.up();
+};
 /** A one-pixel photo, for a form that asks for one. */
 export const PHOTO = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };

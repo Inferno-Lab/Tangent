@@ -178,6 +178,8 @@
 .nest .fp:hover:not(:disabled){border-color:var(--brand);transform:translateY(-1px)}
 .nest .fp.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-ink)}
 .nest .fp:disabled{opacity:.45;cursor:not-allowed}
+/* among the fields of a filter row it is as tall as they are */
+.nest .hb .fbar>.fp{height:42px}
 /* A filter pill: a choice that can be on or off. */
 /* A list that EvenRows may cap keeps room for its scrollbar, so capping it never rewraps the text and moves the line again. */
 .nest [data-even-scroll]{scrollbar-gutter:stable;transition:none}
@@ -410,22 +412,76 @@
 /* the last card of a row of cards spans what its row leaves empty (rowFill); two to a row, an odd last one takes the row */
 .nest .hb .ccs>*{grid-column:var(--fill,auto)}
 .nest .hb .tscroll>*{min-width:var(--tmin,680px)}
-/* A board keeps readable columns however many stages the school has (Admissions); more than fit scroll sideways. */
-.nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(220px,1fr));overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
+/* A board keeps readable columns however many stages the school has (Admissions); more than fit scroll sideways, out to the
+   page's own edges (its 32px sides) so a column never stops at a line nobody can see. */
+.nest .hb .board{overflow-x:auto;scrollbar-width:thin;margin-inline:-32px;padding:0 24px 4px}
+/* A card is pressed or lifted: nothing on it is text to select, and its own menu waits until the pointer or the keyboard is on it. */
+.nest .hb .kc{transition:border-color var(--t2) var(--es),opacity var(--t2) var(--es)}
+@starting-style{.nest .hb .kc{opacity:0}}
+.nest .hb .kc[data-on]{border-color:var(--brand)}
+.nest .hb .kco{cursor:pointer}
+.nest .hb .board:not([data-held]) button.kco:hover{background:var(--s2)}
+.nest .hb .kc:has(>.kcm) .kco{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nest .hb .kcm{position:absolute;inset-block-start:6px;inset-inline-end:6px;width:32px;height:32px;border:0;border-radius:999px;display:grid;place-items:center;background:var(--s1);color:var(--ink2);cursor:pointer;transition:opacity var(--t1) var(--es),background var(--t1) var(--es)}
+.nest .hb .kcm:hover,.nest .hb .kcm[aria-expanded=true]{background:var(--s3);color:var(--ink)}
+@media (hover:hover){.nest .hb .kc:not(:hover,:focus-within) .kcm{opacity:0}}
+.nest .hb .board[data-held] .kcm{opacity:0}
+/* a long name wraps before the menu's button, which on a touch screen always shows, with room for a finger */
+.nest .hb .kc:has(>.kcm) .kco b{padding-inline-end:28px}
+@media (hover:none){.nest .hb .kcm::before{content:"";position:absolute;inset:-4px}}
+.nest .popm.kmn{max-width:300px}
+.nest .popm.kmn p{margin:0;padding:8px 12px 6px;font:600 12px/16px var(--fb);color:var(--ink2)}
+.nest .popm.kmn button{height:auto;min-height:40px;padding-block:8px}
+.nest .popm.kmn button small{display:block;margin:2px 0 0;font:500 12px/16px var(--fb);opacity:1;color:var(--ink2)}
+.nest .popm.kmn button[aria-disabled]{color:var(--ink3);cursor:default}
+/* A card in hand (Board.tsx): its old place waits as an outline, every stage that can take it shows its well, the one under the
+   pointer fills, and one that cannot fades. Only the card in hand moves. */
+.nest .hb .kb{transition:background var(--t2) var(--es),box-shadow var(--t2) var(--es)}
+.nest .hb .kcol{transition:opacity var(--t2) var(--es)}
+.nest .hb .kcol[data-to=yes] .kb{background:var(--bd)}
+.nest .hb .kcol[data-over] .kb{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
+.nest .hb .kcol[data-to=no]{opacity:.4}
+.nest .hb .kc[data-away]{background:none;border:1.5px dashed var(--line2)}
+.nest .hb .kc[data-away]>*{visibility:hidden}
+.nest .kgl{position:fixed;inset:0;z-index:60;pointer-events:none}
+/* Landing, it goes under whatever the move has opened. */
+.nest .kgl[data-landing]{z-index:49}
+.nest:has(>.kgl:not([data-landing])) *{cursor:grabbing!important}
+.nest .kgh{position:absolute;inset:0 auto auto 0;will-change:transform}
+.nest .kgh[data-landing]{transition:transform var(--t2) var(--e),opacity var(--t2) var(--es)}
+.nest .kgh[data-landing=gone]{opacity:0}
+.nest .kgh .kc{box-shadow:var(--sh3);border-color:var(--brand);transform:translateY(-4px);transition:transform var(--t2) var(--e),box-shadow var(--t2) var(--es)}
+@starting-style{.nest .kgh .kc{transform:none;box-shadow:none;opacity:1}}
+.nest .kgh[data-landing] .kc{transform:none;box-shadow:none;border-color:var(--line)}
+.nest .kgt{position:absolute;bottom:calc(100% + 8px);inset-inline-start:0;display:flex;align-items:center;gap:6px;width:max-content;max-width:280px;padding:6px 12px;border-radius:14px;background:var(--deep);color:var(--on-deep);font:700 13px/18px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t1) var(--es) both}
+.nest .kgt .ic{flex:none}
+.nest .kgl[data-landing] :is(.kgt,.kout){opacity:0;transition:opacity var(--t2) var(--es)}
+.nest .kout{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;width:min(420px,calc(100% - 32px));min-height:72px;display:grid;place-items:center;border-radius:24px;background:var(--s1);color:var(--bad-i);font:700 15px/22px var(--fb);border:2px dashed var(--line2);box-shadow:var(--sh3);pointer-events:auto;transition:background var(--t2) var(--es),border-color var(--t2) var(--es),transform var(--t2) var(--e),opacity var(--t2) var(--es)}
+@starting-style{.nest .kout{opacity:0;transform:translateY(16px)}}
+/* A toast stands where the strip comes up: it steps aside while a card is held. */
+.nest:has(>.kgl:not([data-landing])) .toast{opacity:0;pointer-events:none}
+.nest .kout[data-over]{background:var(--bad-s);border:2px solid var(--bad)}
+@media (max-width:900px){.nest .kout{bottom:calc(92px + env(safe-area-inset-bottom))}}
 @media (max-width:1100px){
   .nest .hb .ccs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .nest .hb .ccs>*{grid-column:auto}
   .nest .hb .ccs>:last-child:nth-child(odd){grid-column:1/-1}
-  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(240px,1fr))}
+  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(232px,1fr))}
 }
 @media (max-width:900px){
   .nest .hb .g,.nest .hb .split,.nest .hb .steps{grid-template-columns:minmax(0,1fr)!important}
-  .nest .hb .funnel{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
   .nest .hb .months{grid-template-columns:repeat(3,minmax(0,1fr))}
   /* a list beside its detail fills the detail's height; stacked above it, it keeps a height of its own */
   .nest .hb .split>.card>.lscroll{flex:none!important;max-height:440px!important}
 }
 @media (max-width:600px){
+  /* one stage at a time, the next one showing at the edge; held still while a card is carried along it */
+  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),84%);scroll-snap-type:x mandatory}
+  .nest .hb .board[data-held]{scroll-snap-type:none}
+  .nest .hb .kcol{scroll-snap-align:center}
+  .nest .hb .fbar{gap:8px}
+  .nest .hb .fbar>.sp{display:none}
+  .nest .hb .fbar>.btn.sm{padding-inline:14px}
   .nest .hb .ccs,.nest .hb .months{grid-template-columns:minmax(0,1fr)}
   .nest .hb .months{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
   .nest .hb .kpis{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
@@ -470,7 +526,7 @@
 .nest .hb .ch .lnk{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px}
 .nest .hb .ch .lnk .i{width:14px;height:14px}
 /* a link or a column title's button: 18px of text, 28px to press */
-.nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
+.nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab,.kf),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
 .nest .trow.h button,.nest .sortb{padding-inline:0;min-width:24px}
 /* A row that is done with folds shut (foldAway in Presence.tsx): its height, padding and rule go to nothing as it fades. */
 .nest .folding{overflow:hidden;opacity:0;pointer-events:none;min-height:0!important;padding-block:0!important;border-width:0!important;transition:height var(--t2) var(--e),opacity var(--t2) var(--es),padding var(--t2) var(--e),border-width var(--t2) var(--e)}

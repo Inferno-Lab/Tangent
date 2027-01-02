@@ -34,14 +34,15 @@ export function foldAway(el: HTMLElement): Promise<void> {
 const Leaving = createContext(false);
 /** True inside a Presence whose content has been closed: put `data-leaving` and `inert` on the overlay's own elements. */
 export const useLeaving = () => useContext(Leaving);
-/** Puts focus back where it was when an overlay opened, the moment it starts to leave (not after the fade). */
+/** Puts focus back where it was when an overlay opened, the moment it starts to leave (not after the fade): on the same button
+    drawn anew where the page has moved it since (a card's, in its new stage). */
 export function useReturnFocus(leaving: boolean): void {
   // Read while rendering, before any child's effect moves focus into the overlay.
   const [prev] = useState(() => document.activeElement);
   useEffect(() => {
     if (!leaving) return;
-    const p = prev as HTMLElement | null;
-    if (p?.isConnected && p !== document.body) p.focus({ preventScroll: true });
+    const p = (prev?.isConnected ? prev : document.getElementById(prev?.id ?? '')) as HTMLElement | null;
+    if (p && p !== document.body) p.focus({ preventScroll: true });
     else (document.activeElement as HTMLElement | null)?.blur();
   }, [leaving]);
 }

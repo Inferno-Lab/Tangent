@@ -47,22 +47,6 @@
 .nest .abs{width:24px;height:24px;border-radius:10px;border:0;background:var(--s2);color:var(--ink3);font:700 11px var(--fb);cursor:pointer;flex:none;transition:background var(--t2) var(--es),color var(--t2) var(--es)}
 .nest .abs.on{background:var(--bad);color:var(--on-bad)}
 
-.nest .adm{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
-.nest .admc{padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
-.nest .admc header{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
-.nest .admc header b{font:700 15px var(--fd);letter-spacing:-.02em}
-.nest .admc>small{padding:0 4px 6px;color:var(--ink3);font:600 12px var(--fb)}
-.nest .admcl{display:flex;flex-direction:column;gap:10px;max-height:min(64dvh,620px);padding:2px;--scbg:var(--s2)}
-/* The column's cards sit straight on the page: no square scroll backing behind them. */
-.nest .lscroll.admcl{background:none}
-.nest .admn{padding:24px 8px;text-align:center;color:var(--ink3);font:600 13px var(--fb);border:2px dashed var(--line2);border-radius:14px}
-.nest .admk{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh1);transition:transform var(--t3) var(--e),box-shadow var(--t3) var(--es)}
-.nest .admk:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
-.nest .admo{display:flex;align-items:center;gap:10px;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer;padding:0;min-width:0}
-.nest .admo>span{min-width:0}
-.nest .admo b{display:block;font:700 14px var(--fb);overflow-wrap:anywhere}
-.nest .admo small{display:block;font:600 12px var(--fb);color:var(--ink3);overflow-wrap:anywhere}
-
 .nest .msg{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px;align-items:stretch}
 .nest .msl,.nest .mst{overflow:hidden}
 .nest .mti{display:flex;gap:12px;width:100%;text-align:start;padding:16px 16px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;transition:background var(--t2) var(--es)}
@@ -122,9 +106,8 @@
 .nest .lgd{display:inline-flex;align-items:center;font:700 12px var(--fb);color:var(--ink3)}
 @media (max-width:1000px){.nest .evg{grid-template-columns:minmax(0,1fr)}}
 
-
 /* Names and notes wrap instead of being cut. Only one-line previews in lists keep an ellipsis. */
-.nest .admo b,.nest .admo small,.nest .evi b,.nest .evi .evn{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.nest .evi b,.nest .evi .evn{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 /* A written answer handed in from the app, kept as the student wrote it (line breaks and all). */
 .nest .hwans{flex:1 1 100%;margin:0;padding:10px 14px;border-radius:14px;background:var(--s2);font:500 14px/1.5 var(--fb);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
 /* The plan's counts (School profile → Plan): a tile each, the number large, its limit, a bar and what it means. */

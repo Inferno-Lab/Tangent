@@ -45,6 +45,7 @@ export * from './Menu';
 export * from './Tip';
 export * from './EvenRows';
 export * from './More';
+export * from './Board';
 export * from './shell/Dock';
 export * from './useMedia';
 export * from './reportErrors';

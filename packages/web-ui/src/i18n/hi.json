@@ -1,4 +1,8 @@
 {
+ "ui.board.move": "{name} को दूसरी स्टेज में ले जाएँ",
+ "ui.board.to": "{lane} में ले जाएँ",
+ "ui.board.empty": "यहाँ कुछ नहीं",
+ "ui.board.drop_here": "कार्ड को खींचकर यहाँ लाएँ",
  "ui.colour_picker.hex_rgb_or_hsl": "{label}: hex, rgb() या hsl()",
  "ui.colour_picker.hsl": "hsl({p0} {p1}% {p2}%)",
  "ui.colour_picker.hsl_100_50": "hsl({h} 100% 50%)",

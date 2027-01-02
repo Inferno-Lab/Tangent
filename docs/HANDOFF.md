@@ -437,8 +437,8 @@ What the founders see and how to use it is in `docs/console-vault-and-cockpit-pl
   (vault, vault bin, revenue, owed, costs, school health, deals, renewals); icons `vault`, `gauge`, `briefcase`.
 - **Checks**: `apps/console-api/test/vault-cockpit.test.ts` (17: permissions, sealing at rest, versions and conflicts, TOTP,
   files and their limit, the bin, import and the locked copy round trip, revenue and owed sums, part payments, credit notes,
-  disputes, deals and their twins, renewals); four browser flows (`ONLY="vault"`, `"cockpit"`, `"sales adds"`,
-  `"part of a payment"`).
+  disputes, deals and their twins, renewals); five browser flows (`ONLY="vault"`, `"cockpit"`, `"sales adds"`,
+  `"a deal is dragged"`, `"part of a payment"`).
 - **Fixed on the way**: `.nest .ghost{display:none}` in `web-ui/src/empty.css` (left from an old empty-state placeholder) hid
   every `btn ghost` button: the vault's show and copy, a school's Config tab lock buttons, and settings lists' move and remove
   buttons. Removed, and `rules.test.ts` ("never hides a class a button wears") fails if a stylesheet hides a class buttons

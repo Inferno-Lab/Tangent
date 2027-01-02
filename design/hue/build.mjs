@@ -238,7 +238,7 @@ const AFTER = {
 };
 const parts = ['base.css', 'base2.css', 'redesign.css'].map((n) => fs.readFileSync(`${HERE}${n}`, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/([^{}]+)\{([^{}]*)\}/g, (all, sel, body) => {
-    const s = sel.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const s = sel.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean).map((x) => {
       if (!x.startsWith('.hue')) return null;
       if (x === '.hue') return null;
       // the canvas wears the product's dark neutrals through .nestd; the product has them already

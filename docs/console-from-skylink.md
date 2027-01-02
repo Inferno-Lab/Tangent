@@ -37,7 +37,7 @@ The build order at the end puts the rows in the order they pay off.
 
 ## 3. Acquire (the CRM)
 
-Our Sales page (`pages/sales`, `apps/console-api/src/sales.ts`) is one list of deals with stage, contact, next step and date,
+Our Sales page (`pages/sales`, `apps/console-api/src/sales.ts`) is a board of deals by stage, each with its contact, next step and date,
 plan, modules, discount, a printable proposal, a twin warning, a lost reason, and set-up into the wizard. Renewals are a tab.
 
 | Skylink | Ours today | Verdict |
@@ -47,7 +47,7 @@ plan, modules, discount, a printable proposal, a twin warning, a lost reason, an
 | **Organizations**: one record per company with its history | The deal *is* the school; a won deal becomes a school | **Extend.** A school group or trust (several schools, one decision maker) is a real case for us (B7 in `console-vault-and-cockpit-plan.md`, "groups of schools in one deal", not built). Add an optional group to a deal and to schools, rather than a separate CRM of companies. |
 | **People**: contacts with phone, email, LinkedIn; left the company; email permission | One contact per deal (`contactName/Email/Phone`) | **Extend.** Several contacts per deal and per school (principal, owner, trustee, IT person), each with a role, "left the school", and how they may be contacted. The school's Details dialog keeps one contact today. |
 | **Activity history**: every call, email and note | `notes` is one free-text field | **Build.** A timeline on each deal and each school: calls, emails sent from the console (invoices, reminders, proposals already go through the Hub), notes and stage changes, each with who and when. It is also what "gone quiet" is measured from. |
-| **Leads board by stage** with drag between stages; filters | A list with a stage filter | **Extend.** A board view of the five stages (contact, demo, proposal, agreed, lost) beside the list. Drag uses the same save. |
+| **Leads board by stage** with drag between stages; filters | A board of the four open stages with what each is worth a year; drag or the card's menu; search, country, plan, due now; lost deals in a list of their own | **Have** (January 2027). |
 | **Disqualify with a reason; Dormant; convert** | Lost with a reason; agreed → set up | **Have.** |
 | **Imports** of contacts and leads from a spreadsheet | — | **Build (small).** The vault already parses CSV; a deals import (name, contact, country, students, stage, source) for the lists a founder already keeps. |
 | **Scoring**: A+ to D from fit and engagement, the why, calibration, a model to tune | — | **Skip for now.** Scoring pays off with hundreds of leads. At our size a "gone quiet" list and the stage are enough. Revisit with a sales team. |

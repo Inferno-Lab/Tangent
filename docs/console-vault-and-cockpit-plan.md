@@ -175,7 +175,8 @@ payments, deals and costs needs `billing.write`, and setting a school up from a 
 - **Business → Sales**: deals with contact, source, size, stage (first contact, demo, proposal, agreed, lost with a reason),
   next step and date, plan, modules and discount, the yearly and monthly price from the price list, and a printable
   proposal. A similar school name warns before saving a twin ("Save anyway"). An agreed deal starts the new-school wizard
-  with its details (once; opening it again returns to the same draft). **Renewals** lists each school's contract end (set on
+  with its details (once; opening it again returns to the same draft). The open stages are a board: a deal is dragged on,
+  or moved from its own menu. **Renewals** lists each school's contract end (set on
   the school's Details), the last day to give notice (60 days by default), and the team hears 90, 60 and 30 days before it.
 
 **Not built yet**: a payment link on invoices and payments marking themselves paid (needs Tangent's own payment provider

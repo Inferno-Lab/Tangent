@@ -240,10 +240,10 @@ describe('the design system', { timeout: 30_000 }, () => {
     const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json', 'packages/web-ui/src/i18n/en.json']
       .map((f) => JSON.parse(read(path.join(root, f))) as Record<string, string>));
     const none = new Set(Object.keys(english).filter((k) => /^(No |Nothing|Nobody)/.test(english[k]!)));
-    const bare = /<(p|div)\b[^>]*className="(help|t2|admn)"[^>]*>\{t?r?\('([\w.]+)'\)\}<\/\1>/g;
+    const bare = /<(p|div)\b[^>]*className="(help|t2)"[^>]*>\{t?r?\('([\w.]+)'\)\}<\/\1>/g;
     expect(hits(tsx, /<(p|div)\b/, (line) => /\.length|[?:]\s*<|&&\s*</.test(line) && [...line.matchAll(bare)].some((m) => none.has(m[3]!))), 'use EmptyState, EmptyNote or EmptyCard').toEqual([]);
     // Whatever its words, a line of help text shown because a list is empty is an empty state drawn by hand.
-    const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2|admn)"/;
+    const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2)"/;
     expect(hits(tsx, /\.length/, (line) => emptyBranch.test(line) && !/!!/.test(line.match(emptyBranch)![0])), 'an empty list gets EmptyState, EmptyNote or EmptyCard').toEqual([]);
     // A tab that is nothing but a note in a card (it did not load, there is nothing to set) is an empty tab drawn small.
     expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);

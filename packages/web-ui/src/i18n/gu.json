@@ -1,4 +1,8 @@
 {
+ "ui.board.move": "{name} ને બીજા સ્ટેજમાં લઈ જાઓ",
+ "ui.board.to": "{lane} માં લઈ જાઓ",
+ "ui.board.empty": "અહીં કંઈ નથી",
+ "ui.board.drop_here": "કાર્ડને ખેંચીને અહીં લાવો",
  "ui.colour_picker.hex_rgb_or_hsl": "{label}: hex, rgb() કે hsl()",
  "ui.colour_picker.hsl": "hsl({p0} {p1}% {p2}%)",
  "ui.colour_picker.hsl_100_50": "hsl({h} 100% 50%)",

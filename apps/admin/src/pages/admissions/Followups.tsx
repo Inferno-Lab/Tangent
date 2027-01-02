@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { itemName, listOptions, schoolToday, type FollowupRow, type FollowupsPage, type ListItem } from '@tangent/contracts';
+import { itemName, listOptions, schoolToday, type EnquiryRow, type FollowupRow, type FollowupsPage, type ListItem } from '@tangent/contracts';
 import { AreaField, DateField, EmptyState, SelectField, TimeField, busyFor, confirmFirst, gradeLabel, t, useMore } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { dateLabel, useGrades, useSetting } from '../../app/kit';
@@ -65,9 +65,9 @@ function DoneDialog({ row, onClose, onDone }: { row: FollowupRow; onClose: () =>
 }
 
 /** An enquiry that ends without a seat: why, from the school's own list, so the reasons can be counted. */
-export function DeclineDialog({ child, reasons, run, onClose, onDone }: { child: string; reasons: string[]; run: (reason: string) => Promise<unknown>; onClose: () => void; onDone: () => void }) {
+export function DeclineDialog({ child, reasons, run, onClose, onDone }: { child: string; reasons: string[]; run: (reason: string) => Promise<EnquiryRow>; onClose: () => void; onDone: (r: EnquiryRow) => void }) {
   const [reason, setReason] = useState('');
-  return <FormDialog title={t('admin.followups.decline_q')} tag={{ text: child, tone: 'a' }} width={460} form={reason} label={t('admin.admissions_page.declined')} danger onClose={onClose} onDone={onDone} run={() => run(reason)}>
+  return <FormDialog title={t('admin.followups.decline_q')} tag={{ text: child, tone: 'a' }} width={460} form={reason} label={t('admin.admissions_page.decline')} onClose={onClose} onDone={onDone} run={() => run(reason)}>
     {(err) => <SelectField label={t('admin.followups.why')} value={reason} error={err.declineReason} onChange={setReason} options={[{ value: '', label: t('admin.followups.not_said') }, ...reasons.map((r) => ({ value: r, label: itemName({ name: r }) }))]} />}
   </FormDialog>;
 }
