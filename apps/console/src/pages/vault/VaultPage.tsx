@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
+import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, schoolToday, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
 import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName, saveFile, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -10,8 +10,7 @@ import { usePageTabs } from '../../app/tabs';
 
 type Say = (text: string, tone?: 'ok' | 'bad') => void;
 const KIND_OPTIONS = VAULT_KINDS.map((k) => ({ value: k, label: VAULT_KIND_INFO[k].label }));
-const today = () => new Date().toISOString().slice(0, 10);
-const daysTo = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
+const daysTo = (day: string) => Math.round((Date.parse(day) - Date.parse(schoolToday())) / 86_400_000);
 
 /** A strong password made here, in the browser: 22 characters from letters, digits and signs, every kind present. */
 export function makePassword(length = 22): string {
