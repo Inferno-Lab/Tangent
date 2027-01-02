@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { firstName, fmtNumber, addDays, dayLabel, dayMonth, dayName, schoolMinutes, schoolToday, weekday, type SlotRow, type TimetableView as TT, subjectColour } from '@tangent/contracts';
-import { Dialog, EmptyCard, PageScope, Segmented, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc } from '@tangent/web-ui';
+import { Dialog, EmptyCard, PageScope, Segmented, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { useSetting, useSettingsPending } from '../../app/kit';
@@ -173,7 +173,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
     </> : null,
     fix: () => { if (cur && clash?.suggestion) cover.mutate({ slotId: cur.id, teacherId: clash.suggestion.teacherId }, { onSuccess: () => say(tr('admin.timetable_page.clash_fixed_covers', { teacherName: clash.suggestion!.teacherName, dayName: dayName(dateOf(at.day), true), label: periodDef(at.period)?.label })) }); },
     change: () => setChooser(true),
-    ringOff: (226 * (1 - Math.min(1, loadNow / loadMax))).toFixed(1), ringC: loadNow > loadMax * 0.9 ? 'var(--bad)' : 'var(--brand)', kLoad: loadNow, loadMax, loadName: myLoad?.name ?? cur?.teacherName ?? '',
+    ringOff: (226 * (1 - Math.min(1, loadNow / loadMax))).toFixed(1), ringC: loadNow > loadMax * 0.9 ? 'var(--bad)' : 'var(--brand)', kLoad: loads.data ? loadNow : '–', loadMax, loadName: myLoad?.name ?? cur?.teacherName ?? '',
     loads: top.map((l) => { const c = tintFor(l.name); return { n: l.name, s: l.subjects[0] ?? tr('admin.timetable_page.teacher'), ini: l.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), bg: c.bg, fg: c.fg, v: l.periodsPerWeek, p: Math.round((l.periodsPerWeek / l.max) * 100), hot: l.periodsPerWeek > l.max * 0.9 ? 'hot' : '' }; }),
     unplaced: data.unplaced,
     toast,
@@ -191,8 +191,7 @@ function TeacherChooser({ slot, onClose, onPick }: { slot: SlotRow; onClose: () 
     <Dialog title={tr('admin.timetable_page.who_teaches', { subjectName: slot.subjectName })} onClose={onClose} width={480}>
       <p>{tr('admin.timetable_page.people_who_are_free_in')}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 340, overflow: 'auto', marginBottom: 12 }}>
-        {q.isLoading && <Skeleton kind="rows" rows={3} />}
-        {(q.data ?? []).map((t) => (
+        {!q.data ? <NotYet q={q} rows={3} /> : q.data.map((t) => (
           <button key={t.id} className="btn" disabled={!t.free && t.id !== slot.teacherId} onClick={() => onPick(t.id)} style={{ justifyContent: 'space-between', gap: 8, height: 'auto', minHeight: 48, padding: '6px 16px', borderRadius: 12, textAlign: 'start', opacity: t.free ? 1 : 0.55 }}>
             {/* The subjects go under the name, so a long one wraps between words on a phone. */}
             <span style={{ minWidth: 0 }}>{t.name}<small style={{ display: 'block', color: 'var(--ink3)', fontWeight: 600 }}>{t.subjects.join(', ')}</small></span>

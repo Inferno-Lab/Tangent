@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { tx, CONSOLE_ROLE_INFO, type ConsoleRole } from '@tangent/contracts';
-import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr, FormError, problem } from '@tangent/web-ui';
+import { Dialog, Dock, Field, MoreSheet, Presence, SearchDialog, Sidebar, WorkspaceHeader, confirmFirst, tintFor, useShake, useTheme, type DockTab, type PaletteHit, Icon, t as tr, FormError, problem, NotYet } from '@tangent/web-ui';
 import { PAGES, SCHOOL_TABS, activeNav, consoleNav, shortcutTargets } from './nav';
 import { useApp } from './context';
 import { path } from './base';
@@ -186,8 +186,8 @@ function AccountDialog({ onClose }: { onClose: () => void }) {
           <Field label={tr('console.use_chrome.code_from_your_authenticator')} placeholder={tr('console.use_chrome.code_example')} value={f.code} onChange={set('code')} error={err.code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} hint={tr('console.use_chrome.lost_your_phone_another_super')} />
         </div>
         <div><button className="btn" disabled={totp.isPending || !f.password} onClick={() => totp.mutate()}>{tr('console.use_chrome.set_up_a_new_authenticator')}</button></div>
-        <h3 style={{ margin: '12px 0 0' }}>{tr('console.use_chrome.where_you_are_signed_in')}</h3>
-        {sessions.isError ? <div className="emsg" role="alert">{(sessions.error as Error).message}</div> : (sessions.data ?? []).map((s) => (
+        <h3>{tr('console.use_chrome.where_you_are_signed_in')}</h3>
+        {!sessions.data ? <NotYet q={sessions} rows={3} /> : sessions.data.map((s) => (
           <div key={s.id} className="tgrow ends" style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
             <span style={{ minWidth: 0 }}>
               <b style={{ display: 'block', font: '700 14px var(--fb)' }}>{s.device}{s.current && <span className="chip g" style={{ marginInlineStart: 8 }}>{tr('console.use_chrome.this_device')}</span>}</b>

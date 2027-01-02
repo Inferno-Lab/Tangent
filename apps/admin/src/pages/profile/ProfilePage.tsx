@@ -136,7 +136,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   const startNew = () => { setSel('new'); setName(''); setDesc(''); setPerms(new Set(['web.use'])); setErr({}); setSure(false); };
 
   if (roles.isLoading) return <Skeleton kind="rows" rows={4} />;
-  if (roles.isError) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;
+  if (roles.isError && !roles.data) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;
   if (!list.length && sel !== 'new') return <EmptyCard title={t('admin.profile_page.roles')} chip={{ text: '0', tone: 'v' }} icon="lock" heading={t('admin.profile_page.no_roles_yet')} body={can ? t('admin.profile_page.make_a_role_for_each') : t('admin.profile_page.tangent_makes_the_school_s')} actions={can ? <button className="btn pri" onClick={startNew}>{t('admin.profile_page.new_role')}</button> : undefined} />;
   const readOnly = !can;
   // The role the school was set up with is changed like any other, but always keeps the keys to the school.

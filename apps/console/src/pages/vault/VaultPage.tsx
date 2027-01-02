@@ -97,7 +97,7 @@ export function VaultPage() {
   const r = open ? item.data : undefined;
   return (
     <Page title={t('console.vault_page.vault')} sub={t('console.vault_page.sub')} toast={toast} tabs={tabs} loading={q.isLoading}
-      error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
+      error={q.isError && !q.data ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
       actions={<span className="tgrow">
         <button className="btn" onClick={() => setDlg('import')}><Icon name="upload" />{t('console.vault_page.import')}</button>
         <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{t('console.vault_page.add_an_item')}</button>
@@ -152,7 +152,7 @@ export function VaultPage() {
             <div className="vc" style={{ gap: 20 }}>
               {!open ? <EmptyCard title={t('console.vault_page.nothing_open')} icon="lock" heading={t('console.vault_page.pick_an_item')} body={t('console.vault_page.pick_an_item_body')} />
                 : item.isLoading ? <section className="card"><Skeleton kind="form" rows={5} /></section>
-                : item.isError || !r ? <section className="card"><EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(item.error as Error)?.message ?? ''} /></section>
+                : !r ? <section className="card"><EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(item.error as Error)?.message ?? ''} /></section>
                 : <ItemPanel r={r} view={v!} say={say} onEdit={() => setEditing(true)} onOlder={setOlder} onChanged={reload} onBinned={() => { setOpen(null); refresh(); say(t('console.vault_page.moved_to_the_bin')); }} />}
             </div>
           </div>

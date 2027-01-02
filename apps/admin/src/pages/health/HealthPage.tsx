@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_HEALTH_KINDS, addDays, fmtDate, itemName, schoolInstant, schoolNow, schoolToday, type AccidentRow, type CheckupPage, type HealthKind, type HealthNoteRow, type MedicineRow } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, NumberField, SelectField, TimeField, busyFor, confirmFirst, t, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, NumberField, SelectField, TimeField, busyFor, confirmFirst, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, Attach, StudentPick, dateLabel, stamp, useSetting } from '../../app/kit';
 import { Card, Page, useToast } from '../../app/Page';
@@ -187,7 +187,7 @@ function Checkups({ rows, writes, open }: { rows: { classId: string; className: 
 function CheckupDialog({ classId, day, writes, onClose, onDone }: { classId: string; day: string; writes: boolean; onClose: () => void; onDone: () => void }) { const app = useApp();
   const [on, setOn] = useState(day);
   const q = useQuery({ queryKey: ['health', 'checkup', classId, on], queryFn: () => app.api.health.checkups(classId, on) });
-  if (!q.data) return <Dialog title={t('admin.health.checkup')} width={760} onClose={onClose}>{q.isError ? <EmptyNote icon="warning" title={t('admin.health.did_not_load')} body={q.error.message} /> : <div className="skc" style={{ height: 240, borderRadius: 12 }} />}</Dialog>;
+  if (!q.data) return <Dialog title={t('admin.health.checkup')} width={760} onClose={onClose}><NotYet q={q} /></Dialog>;
   return <CheckupForm key={on} page={q.data} on={on} setOn={setOn} writes={writes} onClose={onClose} onDone={onDone} />;
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OptionGroup, OptionStudent } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, FormError, gradeLabel, Select, Skeleton, t, useShake } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, EmptyState, FormError, gradeLabel, Select, t, useShake, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, dateLabel, problem, useGrades } from '../../app/kit';
@@ -21,7 +21,7 @@ export function OptionsTab({ tabs }: { tabs: React.ReactNode }) { const app = us
   const grades = (g: OptionGroup) => g.grades.map(gradeLabel).join(', ');
   return (
     <Page title={t('admin.year_page.academic_year')} sub={t('admin.options_tab.sub')} toast={toast} tabs={tabs} loading={list.isLoading}
-      error={list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
+      error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       actions={ed.can('options') && <AddBtn onClick={() => ed.open('options')}>{t('admin.options_tab.add')}</AddBtn>}
       overlays={<>{ed.overlay}{setup.overlay}
         {group && <ChooseDialog group={group} onClose={() => setOpen(null)} onDone={(m) => { setOpen(null); void qc.invalidateQueries({ queryKey: ['options'] }); say(m); }} />}</>}>
@@ -67,7 +67,7 @@ function ChooseDialog({ group, onClose, onDone }: { group: OptionGroup; onClose:
   return (
     <Dialog title={group.name} onClose={onClose} width={640} shake={shake.cls}>
       <div className="stack">
-        {list.isLoading ? <Skeleton kind="rows" rows={5} /> : list.isError ? <div className="emsg" role="alert">{(list.error as Error).message}</div> : !all.length ? <EmptyNote icon="people" title={t('admin.options_tab.no_students')} body={t('admin.options_tab.no_students_body')} /> : <>
+        {!list.data ? <NotYet q={list} /> : !all.length ? <EmptyNote icon="people" title={t('admin.options_tab.no_students')} body={t('admin.options_tab.no_students_body')} /> : <>
           {classes.length > 1 && <Select compact aria-label={t('admin.options_tab.class')} value={classId || classes[0]![0]} onChange={setClassId} options={classes.map(([value, label]) => ({ value, label }))} />}
           <div className="lscroll" style={{ maxHeight: 420 }}>
             {rows.map((s) => (

@@ -46,7 +46,7 @@ export function LanguagesPage() {
   const approved = mine ? I18N_SURFACES.reduce((n, s) => n + mine.surfaces[s].reviewed, 0) : 0;
   return (
     <Page title={t('console.languages_page.languages')} sub={t('console.languages_page.every_word_of_tangent_in')} toast={toast}
-      loading={summary.isLoading} error={summary.isError ? { message: (summary.error as Error).message, retry: () => void summary.refetch() } : null}
+      loading={summary.isLoading} error={summary.isError && !summary.data ? { message: (summary.error as Error).message, retry: () => void summary.refetch() } : null}
       filters={<Select compact aria-label={t('console.languages_page.language')} value={lang} onChange={setLang} options={(summary.data ?? []).map((l) => ({ value: l.code, label: languageLabel(l.code) }))} />}
       actions={canWrite && <>
         <FilePick accept=".xlsx,.csv,.txt" onPick={(f) => void readFile(f).then((csv) => bring.mutate(csv), (e: Error) => say(e.message, 'bad'))} disabled={bring.isPending}>{t('console.languages_page.bring_in_a_sheet')}</FilePick>

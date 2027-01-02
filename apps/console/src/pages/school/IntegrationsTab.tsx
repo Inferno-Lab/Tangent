@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { CAPABILITIES, CAPABILITY_LABELS, INTEGRATION_PROVIDERS, providerDef, type SchoolDetail } from '@tangent/contracts';
-import { Dialog, EmptyCard, Presence, useShake, EmptyNote, t, Skeleton } from '@tangent/web-ui';
+import { Dialog, EmptyCard, Presence, useShake, EmptyNote, t, Skeleton, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 import { url } from '../../app/base';
@@ -51,9 +51,9 @@ export function IntegrationsTab({ d }: { d: SchoolDetail }) { const app = useApp
           ))}
         </div>
         <div className="card s6 rise">
-        <div className="ch"><h2>{t('console.integrations_tab.recent_failures')}</h2><span className="chip">{fails.data?.rows.length ?? 0}</span></div>
+        <div className="ch"><h2>{t('console.integrations_tab.recent_failures')}</h2>{fails.data && <span className="chip">{fails.data.rows.length}</span>}</div>
         <div style={{ marginTop: 8 }}>
-          {!(fails.data?.rows ?? []).length ? <EmptyNote icon="checkCircle" title={t('console.integrations_tab.nothing_has_failed_lately')} body={t('console.integrations_tab.a_message_to_this_school')} /> : fails.data!.rows.map((m) => (
+          {!fails.data ? <NotYet q={fails} rows={3} /> : !fails.data.rows.length ? <EmptyNote icon="checkCircle" title={t('console.integrations_tab.nothing_has_failed_lately')} body={t('console.integrations_tab.a_message_to_this_school')} /> : fails.data.rows.map((m) => (
             <div key={m.id} className="kv" style={{ alignItems: 'center' }}>
               <span style={{ minWidth: 0 }}><b className="num">{shown.has(m.id) ? m.to : mask(m.to)}</b>{!shown.has(m.id) && <button className="btn sm" style={{ marginInlineStart: 8 }} onClick={() => setShown(new Set(shown).add(m.id))}>{t('console.integrations_tab.show')}</button>} · {CAPABILITY_LABELS[m.channel as keyof typeof CAPABILITY_LABELS] ?? m.channel}<br /><small style={{ color: 'var(--bad-i)', overflowWrap: 'anywhere' }}>{m.error}</small></span>
               <b style={{ whiteSpace: 'nowrap', flex: 'none' }}>{ago(m.createdAt)}</b>
@@ -77,9 +77,9 @@ export function RecordsTab({ d, say }: { d: SchoolDetail; say: (m: string, tone?
     <section className="card s12 rise">
       <div className="ch"><h2>{t('console.integrations_tab.students_who_left')}</h2><span className={`chip ${r?.due ? 'a' : 'g'}`}>{r ? t('console.integrations_tab.past_months', { due: r.due, months: r.months }) : t('console.integrations_tab.unknown')}</span></div>
       <p className="help" style={{ margin: '8px 0 0' }}>
-        {q.isError ? (q.error as Error).message
-          : r?.due ? t('console.integrations_tab.left_more_than_months_ago', { due: r.due, months: r.months })
-            : t('console.integrations_tab.nobody_is_past_the_month', { p0: r?.months ?? 36 })}
+        {!r ? (q.error as Error)?.message
+          : r.due ? t('console.integrations_tab.left_more_than_months_ago', { due: r.due, months: r.months })
+            : t('console.integrations_tab.nobody_is_past_the_month', { p0: r.months })}
       </p>
       {app.can('schools.write') && !!r?.due && <div style={{ marginTop: 16 }}><button className="btn" onClick={() => setOpen(true)}>{t('console.integrations_tab.request_erasure')}</button></div>}
       <Presence>{open && r && <EraseLeavers d={d} due={r.due} onClose={() => setOpen(false)} onSent={(m) => { setOpen(false); void qc.invalidateQueries({ predicate: (x) => ['retention', 'actions'].includes(String(x.queryKey[0])) }); say(m); }} />}</Presence>

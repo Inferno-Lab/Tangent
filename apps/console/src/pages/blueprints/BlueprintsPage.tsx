@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
 import { DEFAULT_SCHOOL_TYPE, KEYS_TO_THE_SCHOOL, PERMISSION_CATALOG, STEP_LABELS, type BlueprintRow, type RoleTemplate, DEPLOY_TARGET_LABELS } from '@tangent/contracts';
-import { AreaField, Checkbox, Dialog, ErrorLine, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, Skeleton, FormError, problem } from '@tangent/web-ui';
+import { AreaField, Checkbox, Dialog, ErrorLine, NotYet, Field, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, useUnsaved, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
@@ -36,7 +36,7 @@ export function BlueprintsPage() { const app = useApp();
   const all = bps.data ?? [];
   const keys = [...new Set(all.map((b) => b.key))];
   return (
-    <Page title={tr('console.blueprints_page.blueprints')} sub={tr('console.blueprints_page.how_a_new_school_is')} toast={toast} loading={bps.isLoading} error={bps.isError ? { message: (bps.error as Error).message, retry: () => void bps.refetch() } : null}
+    <Page title={tr('console.blueprints_page.blueprints')} sub={tr('console.blueprints_page.how_a_new_school_is')} toast={toast} loading={bps.isLoading} error={bps.isError && !bps.data ? { message: (bps.error as Error).message, retry: () => void bps.refetch() } : null}
       actions={canBp ? <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{tr('console.blueprints_page.new_blueprint')}</button> : undefined}
       overlays={adding && <NewBlueprint from={all.filter((b) => b.active)} onClose={() => setAdding(false)} onDone={(m) => { setAdding(false); refresh(); say(m); }} />}>
       <section className="grid">
@@ -92,9 +92,9 @@ function SetupTemplates({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void
   const [applying, setApplying] = useState(false);
   const rows = list.data ?? [];
   return (
-    <Card title={tr('console.blueprints_page.setup_templates')} chip={<span className="chip">{rows.length}</span>} span="s12">
+    <Card title={tr('console.blueprints_page.setup_templates')} chip={list.data && <span className="chip">{rows.length}</span>} span="s12">
       <div className="help" style={{ marginTop: 0 }}>{tr('console.blueprints_page.saved_from_a_school_s')}</div>
-      {rows.length === 0 && <EmptyNote icon="blueprints" title={tr('console.blueprints_page.no_blueprints_yet')} body={tr('console.blueprints_page.save_one_from_a_school')} />}
+      {!list.data ? <NotYet q={list} /> : !rows.length && <EmptyNote icon="blueprints" title={tr('console.blueprints_page.no_blueprints_yet')} body={tr('console.blueprints_page.save_one_from_a_school')} />}
       {rows.map((t) => <div key={t.id} className="kv">{t.name}<b>{t.keys} {tr('console.blueprints_page.settings')}{' '}{t.roles} {tr('console.blueprints_page.roles')}{' '}{ago(t.createdAt)}</b></div>)}
       {app.can('schools.configure') && rows.length > 0 && <button className="btn pri" style={{ marginTop: 12 }} onClick={() => setApplying(true)}>{tr('console.blueprints_page.apply_to_schools')}</button>}
       {applying && <ApplyDialog onClose={() => setApplying(false)} onDone={(n) => { setApplying(false); void qc.invalidateQueries({ queryKey: ['config'] }); say(tr('console.blueprints_page.applied_to', { n })); }} />}
@@ -120,7 +120,7 @@ function StartingRoles({ type, say }: { type: string; say: (m: string, tone?: 'o
   useUnsaved(!!list && JSON.stringify(list) !== JSON.stringify(q.data));
   // A type just copied has its own roles once it is saved.
   if (types.data && !saved) return null;
-  if (!list) return <Skeleton kind="form" rows={4} className="s12" />;
+  if (!list) return <div className="s12"><NotYet q={types.data ? q : types} kind="form" rows={4} /></div>;
   const cur = list.find((r) => r.key === sel);
   const put = (r: RoleTemplate) => { setList(list.map((x) => (x.key === r.key ? r : x))); setErr(''); };
   const dirty = JSON.stringify(list) !== JSON.stringify(q.data);

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
 import type { ActionRow, FleetSummary, SchoolRow } from '@tangent/contracts';
-import { EmptyNote, EmptyState, Icon, PageScope, Presence, Roll, ToastSlot, markStyle, rollDigits, t as tr } from '@tangent/web-ui';
+import { EmptyNote, EmptyState, Icon, NotYet, PageScope, Presence, Roll, ToastSlot, markStyle, rollDigits, t as tr } from '@tangent/web-ui';
 
 // The console's front page as the Fleet board (design/hue/src/Fleet.html): the fleet on the deep colour, the schools by health,
 // what waits for approval and the app rolling out. `v` is what FleetPage works out; the rest is its data.
@@ -8,11 +9,11 @@ type V = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 
 const HEALTH: Record<SchoolRow['health'], [string, string, number]> = { down: [tr('console.fleet_hue.action'), 'bad', 0], degraded: [tr('console.fleet_hue.watch'), 'warn', 1], unknown: [tr('console.fleet_hue.not_checked'), '', 2], ok: [tr('console.fleet_hue.healthy'), 'ok', 3] };
 
-export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; schools: SchoolRow[]; actions: ActionRow[] }) {
+export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; schools: SchoolRow[]; actions: UseQueryResult<ActionRow[]> }) {
   const students = schools.reduce((n, s) => n + s.students, 0);
   const bad = Math.max(0, f.live - f.healthy - f.degraded);
   const rows = [...schools].sort((a, b) => HEALTH[a.health][2] - HEALTH[b.health][2] || a.name.localeCompare(b.name)).slice(0, 8);
-  const waiting = actions.filter((a) => a.status === 'pending_approval');
+  const waiting = (actions.data ?? []).filter((a) => a.status === 'pending_approval');
   const rel = f.release;
   return (
     <PageScope page="fleet" overlays={<><Presence>{v.dialog}</Presence><Presence>{v.alertsDialog}</Presence><ToastSlot toast={v.toast} /></>}>
@@ -75,7 +76,7 @@ export function FleetHue({ v, f, schools, actions }: { v: V; f: FleetSummary; sc
             <div className="flow" style={{ '--min': '320px', gap: 20 } as React.CSSProperties}>
                 <section className="card">
                   <div className="ch"><h2>{tr('console.fleet_hue.approvals')}</h2>{waiting.length > 0 && <span className="tag warn">{tr('console.fleet_hue.n_waiting', { n: waiting.length })}</span>}</div>
-                  {waiting.length ? waiting.slice(0, 3).map((a) => (
+                  {!actions.data ? <NotYet q={actions} rows={3} /> : waiting.length ? waiting.slice(0, 3).map((a) => (
                     <div key={a.id} className="row"><span className="av sm">{(a.schoolName ?? 'G')[0]}</span><span className="grow"><b>{a.summary}</b><small>{a.schoolName ?? tr('console.fleet_hue.every_school')} {tr('console.fleet_hue.asked_by')}{' '}{a.requestedBy}</small></span></div>
                   )) : <EmptyNote icon="approvals" title={tr('console.fleet_hue.nothing_waits_for_a_second')} body={tr('console.fleet_hue.a_change_that_needs_another')} />}
                   {waiting.length > 0 && <button className="btn ton" style={{ marginTop: 'auto' }} onClick={v.openApprovals}>{tr('console.fleet_hue.review', { n: waiting.length })}</button>}

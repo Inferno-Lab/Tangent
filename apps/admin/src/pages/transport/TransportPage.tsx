@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type ListItem, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TransportView, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError, ErrorLine } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -285,6 +285,7 @@ function PlaceFind({ placed, onPick }: { placed: boolean; onPick: (p: { lat: num
       {!chosen && (found.data?.length ?? 0) > 0 && (
         <div className="pks">{found.data!.map((p) => <button key={`${p.lat},${p.lng}`} type="button" className="pk" onClick={() => { onPick(p); setChosen(tr('admin.transport_page.placed_at', { label: p.label })); }}><span><b>{p.label}</b></span></button>)}</div>
       )}
+      {found.isError && !found.data && <ErrorLine>{(found.error as Error).message}</ErrorLine>}
       {!chosen && term.length >= 3 && found.data?.length === 0 && <EmptyNote icon="map" title={tr('admin.transport_page.nothing_found')} body={tr('admin.transport_page.try_the_street_address_or')} />}
     </div>
   );

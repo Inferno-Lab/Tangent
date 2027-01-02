@@ -50,7 +50,7 @@ export function MovingInPage() { const app = useApp();
       error={uploads.isError && !uploads.data ? { message: (uploads.error as Error).message, retry: () => void uploads.refetch() } : null}>
       <div className="stack" style={{ gap: 16 }}>
         {uploads.data?.length === 0 && batches.data?.length === 0 && <EmptyState scene="moving" onAction={() => document.querySelector<HTMLInputElement>('main input[type=file]')?.click()} onLink={template} />}
-        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={<span className="chip">{tr('admin.moving_in_page.n_sent', { n: uploads.data?.length ?? 0 })}</span>}>
+        <Card title={tr('admin.moving_in_page.send_us_your_files')} chip={uploads.data && <span className="chip">{tr('admin.moving_in_page.n_sent', { n: uploads.data.length })}</span>}>
           <p className="help" style={{ marginTop: 0 }}>{tr('admin.moving_in_page.excel_sheets_exports_from_your')}</p>
           <div className="stack">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -111,7 +111,7 @@ function PhotosFromZip() { const app = useApp();
   });
   const state = { waiting: tr('admin.moving_in_page.photos_waiting'), running: tr('admin.moving_in_page.photos_running'), done: tr('admin.moving_in_page.photos_done'), failed: tr('admin.moving_in_page.photos_failed') };
   return (
-    <Card title={tr('admin.moving_in_page.students_photos')} chip={<span className="chip">{(list.data ?? []).length}</span>}>
+    <Card title={tr('admin.moving_in_page.students_photos')} chip={list.data && <span className="chip">{list.data.length}</span>}>
       <p className="help" style={{ marginTop: 0 }}>{tr('admin.moving_in_page.photos_help')}</p>
       <FilePick accept=".zip,application/zip" onPick={(f) => send.mutate(f)} disabled={send.isPending}>{send.isPending ? tr('admin.moving_in_page.sending') : tr('admin.moving_in_page.choose_a_zip')}</FilePick>
       {err && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{err}</div>}

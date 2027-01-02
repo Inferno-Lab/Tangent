@@ -65,6 +65,7 @@ export function AttendancePage() { const app = useApp();
   const open = marks.some((m) => !fixed(m));
   const counts = { present: 0, late: 0, absent: 0, none: 0 };
   for (const m of marks) { const s = meaningOf(statusOf(m.studentId, m.status)); if (s === 'present' || s === 'half_day') counts.present++; else if (s === 'late') counts.late++; else if (s === 'absent' || s === 'leave') counts.absent++; else counts.none++; }
+  const n = (x: number) => (day.data ? x : '–');
   // “Late” shows only where the school marks it (or an older day still holds it).
   const late = usesMark(used, 'late') || counts.late > 0;
   // Marks filled in from approved leave are not saved yet, so they count as changes to save.
@@ -101,10 +102,10 @@ export function AttendancePage() { const app = useApp();
       ) : (
         <div className="hb" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="card deep" style={{ flexDirection: 'row', alignItems: 'center', gap: 40, flexWrap: 'wrap' }}>
-            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.present')}</span><span className="fig" style={{ fontSize: 44 }}>{counts.present}<small>{t('admin.attendance_page.of')}{' '}{marks.length}</small></span></div>
-            {late && <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.late')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--warn-d)' }}>{counts.late}</span></div>}
-            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.away')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--bad-d)' }}>{counts.absent}</span></div>
-            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.not_marked')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--on-deep)' }}>{counts.none}</span></div>
+            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.present')}</span><span className="fig" style={{ fontSize: 44 }}>{n(counts.present)}<small>{t('admin.attendance_page.of')}{' '}{n(marks.length)}</small></span></div>
+            {late && <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.late')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--warn-d)' }}>{n(counts.late)}</span></div>}
+            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.away')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--bad-d)' }}>{n(counts.absent)}</span></div>
+            <div className="vc" style={{ gap: 4 }}><span className="lbl">{t('admin.attendance_page.not_marked')}</span><span className="fig" style={{ fontSize: 44, color: 'var(--on-deep)' }}>{n(counts.none)}</span></div>
             <div className="vc grow" style={{ gap: 10, minWidth: 240 }}>
               <div className="bar" style={{ height: 14, borderRadius: 7 }} aria-hidden="true">
                 <i style={{ flex: counts.present, minWidth: 0, background: 'var(--bright)' }} /><i style={{ flex: counts.late, minWidth: 0, background: 'var(--warn-d)' }} />
@@ -112,7 +113,7 @@ export function AttendancePage() { const app = useApp();
               </div>
               <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--on-deep2)' }}>{!canMark ? (app.user.permissions.includes('attendance.mark') ? t('admin.attendance_page.class_teacher_takes_it', { name: cls?.classTeacherName ?? t('admin.attendance_page.the_class_teacher') }) : t('admin.attendance_page.you_can_look_at_attendance')) : changed ? t('admin.attendance_page.not_saved_yet', { changed }) : !open && marks.length ? t('admin.attendance_page.saved_ask_office') : day.data?.submitted ? t('admin.attendance_page.submitted_tap_a_letter_to') : counts.none ? t('admin.attendance_page.still_to_mark_before_you', { none: counts.none }) : t('admin.attendance_page.everyone_is_marked_save_to')}</span>
             </div>
-            {canMark && (open || !marks.length) && (
+            {canMark && day.data && (open || !marks.length) && (
               <div className="fx" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {marks.length > 0 && <button className="btn ond" onClick={() => setDraft(Object.fromEntries(marks.filter((m) => !fixed(m) && !m.onLeave && statusOf(m.studentId, m.status) !== 'present').map((m) => [m.studentId, 'present' as const])))}><Icon name="check" className="i" />{t('admin.attendance_page.mark_all_present')}</button>}
                 {changed > 0 && <button className="btn ond" onClick={() => setDraft({})}>{t('admin.attendance_page.discard')}</button>}
@@ -120,8 +121,8 @@ export function AttendancePage() { const app = useApp();
               </div>
             )}
           </section>
-          {day.isLoading && <Skeleton kind="table" rows={6} />}
-          {!day.isLoading && marks.length === 0 && <EmptyCard title={t('admin.attendance_page.class_3', { p0: cls?.name ?? '' })} chip={{ text: t('admin.attendance_page.0_students'), tone: 'v' }} icon="people" heading={t('admin.attendance_page.no_students_in_this_class')} body={t('admin.attendance_page.students_appear_here_once_they')} />}
+          {!day.data && <Skeleton kind="table" rows={6} />}
+          {day.data && marks.length === 0 && <EmptyCard title={t('admin.attendance_page.class_3', { p0: cls?.name ?? '' })} chip={{ text: t('admin.attendance_page.0_students'), tone: 'v' }} icon="people" heading={t('admin.attendance_page.no_students_in_this_class')} body={t('admin.attendance_page.students_appear_here_once_they')} />}
           {marks.length > 0 && (
             <div className="g" style={{ gridTemplateColumns: `repeat(auto-fill,minmax(min(${options.length > 3 ? 300 : 260}px,100%),1fr))`, gap: 8 }}>
               {marks.map((m) => { const s = statusOf(m.studentId, m.status);

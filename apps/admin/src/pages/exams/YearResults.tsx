@@ -36,7 +36,7 @@ export function YearResultsTab({ tabs }: { tabs: React.ReactNode }) { const app 
   const short = r?.students.filter((s) => s.short).length ?? 0;
   return (
     <Page title={t('admin.exams_page.exams')} sub={t('admin.year_results.sub')} tabs={tabs} toast={toast} loading={classes.isLoading || list.isLoading}
-      error={classes.isError && !classes.data ? { message: (classes.error as Error).message, retry: () => void classes.refetch() } : list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
+      error={classes.isError && !classes.data ? { message: (classes.error as Error).message, retry: () => void classes.refetch() } : list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       filters={<Select compact aria-label={t('admin.exams_page.class')} value={classId} onChange={setChosen} options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />}
       actions={r?.structured && <>
         {can('exams.write') && r.areas.length > 0 && !r.releasedAt && <button className="btn" onClick={() => setRating(true)}>{t('admin.year_results.rate_areas')}</button>}

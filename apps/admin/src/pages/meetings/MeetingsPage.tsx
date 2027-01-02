@@ -109,7 +109,7 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
         {canManage && <button className="btn" onClick={onEdit}>{t('admin.meetings.change')}</button>}
       </div>
       {register && <RegisterDialog meeting={m} onClose={() => setRegister(false)} onDone={(msg) => { setRegister(false); say(msg); }} />}
-      {!teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
+      {!q.data ? <NotYet q={q} rows={8} /> : !teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
         <div className="fx" style={{ gap: 18, fontSize: 13, color: 'var(--t2)', flexWrap: 'wrap' }}>
           {legend.map(([k, label]) => <span key={k} className="fx" style={{ gap: 8 }}><i className={`slot ${k}`} style={{ minHeight: 14, width: 22, padding: 0, borderRadius: 5 }} />{label}</span>)}
         </div>

@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { changeEntitlement, featureOn, featureTitle, type EntitlementChange } from '@tangent/config-engine';
 import type { SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, NumberField, SelectField, Switch, t, useUnsaved } from '@tangent/web-ui';
+import { DateField, Dialog, NumberField, SelectField, Switch, t, useUnsaved, NotYet } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -82,7 +82,7 @@ export function PlanTab({ d, say }: { d: SchoolDetail; say: Say }) {
       {app.can('billing.read') && <PriceCard d={d} say={say} />}
       <Card title={t('console.plan_tab.modules_and_features')} span="s12" chip={<span className="chip">{t('console.plan_tab.n_on_today', { n: e.active.length })}</span>}>
         <div className="help" style={{ marginTop: 0 }}>{t('console.plan_tab.a_module_outside_its_dates')}</div>
-        {list.filter((m) => m.state !== 'planned').map((m) => {
+        {!cat.data ? <NotYet q={cat} kind="form" rows={4} /> : list.filter((m) => m.state !== 'planned').map((m) => {
           const on = m.core || mods.has(m.key);
           return (
             <div key={m.key} style={{ padding: '16px 0', borderTop: '1px solid var(--line)' }}>

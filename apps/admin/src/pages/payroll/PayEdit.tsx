@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, itemName, schoolToday, tx, workPay, type PayHead, type PayRule, type StaffPay, type StaffRow } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, Field, FormError, NumberField, t, useShake } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, Field, FormError, NumberField, t, useShake, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem, useSetting } from '../../app/kit';
 
@@ -10,7 +10,7 @@ export function StaffPayDialog({ person, onClose, onDone }: { person: StaffRow; 
   const app = useApp();
   const q = useQuery({ queryKey: ['payroll-pay'], queryFn: () => app.api.payroll.pays() });
   const pay = q.data?.find((p) => p.userId === person.id);
-  if (q.isError) return <Dialog title={t('admin.payroll.pay_of', { name: person.name })} onClose={onClose} width={640}><EmptyNote icon="warning" title={t('admin.payroll.did_not_load')} body={(q.error as Error).message} /></Dialog>;
+  if (!q.data) return <Dialog title={t('admin.payroll.pay_of', { name: person.name })} onClose={onClose} width={640}><NotYet q={q} /></Dialog>;
   if (!pay) return null;
   return <PayEdit pay={pay} onClose={onClose} onDone={() => onDone(t('admin.payroll.pay_saved', { name: person.name }))} />;
 }

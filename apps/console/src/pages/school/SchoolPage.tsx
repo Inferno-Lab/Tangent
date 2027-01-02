@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { HttpError } from '@tangent/api-client';
 import { CURRICULA, SchoolDetailsPatch, STEP_LABELS, TAX_NUMBERS, auditLabel, fmtMoney, formatExample, initials, type ActionKey, type ProvisionRunRow, type SchoolDetail } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile, FormError, problem } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, AuditDetail, Field, NumberField, PageScope, PhoneField, Select, SelectField, useShake, useToast, EmptyNote, t as tr, busyFor, Skeleton, saveFile, FormError, problem, NotYet } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -107,7 +107,8 @@ export function SchoolPage() {
   const failedStep = failed >= 0 ? run!.steps[failed]! : null;
   const running = run?.status === 'running' || run?.status === 'queued';
   const plan = plans.data?.find((p) => p.key === d.plan);
-  const planName = plan?.name ?? d.plan;
+  // (its key only when the plan is gone, never for the moment before the plans come)
+  const planName = plans.data ? plan?.name ?? d.plan : '';
   const lim = d.entitlement.limits;
   const pct = (n: number, of: number) => (of ? Math.min(100, Math.round((n / of) * 100)) : 0);
   const smsPct = pct(d.usage.sms, lim.smsPerMonth);
@@ -138,7 +139,7 @@ export function SchoolPage() {
 
   const v = {
     ...chrome, tab, extra, toast, golive: tab === 'overview' && (d.status === 'live' || d.status === 'onboarding') ? <GoLive d={d} say={say} onDone={refresh} /> : null,
-    name: d.name, shortName: d.shortName, color: d.color, logoText: d.logoText, logoUrl: cfg.data?.logoUrl || null, subtitle: tr('console.school_page.cell_plan', { slug: d.slug, cell: d.cell, planName }),
+    name: d.name, shortName: d.shortName, color: d.color, logoText: d.logoText, logoUrl: cfg.data?.logoUrl || null, subtitle: planName ? tr('console.school_page.cell_plan', { slug: d.slug, cell: d.cell, planName }) : d.slug,
     fleetHref: url('/'), toFleet: (e: React.MouseEvent) => { e.preventDefault(); app.go('/'); },
     stChip, stText, canSupport: app.can('support.access') && d.status !== 'archived',
     openSupport: () => setDlg('support'),
@@ -161,7 +162,7 @@ export function SchoolPage() {
     log: lines.length ? lines.map((l) => ({ t: clock(l.at), m: l.text, c: l.level === 'error' ? 'bad' : l.level === 'info' ? 'ok' : '' })) : [{ t: '--:--:--', m: tr('console.school_page.ready_nothing_has_run_for'), c: '' }],
     canRetry: !!failedStep && !!run && !running && app.can('schools.write'), canSkip: !!failedStep?.optional && !running && app.can('schools.write'), failedNo: failed + 1, busy: retry.isPending || skip.isPending,
     retry: () => run && retry.mutate(run), skip: () => run && failedStep && skip.mutate({ run, step: failedStep.key }),
-    planName, invoiceLine: !app.can('billing.read') ? '' : last ? tr('console.school_page.last_invoice', { period: last.period, amount: fmtMoney(last.amount, last.currency), status: last.status }) : d.entitlement.trialUntil ? tr('console.school_page.free_until', { trialUntil: d.entitlement.trialUntil }) : tr('console.school_page.no_invoice_yet'),
+    planName, invoiceLine: !bills.data ? '' : last ? tr('console.school_page.last_invoice', { period: last.period, amount: fmtMoney(last.amount, last.currency), status: last.status }) : d.entitlement.trialUntil ? tr('console.school_page.free_until', { trialUntil: d.entitlement.trialUntil }) : tr('console.school_page.no_invoice_yet'),
     contactLine: tr('console.school_page.contact', { name: d.contact.name, phone: d.contact.phone }), canBilling: app.can('billing.read'), openBilling: () => app.go(`/billing?school=${d.id}`),
     planChip: stChip, planStatus: stText, yearly: plan ? tr('console.school_page.a_year_at_most', { amount: fmtMoney(lim.students * (d.contract.perStudentYear ?? plan.perStudentYear * (d.contract.rate ?? 1)), d.contract.currency || PRICE_CURRENCY) }) : '', limitStudents: count(lim.students),
     u1: pct(d.usage.students, lim.students), u2: pct(d.usage.storageGb, lim.storageGb), studentsText: tr('console.school_page.of', { count: count(d.usage.students), count1: count(lim.students) }), storageText: tr('console.school_page.of_gb', { p0: d.usage.storageGb.toFixed(1), storageGb: lim.storageGb }),
@@ -244,9 +245,9 @@ function Technical({ d, onAct, busy }: { d: SchoolDetail; onAct: (a: ActionKey, 
           </div>
         ))}
       </Card>
-      <Card title={tr('console.school_page.backups')} span="s12" chip={<span className="chip">{tr('console.school_page.n_kept', { n: (backups.data ?? []).length })}</span>}>
+      <Card title={tr('console.school_page.backups')} span="s12" chip={backups.data && <span className="chip">{tr('console.school_page.n_kept', { n: backups.data.length })}</span>}>
         <div className="help">{tr('console.school_page.the_whole_database_is_backed')}</div>
-        {(backups.data ?? []).map((b) => (
+        {!backups.data ? <NotYet q={backups} rows={3} /> : backups.data.map((b) => (
           <div key={b.id} className="kv"><span style={{ overflowWrap: 'anywhere' }}>{when(b.takenAt)} · {b.kind === 'daily' ? tr('console.school_page.daily') : tr('console.school_page.by', { takenBy: b.takenBy })}</span>
             <b style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="num">{Math.max(1, Math.round(b.bytes / 1024))} {tr('console.school_page.kb')}</span>{app.can('schools.write') && (restoring === b.id
                 ? <><button className="btn sm dng" disabled={busy} onClick={() => { onAct('backup.restore', { backupId: b.id }); setRestoring(null); }}>{tr('console.school_page.ask_to_restore')}</button><button className="btn sm" onClick={() => setRestoring(null)}>{tr('console.school_page.keep')}</button></>
@@ -292,7 +293,7 @@ function Audit({ id, say }: { id: string; say: (m: string, tone?: 'bad') => void
         <DateField compact label={tr('console.school_page.to')} value={f.to} onChange={set('to')} min={f.from || undefined} />
         <button className="btn" onClick={download}>{tr('console.school_page.export')}</button>
       </div>
-      {q.isLoading ? <Skeleton kind="rows" rows={4} style={{ margin: 20 }} />
+      {!q.data ? <NotYet q={q} rows={4} />
         : !rows.length ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon={pages.length || Object.values(f).some(Boolean) ? 'search' : 'audit'} title={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.nothing_matches') : tr('console.school_page.nothing_has_happened_yet')} body={pages.length || Object.values(f).some(Boolean) ? tr('console.school_page.clear_a_filter_to_see') : tr('console.school_page.every_change_made_from_the')} /></div>
           : <div className="lscroll" style={{ padding: '0 20px' }}>{rows.map((r) => <div key={r.id} className="audr"><span className="av" aria-hidden="true">{initials(r.actor)}</span><span style={{ minWidth: 0 }}><b>{auditLabel(r.action)}</b><AuditDetail actor={r.actor} detail={r.detail} /></span><time dateTime={r.at}>{when(r.at)}</time></div>)}</div>}
       <div className="tgrow" style={{ padding: '12px 20px 20px' }}>
@@ -325,7 +326,7 @@ function GoLive({ d, say, onDone }: { d: SchoolDetail; say: (m: string, tone?: '
   if (d.wentLiveAt) return <div className="card s12 rise"><div className="ch"><h2>{tr('console.school_page.live')}</h2><span className="chip g">{tr('console.school_page.since')}{' '}{when(d.wentLiveAt)}</span></div><div className="help">{tr('console.school_page.moving_in_is_over_the')}</div></div>;
   if (d.status !== 'live') return <div className="card s12 rise"><div className="ch"><h2>{tr('console.school_page.ready_to_go_live')}</h2><span className="chip v">{tr('console.school_page.after_set_up')}</span></div><div className="help">{tr('console.school_page.the_go_live_checklist_starts')}</div></div>;
   const v = q.data;
-  if (!v) return <Skeleton kind="rows" rows={3} />;
+  if (!v) return <NotYet q={q} rows={3} />;
   const open = v.readiness.filter((r) => !r.done);
   return (
     <div className="card s12 rise">

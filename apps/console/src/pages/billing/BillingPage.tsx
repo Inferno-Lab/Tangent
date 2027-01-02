@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, fmtMoney, schoolToday, type InvoiceRowC } from '@tangent/contracts';
-import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, Icon, t as tr, confirmFirst, printDoc, FormError, problem } from '@tangent/web-ui';
+import { AreaField, DateField, EmptyCard, Field, MonthField, NumberField, Select, useShake, EmptyState, EmptyNote, NotYet, Icon, t as tr, confirmFirst, printDoc, FormError, problem } from '@tangent/web-ui';
 import { PRICE_CURRENCY } from '@tangent/config-engine';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -59,7 +59,7 @@ export function BillingPage() { const app = useApp();
   const part = (s: InvoiceRowC['status']) => inMonth.filter((r) => r.status === s).length;
   const sent = usageFor(usage.data ?? [], slug);
   return (
-    <Page title={tr('console.billing_page.billing')} sub={tr('console.billing_page.one_invoice_per_live_school')} toast={toast} loading={inv.isLoading} error={inv.isError ? { message: (inv.error as Error).message, retry: () => void inv.refetch() } : null}
+    <Page title={tr('console.billing_page.billing')} sub={tr('console.billing_page.one_invoice_per_live_school')} toast={toast} loading={inv.isLoading} error={inv.isError && !inv.data ? { message: (inv.error as Error).message, retry: () => void inv.refetch() } : null}
       actions={canWrite ? (
         <span className="tgrow">
           <MonthField compact label={tr('console.billing_page.month')} value={period} onChange={setPeriod} />
@@ -114,13 +114,13 @@ export function BillingPage() { const app = useApp();
           </div>
 
           <section className="card">
-            <div className="ch" style={{ flexWrap: 'wrap' }}><h2>{tr('console.billing_page.messages_each_school_sent')}</h2><small>{tr('console.billing_page.messages_note', { month: sent.month ? monthName(sent.month) : '' })}</small></div>
-            {!sent.rows.length ? <EmptyNote icon="send" title={tr('console.billing_page.no_messages_sent_yet')} body={tr('console.billing_page.texts_whatsapp_and_email_each')} /> : (
+            <div className="ch" style={{ flexWrap: 'wrap' }}><h2>{tr('console.billing_page.messages_each_school_sent')}</h2>{sent.month && <small>{tr('console.billing_page.messages_note', { month: monthName(sent.month) })}</small>}</div>
+            {!usage.data ? <NotYet q={usage} rows={4} /> : !sent.rows.length ? <EmptyNote icon="send" title={tr('console.billing_page.no_messages_sent_yet')} body={tr('console.billing_page.texts_whatsapp_and_email_each')} /> : (
               <div className="tscroll"><div className="vc" style={{ '--mc': 'minmax(0,220px) minmax(0,1fr) 110px 90px', minWidth: 560 } as React.CSSProperties}>
                 <div className="mrow" style={{ minHeight: 28, border: 0, font: '600 12px/16px var(--fb)', color: 'var(--t3)' }}><span>{tr('console.billing_page.school')}</span><span>{tr('console.billing_page.texts_whatsapp_email')}</span><span className="r">{tr('console.billing_page.messages')}</span><span className="r">{tr('console.billing_page.cost')}</span></div>
                 {sent.rows.map((s) => (
                   <div key={s.slug} className="mrow">
-                    <b style={{ overflowWrap: 'anywhere' }}>{fleet.data?.find((x) => x.slug === s.slug)?.name ?? s.slug}</b>
+                    <b style={{ overflowWrap: 'anywhere' }}>{fleet.data && (fleet.data.find((x) => x.slug === s.slug)?.name ?? s.slug)}</b>
                     <span className="track" style={{ gap: 2 }} aria-label={tr('console.billing_page.by_channel', { sms: count(s.sms), whatsapp: count(s.whatsapp), email: count(s.email) })}>
                       {s.sms > 0 && <i style={{ width: `${(s.sms / sent.most) * 100}%` }}></i>}{s.whatsapp > 0 && <i style={{ width: `${(s.whatsapp / sent.most) * 100}%`, background: 'var(--ok)' }}></i>}{s.email > 0 && <i style={{ width: `${(s.email / sent.most) * 100}%`, background: 'var(--t3)' }}></i>}
                     </span>

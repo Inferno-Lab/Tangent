@@ -42,7 +42,7 @@ export function useApprovalList(view: ApprovalView, kind: ApprovalKind | undefin
   const overlay = declining && <Decline row={declining} busy={decide.isPending} onClose={() => setDeclining(null)} onDecline={(note) => decide.mutate({ row: declining, decision: 'reject', note })} />
     || own && <OwnRequest title={own.title} action={own.action || t('admin.approval_list.approve')} busy={decide.isPending} error={decide.error} onClose={() => { setOwn(null); decide.reset(); }} onSend={(password) => decide.mutate({ row: own, decision: 'approve', password })} />;
   if (list.isLoading) return { list: <Skeleton kind="rows" rows={4} />, overlay };
-  if (list.isError) return { overlay, list: <EmptyCard error title={t('admin.approval_list.approvals')} chip={{ text: t('admin.approval_list.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.approval_list.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.approval_list.try_again')}</button>} /> };
+  if (list.isError && !list.data) return { overlay, list: <EmptyCard error title={t('admin.approval_list.approvals')} chip={{ text: t('admin.approval_list.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.approval_list.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.approval_list.try_again')}</button>} /> };
   const rows = list.data ?? [];
   // Each view has its own scene: nothing waiting, nothing sent, nothing decided, no leave asked for.
   if (!rows.length && view === 'waiting') return { overlay, list: kind === 'leave'

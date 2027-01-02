@@ -21,10 +21,10 @@ export function StatusBoard() {
       <main className="fr" style={{ maxWidth: 820, margin: '0 auto', padding: '32px 32px 40px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         <header>
           <div className="lbl">{t('admin.status_board.tangent_status')}</div>
-          <h1 className="fd" style={{ margin: '6px 0 4px', font: '700 30px/1.1 var(--fd)', letterSpacing: '-.035em' }}>{s ? TEXT[s.state] : q.isError ? t('admin.status_board.we_could_not_check') : t('admin.status_board.checking')}</h1>
-          <p style={{ margin: 0, color: 'var(--ink3)', font: '600 14px var(--fb)' }}>{s ? t('admin.status_board.updated_this_page_refreshes_by', { fmtDate: fmtDate(s.updatedAt, 'time') }) : q.isError ? t('admin.status_board.try_again_in_a_minute') : ' '}</p>
+          <h1 className="fd" style={{ margin: '6px 0 4px', font: '700 30px/1.1 var(--fd)', letterSpacing: '-.035em' }}>{s ? TEXT[s.state] : q.error ? t('admin.status_board.we_could_not_check') : t('admin.status_board.checking')}</h1>
+          <p style={{ margin: 0, color: 'var(--ink3)', font: '600 14px var(--fb)' }}>{s ? t('admin.status_board.updated_this_page_refreshes_by', { fmtDate: fmtDate(s.updatedAt, 'time') }) : q.error ? t('admin.status_board.try_again_in_a_minute') : ' '}</p>
         </header>
-        {!s && !q.isError && <Skeleton kind="rows" rows={4} />}
+        {!s && !q.error && <Skeleton kind="rows" rows={4} />}
         {s && (
           <>
             <section className="card">

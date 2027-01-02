@@ -30,10 +30,11 @@ export function SyllabusPage() { const app = useApp();
   const classes = all.data ?? [];
   const classId = asked && classes.some((c) => c.id === asked) ? asked : classes[0]?.id ?? '';
   const [dialog, setDialog] = useState<'add' | 'copy' | null>(null);
+  const failed = [all, cover].find((q) => q.isError && !q.data);
   const canCopy = writes && classes.length > 1 && (cover.data ?? []).length > 0;
   return (
     <Page title={t('admin.syllabus.syllabus')} sub={t('admin.syllabus.sub')} toast={toast} tabs={tabs} loading={all.isLoading || cover.isLoading}
-      error={cover.isError && !cover.data ? { message: (cover.error as Error).message, retry: () => void cover.refetch() } : null}
+      error={failed ? { message: (failed.error as Error).message, retry: () => void failed.refetch() } : null}
       actions={writes && classId && tab !== 'tracker' ? <>{canCopy && <button className="btn" onClick={() => setDialog('copy')}>{t('admin.syllabus.copy')}</button>}<AddBtn onClick={() => setDialog('add')}>{t('admin.syllabus.add_topics')}</AddBtn></> : undefined}
       filters={tab !== 'tracker' && classes.length > 1 ? <Select compact aria-label={t('admin.syllabus.class')} value={classId} onChange={open} options={classes.map((c) => ({ value: c.id, label: c.name }))} /> : undefined}
       overlays={<>

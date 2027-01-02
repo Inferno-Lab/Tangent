@@ -249,6 +249,84 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);
   });
 
+  it('says a list is empty only once its data has come', () => {
+    // `q.data ?? []` is empty while it loads too, and when it failed: "No times yet" stood where a day full of times was coming, and
+    // "Nothing differs" where the comparison had not come at all. A page that waits with isLoading says what went wrong as well.
+    const early = allTsx.flatMap((f) => {
+      const list = new Map<string, string>(), made = new Map<string, string>(), waited = new Set<string>(), spun = new Set<string>(), failed = new Set<string>(), out: string[] = [];
+      const lines = read(f).split(/\r?\n/);
+      lines.forEach((l, i) => {
+        if (/^(export )?(default )?(async )?function \w|^(export )?const \w+ = (\(|memo)/.test(l)) for (const m of [list, made, waited, spun, failed]) m.clear();
+        const [, name, as] = /^\s*const \[?(\w+)[^=]*= (.*)$/.exec(l) ?? [];
+        if (name) made.set(name, as!);
+        for (const m of l.matchAll(/(\w+) = (?:useMemo\(\(\) => )?\(?(\w+)\.data\b/g)) list.set(m[1]!, m[2]!);
+        // …or what a function makes of it: `const sent = usageFor(usage.data ?? [])`
+        for (const m of l.matchAll(/const \[?(\w+)[^=]* = \w+\([^=;]*?\b(\w+)\.data \?\? (?:\[\]|\{\})/g)) list.set(m[1]!, m[2]!);
+        const of = name && !list.has(name) && [...list.keys()].find((k) => new RegExp(`\\b${k}\\b`).test(as!));
+        if (of) list.set(name, list.get(of)!);
+        // (a page that waits for the open tab's query waits for each it may be: `const q = tab === 'bill' ? bill : day`)
+        const mark = (into: Set<string>, at: RegExp) => { for (const m of l.matchAll(at)) for (const q of m.slice(1).join(' ').match(/\w+/g) ?? []) for (const w of [q, ...(made.get(q)?.match(/\w+/g) ?? [])]) into.add(w); };
+        mark(waited, /<NotYet q=\{([^}]*)|^\s*\{(\w+) && \($|!(\w+)\.data\b|\b(\w+)\.(?:data (?:\?[^?]|&&)|isSuccess)/g);
+        mark(spun, /loading=\{([^}]*)|\b(\w+)\.(?:isPending|isLoading|isFetched)/g);
+        mark(failed, /\b(\w+)\.(?:isError|error)\b/g);
+        const empty = /(?<![.\w])(\w+)(?:\??\.\w+)*?\??\.length(?: === 0)?(?: && [^?<]{1,60}?)? (?:\?|&&) ?\(?(?:<div[^>]*>)?<Empty(?:Note|State|Card)/.exec(l)?.[1];
+        const q = empty ? list.get(empty) : /!\((\w+)\.data \?\? \[\]\)\.length (?:\?|&&) ?\(?(?:<div[^>]*>)?<Empty/.exec(l)?.[1] ?? (/: <Empty/.test(l + (lines[i + 1] ?? '')) ? /\b(\w+)\.data\?\.(?:\w+\.)*length \?/.exec(l)?.[1] : undefined);
+        const unsure = (x?: string) => !!x && !waited.has(x) && !(spun.has(x) && failed.has(x));
+        if (unsure(q)) out.push(`${rel(f)}:${i + 1}  ${empty ?? q} ← ${q}`);
+        // …or the part it is handed to: that one cannot tell "none" from "not yet".
+        for (const m of l.matchAll(/ (\w+)=\{(?:\w+\.)?(\w+)\??\.data \?\? \[\]\}/g)) if (unsure(m[2])) out.push(`${rel(f)}:${i + 1}  ${m[1]}= ← ${m[2]}`);
+      });
+      return out;
+    });
+    expect(early, 'write !q.data ? <NotYet q={q} /> : !rows.length ? <EmptyNote … /> : …, or give the page its loading').toEqual([]);
+  });
+
+  it('never shows a 0 for a count that has not come', () => {
+    // "0 families", "of 0" and "0 sent" stood over lists that were still loading, or had failed, and read as the school's own figures.
+    const guesses = allTsx.flatMap((f) => {
+      const src = read(f), data = new Set([...src.matchAll(/const (\w+) = \w+\.data\b(?!\?)/g)].map((m) => m[1]!));
+      return [...src.matchAll(/(?:>\{|\bn: |\bcount: |\b(?:fmtNumber|fmtMoney|money)\()(?:\(\w+\.data \?\? \[\]\)\.length|(?:(\w+)\.data|(\w+))\?\.[\w.?]+ \?\? 0)/g)]
+        .filter((m) => !m[2] || data.has(m[2])).map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[0]}`);
+    });
+    expect(guesses, 'show the count only with its data: q.data && <span className="chip">{q.data.length}</span>, or a dash').toEqual([]);
+  });
+
+  it('keeps what a page shows when asking for it again fails', () => {
+    // Every query on screen is asked for again after any change, and on coming back to the tab. With the server restarting that fails, and
+    // a page that tested `isError` alone swapped all it showed, and what was being typed in it, for "That didn't load".
+    const drops = allTsx.flatMap((f) => {
+      const src = read(f), asked = new Set([...src.matchAll(/const (\w+) = useQuery\b/g)].map((m) => m[1]!));
+      return [...src.matchAll(/(?<!!)\b(\w+)\.isError\b(?! && !)/g)].filter((m) => asked.has(m[1]!)).map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[1]}`);
+    });
+    expect(drops, 'write q.isError && !q.data, or !q.data ? <NotYet q={q} /> : … for a list inside a page').toEqual([]);
+  });
+
+  it('says what went wrong where something was to load', () => {
+    // A query that failed has stopped loading: its skeleton shimmered for ever, or the page went on as if the answer were "none" (the fee
+    // dialog opened with no bills to tick, and the money would have been kept as an advance).
+    const hung = allTsx.flatMap((f) => {
+      let line = 1;
+      return read(f).split(/\n(?=(?:export )?(?:default )?(?:async )?function \w|(?:export )?const \w+ = (?:\(|memo))/).flatMap((part) => {
+        const from = line;
+        line += part.split('\n').length;
+        // (a form a family opens works without the school's name and logo: only `brand` may fail quietly)
+        return [...part.matchAll(/const (\w+) = useQuery\b/g)].filter(([, q]) => q !== 'brand').filter(([, q]) => {
+          const it = [`${q}\\.data`, ...[...part.matchAll(new RegExp(`\\b(\\w+) = ${q}\\.data;`, 'g'))].map((m) => m[1])].join('|');
+          return new RegExp(`\\b${q}\\.(isLoading|isPending)\\b|!(${it})\\b.*(<Skeleton|className="skc)|!\\(${q}\\.data\\?\\.\\w+ \\?\\? \\[\\]\\)\\.length`).test(part)
+            && !new RegExp(`\\b${q}\\.(isError|error)\\b|\\bq=\\{[^}]*\\b${q}\\b|\\[[^\\]]*\\b${q}\\b[^\\]]*\\]\\.find\\(\\(\\w+\\) => \\w+\\.isError`).test(part);
+        }).map((m) => `${rel(f)}:${from + part.slice(0, m.index).split('\n').length - 1}  ${m[1]}`);
+      });
+    });
+    expect(hung, 'write !q.data ? <NotYet q={q} /> : …, or give the page its error').toEqual([]);
+  });
+
+  it('keeps a place for what is loading, never the word “Loading…” in it', () => {
+    // A line of text in a list's place says nothing of what comes and jumps when it does; the skeleton stands where the rows will.
+    const words: Record<string, string> = Object.assign({}, ...['apps/admin', 'apps/console', 'packages/web-ui'].map((d) => JSON.parse(read(path.join(root, `${d}/src/i18n/en.json`)))));
+    const said = Object.entries(words).filter(([k, v]) => /^Loading\b/.test(v) && !hits(allTsx, new RegExp(`aria-label=\\{\\w+\\('${k.replaceAll('.', '\\.')}'\\)`)).length).map(([k]) => k);
+    expect(said, 'draw <NotYet q={q} /> (or a Skeleton) where the list will stand').toEqual([]);
+  });
+
   it('spins a button only while it works, never because the form is not filled in yet', () => {
     expect(hits(tsx, /<DialogActions/, (line) => /busy=\{[^}]*\|\| !/.test(line)), 'pass what is missing as ready={…}').toEqual([]);
   });

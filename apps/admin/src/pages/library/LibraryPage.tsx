@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COPY_CONDITIONS, listLabel, listOptions, type BookRow, type CopyRow, type ListItem, type LoanRow, type ReservationRow } from '@tangent/contracts';
-import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyCard, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyCard, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, SEARCH, StudentPick, dateLabel, problem, stamp, useSetting } from '../../app/kit';
@@ -116,7 +116,7 @@ export function LibraryPage() { const app = useApp();
             )}
           </Card>
         )}
-        {tab === 'loans' && lview === 'history' && <LoanHistory rows={past.data} loading={past.isLoading} error={past.isError ? (past.error as Error).message : ''} q={lq} />}
+        {tab === 'loans' && lview === 'history' && <LoanHistory past={past} q={lq} />}
         {tab === 'loans' && lview === 'out' && (!v.loans.length ? <EmptyCard title={tr('admin.library_page.out_now')} icon="library" heading={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /> : (
           <Card style={{ padding: 0 }}>
               <div className="tbl scroll-x"><div style={{ minWidth: 880 }} className="lscroll">
@@ -286,9 +286,8 @@ function CopiesDialog({ book, canWrite, onClose, onChanged }: { book: BookRow; c
   return (
     <Dialog title={tr('admin.library_page.copies_of', { title: book.title })} onClose={onClose} width={760}>
       {edit ? <CopyEdit copy={edit} onBack={() => setEdit(null)} onDone={(m) => { setEdit(null); void list.refetch(); onChanged(m); }} /> : <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copies_help')}</p>
-        {list.isError ? <EmptyNote icon="warning" title={tr('admin.library_page.copies_did_not_load')} body={(list.error as Error).message} />
-          : list.isLoading ? <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_copies')}</p>
+        <p>{tr('admin.library_page.copies_help')}</p>
+        {!list.data ? <NotYet q={list} />
           : !rows.length ? <EmptyNote icon="library" title={tr('admin.library_page.no_copies')} body={tr('admin.library_page.no_copies_body')} />
           : <div className="tbl scroll-x"><div style={{ minWidth: 640 }} className="lscroll">
             <div className="grd th" style={{ '--cols': COPY_COLS } as React.CSSProperties}><span>{tr('admin.library_page.accession')}</span><span>{tr('admin.library_page.condition')}</span><span>{tr('admin.library_page.where_it_is')}</span><span></span></div>
@@ -403,13 +402,12 @@ function CancelDialog({ title, onClose, onSend, busy }: { title: string; onClose
 }
 
 /** Every loan the library has made, newest first: who had which book, when it went out and came back, and any fine. */
-function LoanHistory({ rows, loading, error, q }: { rows?: LoanRow[]; loading: boolean; error: string; q: string }) {
+function LoanHistory({ past, q }: { past: { data?: LoanRow[]; error: Error | null; refetch: () => unknown }; q: string }) {
   const needle = q.trim().toLowerCase();
-  const list = (rows ?? []).filter((l) => !needle || `${l.title} ${l.student} ${l.className}`.toLowerCase().includes(needle));
+  const list = (past.data ?? []).filter((l) => !needle || `${l.title} ${l.student} ${l.className}`.toLowerCase().includes(needle));
   return (
     <Card style={{ padding: 0 }}>
-      {error ? <div style={{ padding: 20 }}><EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={error} /></div>
-        : loading && !rows ? <div style={{ padding: 20 }}><p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p></div>
+      {!past.data ? <NotYet q={past} />
         : !list.length ? <div style={{ padding: 20 }}>{needle
           ? <EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: q.trim() })} body={tr('admin.library_page.search_by_the_book_or')} />
           : <EmptyNote icon="library" title={tr('admin.library_page.no_loans_yet')} body={tr('admin.library_page.every_loan_shows_here')} />}</div>
@@ -444,9 +442,8 @@ function HistoryDialog({ book, onClose }: { book: BookRow; onClose: () => void }
   return (
     <Dialog title={tr('admin.library_page.history_of', { title: book.title })} onClose={onClose} width={720}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copies_out_now', { out: book.out, copies: book.copies })}</p>
-        {h.isError ? <EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={(h.error as Error).message} />
-          : h.isLoading ? <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p>
+        <p>{tr('admin.library_page.copies_out_now', { out: book.out, copies: book.copies })}</p>
+        {!h.data ? <NotYet q={h} />
           : !rows.length ? <EmptyNote icon="library" title={tr('admin.library_page.never_borrowed')} body={tr('admin.library_page.never_borrowed_body')} />
           : <div className="tbl scroll-x"><div style={{ minWidth: 560 }} className="lscroll"><LoanRows rows={rows} withTitle={false} /></div></div>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{tr('admin.library_page.close')}</button></div>

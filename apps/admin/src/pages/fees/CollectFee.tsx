@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { amountText, currencySymbol, fmtDate, fmtMoney, readAmount, roundMoney, schoolToday, type InvoiceRow, type StudentDetail } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, Field, SelectField, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, Field, SelectField, useShake, t, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { DialogActions as Actions, problem, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -64,7 +64,7 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
   };
   return (
     <Dialog title={t('admin.collect_fee.collect_a_fee_from', { name: student.name })} onClose={onClose} shake={shake.cls} width={600}>
-      {fam.isLoading ? <Skeleton kind="rows" rows={3} /> : (
+      {!fam.data ? <NotYet q={fam} rows={3} /> : (
         <form onSubmit={submit} noValidate className="stack">
           {bills.length === 0 ? <EmptyNote icon="fees" title={t('admin.collect_fee.nothing_is_due', { name: student.name })} body={advances ? t('admin.collect_fee.nothing_due_credit') : t('admin.collect_fee.nothing_due_body')} /> : (
             <div>

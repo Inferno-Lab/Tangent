@@ -31,7 +31,7 @@ export function SupportPage() {
   const people = [...new Set(all.map((r) => r.startedBy))];
   return (
     <Page title={t('console.support_page.support_sessions')} sub={t('console.support_page.read_only_looks_inside_schools')} toast={toast}
-      loading={sessions.isLoading} error={sessions.isError ? { message: (sessions.error as Error).message, retry: () => void sessions.refetch() } : null}>
+      loading={sessions.isLoading} error={sessions.isError && !sessions.data ? { message: (sessions.error as Error).message, retry: () => void sessions.refetch() } : null}>
       <Card title={t('console.support_page.sessions')} chip={<span className="chip">{rows.length}</span>}>
         {all.length > 0 && (
           <div className="tgrow" style={{ marginBottom: 8 }}>

@@ -36,7 +36,7 @@ export function useSetupSections(kinds: readonly string[], say: (text: string, t
   const { list, overlay, open } = useSetupEditor(say);
   const sections = list.data ?? [];
   if (list.isLoading) return { view: <Skeleton kind="rows" rows={4} />, overlay: null };
-  if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
+  if (list.isError && !list.data) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
       {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} years={sections.find((x) => x.kind === 'years')?.rows ?? []} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
@@ -85,7 +85,7 @@ function SectionCard({ section: s, years, canWrite, onOpen }: { section: SetupSe
     const v = r[c.key] ?? '';
     if (c.key === 'class_teacher') return teacherOf(r) ?? shown(c, v);
     if (c.key === 'to' && r.to === r.from) return '–';
-    if (c.key === 'head' && v) return heads.find((h) => h.value === v)?.label ?? v;
+    if (c.key === 'head' && v) return heads.find((h) => h.value === v)?.label ?? (heads.length ? v : '');
     if (c.list && v) return listLabel(settings[c.list] as ListItem[] | undefined, v, currentLanguage());
     if (s.kind === 'fee_structures' && c.key === 'grade' && !v) return t('admin.setup_sections.every_grade');
     if (s.kind === 'fee_structures' && c.key === 'fee_category' && !v) return t('admin.setup_sections.everyone');

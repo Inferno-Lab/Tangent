@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtDate, schoolToday, type HomeworkBreak, type HomeworkDetail, type HomeworkRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError, printDoc } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, FormError, printDoc, NotYet } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -224,7 +224,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
   const nothing = !dirty || save.isPending;
   return (
     <Dialog title={d ? d.title : t('admin.homework_page.homework')} tag={d ? { text: t('admin.homework_page.class_4', { subjectName: d.subjectName, className: d.className }), tone: 'v' } : undefined} onClose={onClose} width={720} shake={shake.cls}>
-      {!d ? <Skeleton kind="table" rows={5} /> : (
+      {!d ? <NotYet q={detail} kind="table" /> : (
         <>
           {d.description && <p style={{ margin: '0 0 6px', font: '400 14px/1.5 var(--fb)', color: 'var(--ink2)' }}>{d.description}</p>}
           <div className="tgrow" style={{ margin: '8px 0 12px' }}>

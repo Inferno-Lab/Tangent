@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listLabel, listOptions, type ListItem, type ThreadDetail, type ThreadRow } from '@tangent/contracts';
-import { Checkbox, Dialog, Field, FilePick, Segmented, Select, currentLanguage, useShake, EmptyState, EmptyNote, t as tr, Skeleton, FormError } from '@tangent/web-ui';
+import { Checkbox, Dialog, Field, FilePick, Segmented, Select, currentLanguage, useShake, EmptyState, EmptyNote, t as tr, FormError, NotYet, ErrorLine } from '@tangent/web-ui';
 import { uploadFile } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -108,7 +108,7 @@ function Conversation({ id, canWrite, onBack, onChanged }: { id: string; canWrit
     onError: (e) => { setErr(Object.values(problem(e))[0]!); shake.hit(); },
   });
   const patch = useMutation({ mutationFn: (b: { status?: 'open' | 'closed'; assignToMe?: boolean; assignTo?: string }) => app.api.messages.patch(id, b), onSuccess: (r, b) => { qc.setQueryData(['messages', id], r); onChanged(b.status === 'closed' ? tr('admin.messages_page.conversation_closed') : b.status === 'open' ? tr('admin.messages_page.conversation_reopened') : b.assignTo && b.assignTo !== app.user.id ? tr('admin.messages_page.handed_to', { assignedToName: r.assignedToName }) : tr('admin.messages_page.it_is_yours_now')); }, onError: (e) => setErr((e as Error).message) });
-  if (!t) return <Skeleton kind="rows" rows={6} style={{ margin: 16 }} />;
+  if (!t) return <NotYet q={q} rows={6} />;
   const send = () => { if (body.trim() || files.length) reply.mutate(); else { setErr(tr('admin.messages_page.write_a_reply_first')); shake.hit(); } };
   return (
     <div className="mcv">
@@ -180,7 +180,7 @@ function Start({ onClose, onDone }: { onClose: () => void; onDone: (t: ThreadDet
         ) : (
           <div className="fld">
             <Field label={tr('admin.messages_page.to_the_family_of')} value={q} onChange={(v) => { setQ(v); setErr({ ...err, studentId: '' }); }} error={err.studentId} placeholder={tr('admin.messages_page.type_a_student_s_name')} />
-            {found.data?.items.length ? <div className="pks">{found.data.items.map((s) => <button key={s.id} className="pk" onClick={() => setStu({ id: s.id, name: s.name, className: s.className })}><Avatar name={s.name} size={28} /><span><b>{s.name}</b><small>{tr('admin.messages_page.class_3')}{' '}{s.className} · {s.guardianName}</small></span></button>)}</div> : term.length >= 2 && found.data ? <EmptyNote icon="search" title={tr('admin.messages_page.no_student_found')} /> : null}
+            {found.data?.items.length ? <div className="pks">{found.data.items.map((s) => <button key={s.id} className="pk" onClick={() => setStu({ id: s.id, name: s.name, className: s.className })}><Avatar name={s.name} size={28} /><span><b>{s.name}</b><small>{tr('admin.messages_page.class_3')}{' '}{s.className} · {s.guardianName}</small></span></button>)}</div> : term.length >= 2 && found.data ? <EmptyNote icon="search" title={tr('admin.messages_page.no_student_found')} /> : found.error ? <ErrorLine>{(found.error as Error).message}</ErrorLine> : null}
           </div>
         )}
         <Field placeholder={tr('admin.messages_page.subject_example')} label={tr('admin.messages_page.subject')} value={subject} onChange={(v) => { setSubject(v); setErr({ ...err, subject: '' }); }} error={err.subject} maxLength={100} />

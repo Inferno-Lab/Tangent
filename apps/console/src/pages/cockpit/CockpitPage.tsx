@@ -48,9 +48,9 @@ export function CockpitPage() {
   );
 }
 
-function Loading({ q }: { q: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown } }) {
+function Loading({ q }: { q: { isLoading: boolean; error: unknown; refetch: () => unknown } }) {
   if (q.isLoading) return <Skeleton kind="rows" rows={5} />;
-  if (q.isError) return <EmptyCard error title={t('console.cockpit_page.cockpit')} chip={{ text: t('console.cockpit_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('console.cockpit_page.that_didn_t_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('console.cockpit_page.try_again')}</button>} />;
+  if (q.error) return <EmptyCard error title={t('console.cockpit_page.cockpit')} chip={{ text: t('console.cockpit_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('console.cockpit_page.that_didn_t_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('console.cockpit_page.try_again')}</button>} />;
   return null;
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolToday, type ObservationRow, type ProgressChild, type ProgressPage as PageData, type Permission } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, busyFor, confirmFirst, t, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, busyFor, confirmFirst, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, Attach, dateLabel, openPdf, stamp } from '../../app/kit';
 import { Card, Page, useToast } from '../../app/Page';
@@ -85,7 +85,7 @@ function CardDialog({ child, termId, onClose }: { child: ProgressChild; termId: 
   const part = (title: string, rows: { k: string; v: string }[]) => rows.length > 0 && <div><div className="lbl">{title}</div>{rows.map((r) => <div key={r.k} className="kv"><span>{r.k}</span><b>{r.v}</b></div>)}</div>;
   return (
     <Dialog title={child.name} tag={c ? { text: `${c.className} · ${c.term}`, tone: 'v' } : undefined} width={620} onClose={onClose}>
-      {q.isError ? <EmptyNote icon="warning" title={t('admin.progress.card_did_not_load')} body={q.error.message} /> : !c ? <div className="skc" style={{ height: 240, borderRadius: 12 }} /> : <div className="stack">
+      {!c ? <NotYet q={q} /> : <div className="stack">
         {part(t('admin.progress.about'), [...(c.attendance ? [{ k: t('admin.progress.attendance'), v: t('admin.progress.days_of', { n: c.attendance.present, of: c.attendance.days }) }] : []), ...c.measures.map((m) => ({ k: m.name, v: m.value }))])}
         {c.groups.map((g) => <div key={g.name}>{part(g.name || t('admin.progress.skills'), g.skills.map((s) => ({ k: s.name, v: s.level })))}</div>)}
         {part(t('admin.progress.notes'), c.observations.map((o) => ({ k: dateLabel(o.on), v: o.text })))}

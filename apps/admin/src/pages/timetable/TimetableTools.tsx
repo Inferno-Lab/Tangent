@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { SlotRow, TimetableGenerated, WeekOf } from '@tangent/contracts';
-import { Dialog, Field, gradeLabel, Segmented, SelectField, useShake, t, Skeleton, printDoc, FormError, confirmFirst } from '@tangent/web-ui';
+import { Dialog, Field, gradeLabel, Segmented, SelectField, useShake, t, printDoc, FormError, confirmFirst, NotYet } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { problem, useGrades, useTaughtSubjects } from '../../app/kit';
@@ -185,7 +185,7 @@ export function WeekDialog({ days: shown, onClose }: { days: { day: number; name
           </div>
           {w && <button className="btn sm" onClick={print}>{t('admin.timetable_tools.print')}</button>}
         </div>
-        {week.isLoading && pick && <Skeleton kind="table" rows={5} />}
+        {pick && !w && <NotYet q={week} kind="table" />}
         {w && (
           <div className="scroll-x">
             <div style={{ display: 'grid', gridTemplateColumns: `90px repeat(${days.length}, minmax(110px,1fr))`, gap: 4, minWidth: 90 + days.length * 114 }}>

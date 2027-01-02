@@ -74,7 +74,7 @@ export function ApplyRoute() {
     </div>
   );
   if (info.isLoading || brand.isLoading) return frame(<Skeleton kind="form" rows={6} />);
-  if (info.isError || !info.data) return frame(<EmptyCard error title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.apply.this_page_did_not_load')} body={messageOf(info.error)} actions={<button className="btn pri" onClick={() => void info.refetch()}>{t('admin.apply.try_again')}</button>} />);
+  if (!info.data) return frame(<EmptyCard error title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.apply.this_page_did_not_load')} body={messageOf(info.error)} actions={<button className="btn pri" onClick={() => void info.refetch()}>{t('admin.apply.try_again')}</button>} />);
   if (!info.data.open) {
     const reach = [b?.phone, b?.email].filter(Boolean).join(' · ');
     return frame(<EmptyCard title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.closed'), tone: 'a' }} icon="calendar" heading={t('admin.apply.not_taking_applications_online')} body={reach ? t('admin.apply.contact_the_office', { reach }) : t('admin.apply.contact_the_school')} />);

@@ -379,7 +379,7 @@ function Roll({ say }: { say: Say }) { const app = useApp();
       {r && <small className="help" style={{ margin: 0, alignSelf: 'center' }}>{t('admin.visitors.as_of', { time: time(r.at) })}</small>}
     </div>
     {/* One card with three columns: their headings and notes sit on one line whatever each list holds. */}
-    {r && <section className="card rise" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 24, alignItems: 'start' }}>
+    {!r ? <section className="card"><NotYet q={q} /></section> : <section className="card rise" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 24, alignItems: 'start' }}>
       {[
         { title: t('admin.visitors.students_n', { n: r.students.length }), note: r.marked.students ? t('admin.visitors.from_todays_marks') : t('admin.visitors.not_marked_everyone_expected'), items: r.students.map((s) => [s.name, s.className]) },
         { title: t('admin.visitors.staff_n', { n: r.staff.length }), note: r.marked.staff ? t('admin.visitors.from_check_ins') : t('admin.visitors.not_marked_everyone_expected'), items: r.staff.map((s) => [s.name, '']) },

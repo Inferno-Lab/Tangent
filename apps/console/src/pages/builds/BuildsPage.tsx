@@ -24,7 +24,7 @@ export function BuildsPage() {
   const rows = all.filter((b) => (!school || b.schoolId === school) && (!status || b.status === status));
   const open = (id: string) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); app.go(`/schools/${id}/technical`); };
   return (
-    <Page title={t('console.builds_page.mobile_builds')} sub={t('console.builds_page.each_school_gets_its_own')} toast={toast} loading={builds.isLoading} error={builds.isError ? { message: (builds.error as Error).message, retry: () => void builds.refetch() } : null}>
+    <Page title={t('console.builds_page.mobile_builds')} sub={t('console.builds_page.each_school_gets_its_own')} toast={toast} loading={builds.isLoading} error={builds.isError && !builds.data ? { message: (builds.error as Error).message, retry: () => void builds.refetch() } : null}>
       {all.length === 0 ? (
         <div><EmptyState scene="builds" label={t('console.builds_page.choose_a_school')} onAction={() => app.go('/schools')} /></div>
       ) : (
@@ -73,7 +73,7 @@ function BuildSettings({ say }: { say: (m: string, tone?: 'ok' | 'bad') => void 
   return (
     <Card title={t('console.builds_page.build_settings')}>
       <Field placeholder={t('console.builds_page.app_id_prefix_example')} label={t('console.builds_page.app_id_prefix')} value={prefix} onChange={setPrefix} disabled={!can} error={prefix && !ok ? t('console.builds_page.like_com_yourcompany_lowercase_words') : undefined}
-        hint={t('console.builds_page.a_school_s_app_id', { p0: prefix.trim().replace(/\.?$/, '.') })} />
+        hint={policy.data && t('console.builds_page.a_school_s_app_id', { p0: prefix.trim().replace(/\.?$/, '.') })} />
       {can && <button className="btn pri" style={{ marginTop: 12 }} disabled={!ok || prefix.trim() === policy.data?.naming.bundlePrefix || save.isPending} onClick={() => save.mutate()}>{t('console.builds_page.save')}</button>}
     </Card>
   );

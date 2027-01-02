@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtNumber, itemName, schoolToday, tx, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
@@ -160,7 +160,7 @@ export function NoticesPage() {
                     <div className="ch"><h2>{t('admin.notices_page.opened_by_class')}</h2><small>{t('admin.notices_page.families')}</small></div>
                     {n.status !== 'published' ? <EmptyNote icon="send" title={t('admin.notices_page.not_sent_yet')} body={t('admin.notices_page.by_class_after')} />
                       : n.audience === 'staff' || n.audience === 'students' ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} />
-                      : byClass.isLoading ? <Skeleton kind="rows" rows={4} />
+                      : !byClass.data ? <NotYet q={byClass} rows={4} />
                       : !classes.length ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} /> : <>
                         <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': `max(52px, ${Math.min(14, Math.max(...classRows.map((c) => c.className.length)))}ch) minmax(0,1fr) 44px` } as CSSProperties}>
                           {classRows.map((c) => { const p = pct(c.read, c.families); return <div key={c.classId} className="mrow"><b>{c.className}</b><span className="track"><i style={{ width: `${p}%`, ...(p < 30 ? { background: 'var(--warn)' } : {}) }}></i></span><span className="r num">{p}%</span></div>; })}
@@ -314,10 +314,10 @@ function NotAcked({ n, onClose, say }: { n: NoticeRow; onClose: () => void; say:
   const q = useQuery({ queryKey: ['notice-acks', n.id], queryFn: () => app.api.notices.notAcknowledged(n.id) });
   const remind = useMutation({ mutationFn: () => app.api.notices.remind(n.id), onSuccess: (r) => { onClose(); say(t('admin.notices_page.reminded_n', { n: r.sent })); }, onError: (e) => say((e as Error).message, 'bad') });
   return (
-    <Dialog title={t('admin.notices_page.who_has_not_acknowledged')} tag={{ text: t('admin.notices_page.people', { length: (q.data ?? []).length }), tone: 'a' }} onClose={onClose} width={480}>
+    <Dialog title={t('admin.notices_page.who_has_not_acknowledged')} tag={q.data && { text: t('admin.notices_page.people', { length: q.data.length }), tone: 'a' }} onClose={onClose} width={480}>
       <div className="help" style={{ marginTop: 0 }}>{n.title}</div>
       <div style={{ maxHeight: 360, overflow: 'auto' }}>
-        {q.isLoading ? <div className="help">{t('admin.notices_page.loading')}</div> : (q.data ?? []).map((p) => <div key={p.id} className="kv">{p.name}<b className="num">{p.phone ?? '–'}</b></div>)}
+        {!q.data ? <NotYet q={q} /> : q.data.map((p) => <div key={p.id} className="kv">{p.name}<b className="num">{p.phone ?? '–'}</b></div>)}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{t('admin.notices_page.close')}</button>

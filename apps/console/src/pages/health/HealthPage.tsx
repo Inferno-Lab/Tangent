@@ -32,7 +32,7 @@ export function HealthPage() { const app = useApp();
   const errs = errors.data ?? [];
   const tech = (id: string) => `/schools/${id}/technical`;
   return (
-    <Page title={tr('console.health_page.health')} sub={tr('console.health_page.each_school_s_api_answers')} toast={toast} loading={schools.isLoading} error={schools.isError ? { message: (schools.error as Error).message, retry: () => void schools.refetch() } : null}
+    <Page title={tr('console.health_page.health')} sub={tr('console.health_page.each_school_s_api_answers')} toast={toast} loading={schools.isLoading} error={schools.isError && !schools.data ? { message: (schools.error as Error).message, retry: () => void schools.refetch() } : null}
       actions={<button className="btn pri" onClick={() => probe.mutate()} disabled={probe.isPending}><Icon name="refresh" />{probe.isPending ? tr('console.health_page.checking') : tr('console.health_page.check_every_school_now')}</button>}>
       {inc && (
         <div className={`inc ${inc.state === 'resolved' ? 'ok' : ''} rise`} role="status" style={{ padding: 20, borderRadius: 24, background: inc.state === 'resolved' ? 'var(--ok-s)' : 'var(--deep)', color: inc.state === 'resolved' ? 'var(--ok-i)' : 'var(--on-deep)' }}>
@@ -102,8 +102,7 @@ export function HealthPage() { const app = useApp();
                 <span className="sp"></span>
                 <Segmented label={tr('console.health_page.range')} value={days} onChange={setDays} options={[{ value: '1', label: tr('console.health_page.day') }, { value: '7', label: tr('console.health_page.week') }, { value: '30', label: tr('console.health_page.month') }]} />
               </div>
-              {errors.isError ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="alert" title={tr('console.health_page.could_not_load')} body={(errors.error as Error).message} /></div>
-                : !errs.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="checkCircle" title={tr('console.health_page.no_errors', { which: handled ? 'all' : 'unhandled' })} body={tr('console.health_page.nothing_has_gone_wrong_in')} /></div> : (
+              {!errors.data ? <NotYet q={errors} rows={8} /> : !errs.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="checkCircle" title={tr('console.health_page.no_errors', { which: handled ? 'all' : 'unhandled' })} body={tr('console.health_page.nothing_has_gone_wrong_in')} /></div> : (
                   <div style={{ '--cols': 'minmax(0,1fr) 88px' } as React.CSSProperties} className={errs.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
                     {errs.map((e) => (
                       <Fragment key={e.fingerprint}>

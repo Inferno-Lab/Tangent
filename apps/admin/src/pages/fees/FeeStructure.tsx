@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { STARTER_FEE_HEADS, feeHeadStem, tx, fmtMoney, fmtNumber, type FeeHead, type LateRule } from '@tangent/contracts';
-import { Checkbox, Field, useToast, t, Skeleton, currentLanguage } from '@tangent/web-ui';
+import { Checkbox, Field, useToast, t, currentLanguage, NotYet } from '@tangent/web-ui';
 import { maySetUp } from '@tangent/config-engine';
 import { useApp } from '../../app/context';
 import { Ico, problem, useSetting } from '../../app/kit';
@@ -44,7 +44,8 @@ function Heads({ say }: { say: (text: string, tone?: 'bad') => void }) { const a
   const changed = JSON.stringify(draft) !== JSON.stringify((q.data ?? []).map((x) => ({ key: x.key, name: x.name, concession: x.concession, refundable: x.refundable })));
   const set = (i: number, p: Partial<Draft>) => setDraft(draft.map((d, j) => (j === i ? { ...d, ...p } : d)));
   const move = (i: number, by: -1 | 1) => { const n = [...draft]; const j = i + by; [n[i], n[j]] = [n[j]!, n[i]!]; setDraft(n); };
-  if (q.isLoading) return <Skeleton kind="table" rows={4} />;
+  // The rows are filled in just after the heads come (a school's last head cannot be removed, so none yet means that).
+  if (!q.data || (q.data.length > 0 && !draft.length)) return <Card title={t('admin.fee_structure.fee_heads')}><NotYet q={q} kind="table" rows={4} /></Card>;
   return (
     <Card title={t('admin.fee_structure.fee_heads')} chip={<span className="chip">{draft.length}</span>}>
       <p className="help" style={{ margin: '0 0 12px' }}>{may

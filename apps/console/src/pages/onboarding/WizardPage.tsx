@@ -311,7 +311,7 @@ export function WizardPage() {
           ))}
         </div>
       );
-      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
+      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError && !review.data ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
         given={type && <SetByType type={type} mods={mods} country={str(data.basics.country)} curriculum={str(data.basics.board)} changed={data.settings} onChange={(settings) => setData((d) => ({ ...d, settings }))} />} />;
     }
   })();
@@ -319,7 +319,8 @@ export function WizardPage() {
   const last = step === STEPS.length - 1;
   const problems = review.data?.problems ?? [];
   return (
-    <Page title={tr('console.wizard_page.onboard_a_school')} sub={tr('console.wizard_page.short_steps_nothing_is_created', { length: STEPS.length, p1: savedAt ? tr('console.wizard_page.draft_saved') : '' })} toast={toast} back={{ label: tr('console.wizard_page.onboarding'), to: '/onboarding', go: app.go }} loading={!loaded}>
+    <Page title={tr('console.wizard_page.onboard_a_school')} sub={tr('console.wizard_page.short_steps_nothing_is_created', { length: STEPS.length, p1: savedAt ? tr('console.wizard_page.draft_saved') : '' })} toast={toast} back={{ label: tr('console.wizard_page.onboarding'), to: '/onboarding', go: app.go }} loading={!loaded && !saved.isError}
+      error={saved.isError && !saved.data ? { message: (saved.error as Error).message, retry: () => void saved.refetch() } : null}>
       <div className="wiz">
         <nav className="wst" aria-label={tr('console.wizard_page.steps')}>
           {STEPS.map((s, i) => (

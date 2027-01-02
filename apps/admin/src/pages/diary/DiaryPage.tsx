@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_DIARY_KINDS, addDays, fmtDate, listOptions, schoolToday, usesMark, type AttendanceMarkDef, type DiaryInput, type DiaryPages, type DiaryRow, type ListItem } from '@tangent/contracts';
 import { uploadFile } from '@tangent/api-client';
-import { DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError, printDoc } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyNote, NotYet, EmptyState, Icon, Select, SelectField, useShake, t, busyFor, confirmFirst, FormError, printDoc } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -158,7 +158,7 @@ function AcksDialog({ entry, onClose }: { entry: DiaryRow; onClose: () => void }
   const rows = q.data ?? [];
   return (
     <Dialog title={t('admin.diary.who_acknowledged')} tag={{ text: `${entry.className} · ${dateLabel(entry.date)}`, tone: 'v' }} onClose={onClose} width={520}>
-      {!rows.length ? <EmptyNote icon="students" title={t('admin.diary.no_students')} /> : (
+      {!q.data ? <NotYet q={q} /> : !rows.length ? <EmptyNote icon="students" title={t('admin.diary.no_students')} /> : (
         <div className="stack" style={{ gap: 0 }}>
           {rows.map((r) => (
             <div key={r.studentId} className="rw" style={{ display: 'flex', justifyContent: 'space-between', height: 'auto', minHeight: 40, padding: '6px 0' }}>

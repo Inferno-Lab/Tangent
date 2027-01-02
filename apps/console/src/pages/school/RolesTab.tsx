@@ -65,7 +65,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   const [shownPeople, morePeople] = useMore(people);
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
-  if (q.isError || !q.data) return <EmptyCard error title={tr('console.roles_tab.roles')} chip={{ text: tr('console.roles_tab.couldn_t_load'), tone: 'c' }} icon="lock" heading={tr('console.roles_tab.roles_didn_t_load')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.roles_tab.try_again')}</button>} />;
+  if (!q.data) return <EmptyCard error title={tr('console.roles_tab.roles')} chip={{ text: tr('console.roles_tab.couldn_t_load'), tone: 'c' }} icon="lock" heading={tr('console.roles_tab.roles_didn_t_load')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.roles_tab.try_again')}</button>} />;
   const readOnly = !can;
   // The role the school was set up with is changed like any other, but always keeps the keys to the school.
   const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);

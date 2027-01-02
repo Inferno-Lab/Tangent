@@ -62,7 +62,7 @@ function Day({ canManage, say }: { canManage: boolean; say: Say }) { const app =
       {[
         { label: t('admin.staff_time.checked_in'), value: counts.in, tone: 'g' }, { label: t('admin.staff_time.late'), value: counts.late, tone: 'a' },
         { label: t('admin.staff_time.on_leave'), value: counts.away, tone: 'v' }, { label: t('admin.staff_time.not_marked'), value: counts.none, tone: counts.none ? 'c' : 'i' },
-      ].map((x, i) => <div key={x.label} className={`tile t-${x.tone} s3 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}><span className="lbl">{x.label}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{x.value}</div></div>)}
+      ].map((x, i) => <div key={x.label} className={`tile t-${x.tone} s3 rise`} style={{ '--d': `${i * 0.05}s` } as React.CSSProperties}><span className="lbl">{x.label}</span><div className="fd" style={{ fontSize: 30, letterSpacing: '-.04em', marginTop: 8 }}>{q.data ? x.value : '–'}</div></div>)}
     </section>
     <Card style={{ padding: 0 }} title={dateLabel(day)} chip={<div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <DateField compact label={t('admin.staff_time.day')} value={day} max={schoolToday()} onChange={(v) => v && setDay(v)} />
@@ -282,5 +282,5 @@ function CoverLesson({ lesson, day, person, busy, error, onPick }: { lesson: Les
     // Only colleagues free then (and whoever already covers it): the server refuses anyone busy.
     ...(free.data ?? []).filter((x) => x.id !== person.userId && (x.free || x.id === lesson.coverId)).map((x) => ({ value: x.id, label: x.name })),
   ];
-  return <SelectField label={t('admin.staff_time.cover_who', { lesson: label })} value={lesson.coverId ?? person.userId} error={error} disabled={busy || free.isLoading} onChange={(v) => { if (v && v !== (lesson.coverId ?? person.userId)) onPick(v); }} options={options} />;
+  return <SelectField label={t('admin.staff_time.cover_who', { lesson: label })} value={lesson.coverId ?? person.userId} error={error || (free.isError && !free.data ? (free.error as Error).message : undefined)} disabled={busy || free.isLoading} onChange={(v) => { if (v && v !== (lesson.coverId ?? person.userId)) onPick(v); }} options={options} />;
 }

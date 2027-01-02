@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CellRow } from '@tangent/api-client';
 import { DEPLOY_TARGET_LABELS, type SchoolRow } from '@tangent/contracts';
-import { Dialog, Field, NumberField, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, tintFor, FormError, problem } from '@tangent/web-ui';
+import { Dialog, Field, NotYet, NumberField, SelectField, Switch, useShake, Icon, EmptyState, EmptyNote, t as tr, tintFor, FormError, problem } from '@tangent/web-ui';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -37,7 +37,7 @@ export function CellsPage() {
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => ['cells', 'schools', 'fleet', 'actions'].includes(String(q.queryKey[0])) });
   return (
     <Page title={tr('console.cells_page.cells')} sub={tr('console.cells_page.where_schools_run_each_cell')} toast={toast} loading={cells.isLoading}
-      error={cells.isError ? { message: (cells.error as Error).message, retry: () => void cells.refetch() } : null}
+      error={cells.isError && !cells.data ? { message: (cells.error as Error).message, retry: () => void cells.refetch() } : null}
       actions={canCells ? <button className="btn pri" onClick={() => setDlg({ kind: 'add' })}><Icon name="plus" />{tr('console.cells_page.add_a_cell')}</button> : undefined}
       overlays={<>
         {dlg?.kind === 'add' && <AddCell onClose={() => setDlg(null)} onDone={(m) => { setDlg(null); refresh(); say(m); }} />}
@@ -104,7 +104,7 @@ export function CellsPage() {
                     <div className="bar"><i style={{ width: `${full}%`, ...(!c.accepting ? { background: 'var(--t3)' } : full > 80 ? { background: 'var(--warn)' } : {}) }}></i></div>
                   </div>
                   <div className="lbl" style={{ marginTop: 4 }}>{tr('console.cells_page.schools_here')}</div>
-                  {here.length === 0 ? <EmptyNote icon="cells" title={tr('console.cells_page.no_schools_here_yet')} body={tr('console.cells_page.schools_placed_in_this_cell')} /> : (
+                  {!schools.data ? <NotYet q={schools} rows={3} /> : !here.length ? <EmptyNote icon="cells" title={tr('console.cells_page.no_schools_here_yet')} body={tr('console.cells_page.schools_placed_in_this_cell')} /> : (
                     <div className={`vc ${shown.length > 25 ? 'lscroll' : ''}`} data-even-scroll="">
                       {shown.map((s) => {
                         const st = statusOf(s);
@@ -161,7 +161,7 @@ function AddCell({ onClose, onDone }: { onClose: () => void; onDone: (m: string)
         <div className="two"><Field label={tr('console.cells_page.region')} value={f.region} onChange={set('region')} error={err.region} placeholder={tr('console.cells_page.frankfurt')} /><NumberField label={tr('console.cells_page.most_schools')} min={1} value={f.maxSchools} onChange={set('maxSchools')} error={err.maxSchools} /></div>
         <SelectField label={target === 'aws-cell' ? tr('console.cells_page.where_its_schools_databases_are') : tr('console.cells_page.where_its_schools_databases_are_2')} value={f.connectionId} onChange={set('connectionId')} error={err.connectionId}
           options={[{ value: '', label: target === 'aws-cell' ? tr('console.cells_page.choose_a_school_databases_connection') : tr('console.cells_page.the_registry_s_own_server') }, ...dbs.map((c) => ({ value: c.id, label: c.name }))]} />
-        {!dbs.length && <EmptyNote icon="cells" title={tr('console.cells_page.no_database_servers_yet')} body={tr('console.cells_page.add_a_postgresql_server_or')} />}
+        {view.error ? <NotYet q={view} /> : view.data && !dbs.length && <EmptyNote icon="cells" title={tr('console.cells_page.no_database_servers_yet')} body={tr('console.cells_page.add_a_postgresql_server_or')} />}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>

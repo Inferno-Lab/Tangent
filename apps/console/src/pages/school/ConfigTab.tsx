@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APP_CATALOG, APP_ROLES, APP_ROLE_LABELS, MODULES } from '@tangent/config-engine';
 import { COUNTRY_PACKS, CURRICULA, DEFAULT_SCHOOL_TYPE, curriculaFor, packVersion, tx, DEFAULT_BRAND, SETTING_GROUPS, SETTINGS_META, SchoolSettingsSchema, TIGHTEN, settingOwner, type SchoolConfig, type SchoolImage, type SettingKey, type SplashGround, hueContrast, hueOf, hueTokens } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useFileUrl, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyCard, ErrorLine, Field, Select, SelectField, SettingChanges, SettingRow, useFileUrl, useShake, Icon, EmptyNote, t as tr, useUnsaved, Skeleton, useStartsAtTop, confirmFirst, FormError, problem, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago } from '../../app/format';
 import { useSchoolTypes } from '../blueprints/SchoolTypes';
@@ -78,7 +78,7 @@ export function ConfigTab({ schoolId, say }: { schoolId: string; say: Say }) { c
 
   useUnsaved(changed.length > 0, false, changed.map((k) => (k in SETTINGS_META ? SETTINGS_META[k as keyof typeof SETTINGS_META].label : k)));
   if (q.isLoading) return <Skeleton kind="form" rows={6} />;
-  if (q.isError || !cfg) return <EmptyCard error title={tr('console.config_tab.configuration')} chip={{ text: tr('console.config_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.config_tab.the_school_s_configuration_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.config_tab.try_again')}</button>} />;
+  if (!cfg) return <EmptyCard error title={tr('console.config_tab.configuration')} chip={{ text: tr('console.config_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.config_tab.the_school_s_configuration_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.config_tab.try_again')}</button>} />;
 
   const shown = (k: SettingKey) => unused || !SETTINGS_META[k].notUsedYet;
   const groups = [...SETTING_GROUPS as readonly string[], ...MODULES.filter((m) => m.settings.length && cfg.entitled.includes(m.key)).map((m) => m.key)];
@@ -211,7 +211,8 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
     <div className="card s12 rise">
       <div className="ch"><h2>{tr('console.config_tab.starter_packs')}</h2></div>
       <div className="help">{tr('console.config_tab.starter_packs_help')}</div>
-      {given && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[typeOf(given.type)?.name, given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
+      {given && !types.data && <NotYet q={types} rows={1} />}
+      {given && types.data && <div className="kv" style={{ marginTop: 10 }}>{tr('console.config_tab.pack_given')}<b>{[typeOf(given.type)?.name, given.country, CURRICULA.find((c) => c.key === given.curriculum)?.name ?? given.curriculum].filter(Boolean).join(' · ')} · {ago(given.at)}
         {' '}<span className={`st ${packVersion(given.country, given.curriculum, typeOf(given.type)) === given.version ? 'g' : 'a'}`}>{packVersion(given.country, given.curriculum, typeOf(given.type)) === given.version ? tr('console.config_tab.pack_current') : tr('console.config_tab.pack_changed')}</span></b></div>}
       <div className="fend" style={{ gap: 10, marginTop: 10 }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.kind_of_school')} value={type} onChange={(v) => { setPicked(v); setGroups([]); }} options={(types.data ?? []).map((t) => ({ value: t.key, label: t.name }))} /></div>
@@ -219,9 +220,9 @@ function Packs({ cfg, schoolId, can, say }: { cfg: SchoolConfig; schoolId: strin
         <div style={{ minWidth: 0, maxWidth: '100%' }}><SelectField fit label={tr('console.config_tab.curriculum_pack')} value={curriculum} onChange={(v) => { setCurriculum(v); setGroups([]); }}
           options={[{ value: '', label: tr('console.config_tab.none') }, ...curriculaFor(country).map((c) => ({ value: c.key, label: c.name }))]} /></div>
       </div>
-      {parts.isLoading ? <Skeleton kind="rows" rows={2} style={{ marginTop: 12 }} />
-        : !(parts.data ?? []).length ? <EmptyNote icon="checkCircle" title={tr('console.config_tab.pack_nothing_differs')} body={tr('console.config_tab.pack_nothing_differs_body')} />
-        : (parts.data ?? []).map((p) => (
+      {!parts.data ? <div style={{ marginTop: 12 }}><NotYet q={parts} rows={2} /></div>
+        : !parts.data.length ? <EmptyNote icon="checkCircle" title={tr('console.config_tab.pack_nothing_differs')} body={tr('console.config_tab.pack_nothing_differs_body')} />
+        : parts.data.map((p) => (
           <div key={p.group} style={{ marginTop: 12 }}>
             <Checkbox label={`${p.group === 'modules-and-features' ? p.label : groupLabel(p.group)} (${p.changes.length})`} checked={groups.includes(p.group)} disabled={!can} onChange={(on) => setGroups(on ? [...groups, p.group] : groups.filter((g) => g !== p.group))} />
             <div style={{ paddingInlineStart: 32 }}><SettingChanges changes={p.changes.filter((c) => !c.own)} />
@@ -250,8 +251,9 @@ function Templates({ schoolId, can, say }: { schoolId: string; can: boolean; say
     onError: (e) => say((e as Error).message, 'bad') });
   return (
     <div className="card s12 rise">
-      <div className="ch"><h2>{tr('console.config_tab.templates')}</h2><span className="chip">{(list.data ?? []).length}</span></div>
+      <div className="ch"><h2>{tr('console.config_tab.templates')}</h2>{list.data && <span className="chip">{list.data.length}</span>}</div>
       <div className="help">{tr('console.config_tab.a_template_carries_settings_and')}</div>
+      {list.isError && !list.data && <NotYet q={list} />}
       {(list.data ?? []).map((t) => <div key={t.id} className="kv">{t.name}<b>{t.keys} {tr('console.config_tab.settings_2')}{' '}{t.roles} {tr('console.config_tab.roles')}{' '}{ago(t.createdAt)}</b></div>)}
       {can && (
         <div className="fend" style={{ gap: 10, marginTop: 12 }}>
@@ -313,8 +315,7 @@ function Preview({ cfg, schoolId }: { cfg: SchoolConfig; schoolId: string }) { c
         <Select compact aria-label={tr('console.config_tab.as_this_role_sees_it')} value={roleId} onChange={setRoleId} options={cfg.roles.map((r) => ({ value: r.id, label: r.name }))} />
       </div>
       <div className="help">{tr('console.config_tab.the_admin_menu_this_role')}</div>
-      {p.isLoading && <Skeleton kind="grid" style={{ marginTop: 12 }} />}
-      {p.data && (
+      {!p.data ? !!roleId && <div style={{ marginTop: 12 }}><NotYet q={p} kind="grid" /></div> : (
         <>
           <div className="lbl" style={{ margin: '16px 0 8px' }}>{tr('console.config_tab.admin_menu_for', { role: cfg.roles.find((r) => r.id === roleId)?.name ?? '' })}</div>
           {!p.data.menu.length ? <EmptyNote icon="lock" title={tr('console.config_tab.no_pages')} body={tr('console.config_tab.no_pages_body')} /> : (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, DATA_REQUEST_KINDS, type DataRequestRow } from '@tangent/contracts';
-import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t, saveFile, FormError } from '@tangent/web-ui';
+import { Dialog, EmptyNote, Field, SelectField, useShake, useToast, EmptyState, t, saveFile, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, AreaField, problem } from '../../app/kit';
 import { Page } from '../../app/Page';
@@ -120,9 +120,8 @@ function NoticeDialog({ onClose }: { onClose: () => void }) {
   const p = brand.data?.privacy;
   return (
     <Dialog title={t('admin.privacy_page.the_privacy_notice')} onClose={onClose} width={620}>
-      {brand.isError ? <p className="emsg">{(brand.error as Error).message}</p>
-        : !p ? <p className="help">{t('admin.privacy_page.loading')}</p>
-        : !p.notice ? <EmptyNote icon="privacy" title={t('admin.privacy_page.no_notice_yet')} body={t('admin.privacy_page.no_notice_yet_body')} />
+      {!brand.data ? <NotYet q={brand} />
+        : !p?.notice ? <EmptyNote icon="privacy" title={t('admin.privacy_page.no_notice_yet')} body={t('admin.privacy_page.no_notice_yet_body')} />
         : <div style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere', maxHeight: '60vh', overflow: 'auto' }}>{p.notice}
           {p.officerName && <p className="help" style={{ marginBottom: 0 }}>{t('admin.privacy_page.officer', { name: [p.officerName, p.officerEmail, p.officerPhone].filter(Boolean).join(' · ') })}</p>}</div>}
       <p className="help" style={{ marginBottom: 0 }}>{t('admin.privacy_page.tangent_sets_the_notice')}</p>
