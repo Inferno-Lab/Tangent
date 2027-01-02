@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatMessage, inOwnWords, languageDir, makeT, messageArgs, ownWords, pluralCategory, wordsFor } from './i18n.js';
 
@@ -82,6 +83,12 @@ describe('dates for a reader', () => {
 });
 
 describe('shared data in the reader’s language', () => {
+  it('says a child’s eyes are fine, never that they are a fine', () => {
+    for (const l of ['hi', 'gu', 'mr']) {
+      const cat = JSON.parse(readFileSync(new URL(`../i18n/${l}.json`, import.meta.url), 'utf8')) as Record<string, string>;
+      expect(cat['Library fine'], l).not.toContain(cat.Fine);
+    }
+  });
   it('translates labels, help and options as they are read, and leaves keys and values alone', async () => {
     const { localized, localizedLabels, rawOf, setTextSource, tx } = await import('./i18n.js');
     const data = localized({ 'a.b': { group: 'People', label: 'Houses', help: 'Up to {n}', options: [['x', 'Red']] as [string, string][] } });
