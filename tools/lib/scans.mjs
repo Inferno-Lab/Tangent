@@ -542,7 +542,8 @@ export const corners = () => {
 /**
  * Long data: an email address or a web link is as long as whoever typed it, and the test school's may be short. Every one shown
  * in a card is stretched to a long one for a moment; text that then runs out of its card (which clips it) fails. So is the label of
- * every row with a button at its end (a backup, by whom): the button stays in the card however long the label is.
+ * every row with a button at its end (a backup, by whom): the button stays in the card however long the label is. And a list that
+ * scrolls is given less room than it needs: its rows keep their height (a column that flexes pressed them onto one another).
  */
 export const longdata = () => {
   const out = [];
@@ -574,6 +575,15 @@ export const longdata = () => {
     const over = Math.max(...btns.map((b) => b.getBoundingClientRect().right)) - right;
     n.nodeValue = was;
     if (over > 1) out.push(`button “${btns.at(-1).textContent.trim().slice(0, 40)}” runs ${Math.round(over)}px out of its card when the row's label is long`);
+  }
+  for (const list of main.querySelectorAll('.lscroll')) {
+    const cs = getComputedStyle(list), was = list.style.cssText;
+    if (!cs.display.endsWith('flex') || cs.flexDirection !== 'column' || !list.getClientRects().length) continue;
+    const tall = (room) => { list.style.cssText = `${was};flex:none!important;min-height:0!important;max-height:none!important;height:${room}!important`; return [...list.children].map((r) => r.getBoundingClientRect().height); };
+    const all = tall('auto'), few = tall('40px');
+    list.style.cssText = was;
+    const at = all.findIndex((h, i) => few[i] < h - 1);
+    if (at >= 0) out.push(`row “${list.children[at].textContent.trim().slice(0, 30)}” is squeezed from ${Math.round(all[at])}px to ${Math.round(few[at])}px when its list has more than fits`);
   }
   return out.slice(0, 6);
 };

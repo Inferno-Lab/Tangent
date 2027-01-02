@@ -11,8 +11,9 @@ html{scrollbar-width:thin}
 
 /* A scroll area keeps a plain background: painted-in edge shadows (background-attachment: local) made every scroll frame repaint on the main thread, which is what made lists feel slow. The themed bar shows there is more. */
 .nest .popm,.nest .lscroll,.nest .tbl>.scroll-x{background:var(--s1)}
-/* A long list scrolls inside its card so the page keeps its shape. */
+/* A long list scrolls inside its card so the page keeps its shape; its rows keep their height, where the list is a column that flexes too. */
 .nest .lscroll,.nest .tbl>.scroll-x{max-height:min(66dvh,680px);overflow-y:auto}
+.nest .lscroll>*{flex-shrink:0}
 /* In a dialog the list leaves room for the title and the buttons, so the dialog never scrolls around it too. */
 .nest .dlg .lscroll{max-height:min(46dvh,680px)}
 .nest .lscroll>.grd.rw:first-child{border-top:0}
