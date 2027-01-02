@@ -201,10 +201,13 @@ export function useFeeHeads(): { value: string; label: string }[] {
 }
 
 /** The school's configuration as the console set it (its lists and rules), shared by every page. */
-export function useSchoolConfig() {
+export const useSchoolConfig = () => useConfig().data;
+function useConfig() {
   const { api } = useApp();
-  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 }).data;
+  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 });
 }
+/** The settings are still to come: until then a page would show what most schools do (their stages, their marks), then change. */
+export const useSettingsPending = () => useConfig().isLoading;
 
 /**
  * The languages the school teaches in (classes.mediums), where it has more than one, and a medium's name in the reader's

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { EmptyCard, PageScope, Presence, ToastSlot, type ToastProps, t, Skeleton } from '@tangent/web-ui';
+import { useSettingsPending } from './kit';
 import './pages.css';
 
 interface PageProps {
@@ -20,9 +21,10 @@ interface PageProps {
 }
 
 /** The frame every admin page without its own board shares: title row, error and loading states, its dialogs and toast. */
-export function Page({ title, sub, actions, tabs, filters, children, overlays, toast, error, loading }: PageProps) {
+export function Page({ title, sub, actions, tabs, filters, children, overlays, toast, error, loading: own }: PageProps) {
+  const pending = useSettingsPending(), loading = own || pending;
   return (
-    <PageScope page="p" overlays={<><Presence>{overlays}</Presence><ToastSlot toast={toast} /></>}>
+    <PageScope page="p" overlays={<><Presence>{!pending && overlays}</Presence><ToastSlot toast={toast} /></>}>
       <main className="mn" aria-busy={loading || undefined}>
         <header className="hd rise">
           <div className="ht"><h1>{title}</h1>{sub != null && <p>{sub}</p>}</div>

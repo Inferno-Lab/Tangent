@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { tx, fmtDate, fmtNumber, fmtMoneyShort, fmtMoney, schoolMinutes, type ApprovalRow, type DashboardData } from '@tangent/contracts';
 import { Checkbox, Dialog, EmptyCard, IC, type PageIcon, PageScope, Switch, TONES, problem, rollDigits, tintFor, useIsPhone, useToast, EmptyState, t as tr } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
+import { useSettingsPending } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
 import { TodayView } from './TodayView';
 import { DashboardSkeleton } from './DashboardSkeleton';
@@ -75,6 +76,7 @@ function DashboardDesktop() { const app = useApp();
   const days = RANGES[range]![1];
 
   const q = useQuery({ queryKey: ['dashboard', days], queryFn: () => app.api.dashboard(days), refetchInterval: 20_000, placeholderData: keepPreviousData });
+  const pending = useSettingsPending();
 
 
   const decide = useMutation({ mutationFn: async (a: { n: ApprovalRow; decision: 'approve' | 'undo' }) => { if (a.n.kind === 'attendance') return app.api.attendance.remind();
@@ -218,6 +220,6 @@ function DashboardDesktop() { const app = useApp();
       </PageScope>
     );
   }
-  if (!v) return <DashboardSkeleton />;
+  if (!v || pending) return <DashboardSkeleton />;
   return <TodayView v={v} d={d!} />;
 }

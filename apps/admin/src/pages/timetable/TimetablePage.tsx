@@ -5,7 +5,7 @@ import { firstName, fmtNumber, addDays, dayLabel, dayMonth, dayName, schoolMinut
 import { Dialog, EmptyCard, PageScope, Segmented, tintFor, useToast, EmptyState, t as tr, Skeleton, printDoc } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
-import { useSetting } from '../../app/kit';
+import { useSetting, useSettingsPending } from '../../app/kit';
 import { TimetableView } from './timetable.view';
 import { ChangeDialog, GenerateDialog, PlaceDialog, WeekDialog, overLimit } from './TimetableTools';
 import { RoomsTab } from './RoomsTab';
@@ -31,7 +31,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
   // Opens on today and the period running now (or the first one), like a teacher looking up what is on.
   const [sel, setSel] = useState<{ day: number; period: number | null; slotId?: string }>({ day: ((weekday(schoolToday()) + 6) % 7) + 1, period: null });
   // The school's working days: every day except the weekly off days the console set.
-  const off = useSetting<string[]>('calendar.weeklyOff', ['sun']);
+  const off = useSetting<string[]>('calendar.weeklyOff', ['sun']), pending = useSettingsPending();
   const weekDays = (Object.entries(WEEK) as [string, number][]).filter(([k]) => !off.includes(k)).map(([, n]) => n);
   const { toast, say } = useToast();
   const [chooser, setChooser] = useState(false);
@@ -76,7 +76,7 @@ function TimetableBoard({ tabs }: { tabs: React.ReactNode }) { const app = useAp
       </PageScope>
     );
   }
-  if (!data) { return (
+  if (!data || pending) { return (
       <PageScope page="timetable">
         <main className="mn" aria-busy="true"><header className="hd"><div><h1>{tr('admin.timetable_page.timetable')}</h1><p>&nbsp;</p></div></header>
           <Skeleton kind="table" rows={8} />
