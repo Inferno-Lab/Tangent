@@ -7,7 +7,7 @@
 //   node tools/check-pages.mjs --changed       only pages whose files changed since origin/main
 //   node tools/check-pages.mjs --full          360, 390, 768 and 1440, light and dark     (CI)
 //   options: --only admin|console  --pages a,b  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --lang hi|gu  --workers 6
-//            --scans gaps,fit,cutoff,scroll,tight,align,long,empty|all (reported; they fail the run only with --strict)  --shots dir
+//            --scans gaps,holes,fit,cutoff,scroll,tight,align,long,empty…|all (reported; they fail the run only with --strict)  --shots dir
 //            --lang: the admin in that language (its English left showing fails the page); --rtl is --lang ar
 //            --popups: also opens each page's drawers and dialogs (its first row, its Add/New/Edit… buttons) and the editors that
 //            open in the page (a setting's Change), and checks them; --deep opens every such button, not the first eight;
@@ -27,7 +27,8 @@ const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const val = (n) => (has(n) ? args[args.indexOf(n) + 1] : undefined);
 const full = has('--full');
-const only = val('--only');
+// (those people are the school's: the console has its own)
+const only = val('--as') ? 'admin' : val('--only');
 const shots = val('--shots');
 const lang = val('--lang') ?? (has('--rtl') ? 'ar' : undefined);
 // In another language: the words back to English (a button's text tells what it opens), and the English that has a translation.
@@ -110,7 +111,7 @@ const started = Date.now();
 console.log(`${jobs.length} pages × ${SIZES.length} sizes × ${THEMES.length} themes = ${items.length} loads on ${WORKERS} workers${SCANS.length ? `, with ${SCANS.join(', ')}` : ''}`);
 
 // Buttons that open a popup without changing anything; anything that sends, deletes or pays is never pressed.
-const OPENS = /^(add|new|edit|record|invite|ask|collect|message|change|create|set up|plan|book|issue|mark|upload|import|filter|more|view|open|choose|assign|move|log|write|compose|schedule|request|apply|enter|details)\b/i;
+const OPENS = /^(add|new|edit|record|invite|ask|collect|message|change|create|set up|plan|book|issue|mark|upload|import|filter|more|view|open|choose|assign|move|log|write|compose|schedule|request|apply|enter|details|declined|lost|ranked|test times)\b/i;
 const NEVER = /delete|remove|send|publish|approve|reject|sign out|archive|undo|pay|refund|go live|run |export|print|download|erase|leave|reset|revoke|suspend|cancel|authenticator|switch o|done/i;
 const POP = '.mod .dlg, .drw, .popm';
 const opened = new Set();
@@ -141,7 +142,7 @@ async function popups(page, url, deeper = false) {
     note(`popup from ${label}`, '', await auditPage(page).catch(() => []));
     await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
     // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
-    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
     if (lang && url.startsWith(ADMIN)) note(`popup from ${label}`, 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
     if (has('--errors') && /^(add|new|create|invite|record|book|issue|plan|log|request|ask)\b/i.test(op.t ?? '')) {
       await page.locator(POP).last().locator('.btn.pri:enabled').last().click({ timeout: 1500 }).catch(() => undefined);
@@ -171,7 +172,7 @@ async function popups(page, url, deeper = false) {
       if (has('--deep') && op.row !== undefined && !deeper) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
         await settled(page);
-        for (const s of ['fields', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+        for (const s of ['fields', 'holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
         if (lang && url.startsWith(ADMIN)) note('the page its first row opens', 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
         note('the page its first row opens', '', await popups(page, to, true));
       }
@@ -270,22 +271,22 @@ async function worker() {
     for (const f of soon) found.push(`empty too early: ${f}`);
     if (over.sw > over.cw + 1) found.unshift(`page scrolls sideways: ${over.sw} > ${over.cw}`);
     const noted = [];
-    for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch(() => [])) noted.push(`${s}: ${f}`);
+    for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) noted.push(`${s}: ${f}`);
     // Enforced on every run, CI's too: a row of cards left half empty, page columns ending apart, a blank card, a tooltip off its
     // element, a list squaring a card's rounded corner. Each was "fixed" page by page and came back on another; now any page that has one fails. (A short page that ends
     // above the window is still only a note.)
-    if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch(() => [])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
+    if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch((e) => [`scan failed: ${e.message}`])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
     if (SCANS.includes('gaps')) for (const f of noted.filter((x) => x.startsWith('gaps: ') && !x.startsWith('gaps: hole under the last card'))) found.push(`layout: ${f.slice(6)}`);
     // Before the tooltip scan, which leaves a tooltip over its last element; the review's findings (December 2026): a visible native file input, text one letter to a line, a control with no name or a hit under 24px, a page with no heading.
     if (!SCANS.includes('ux')) for (const f of await page.evaluate(scans.ux).catch((e) => [`scan failed: ${e.message}`])) found.push(`ux: ${f}`);
     else for (const f of noted.filter((x) => x.startsWith('ux: '))) found.push(f);
-    for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
-    for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
+    for (const f of await page.evaluate(scans.tips).catch((e) => [`scan failed: ${e.message}`])) found.push(`tooltip: ${f}`);
+    for (const f of await page.evaluate(scans.fields).catch((e) => [`scan failed: ${e.message}`])) found.push(`fields: ${f}`);
     // The owner's December list: controls off one line or of two heights, things that look like they do something and do not, and
     // dropdowns and calendars that run out of the window.
-    for (const s of ['level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
+    for (const s of ['holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
     if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
-    for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    for (const f of await page.evaluate(scans.corners).catch((e) => [`scan failed: ${e.message}`])) found.push(`corners: ${f}`);
     for (const f of await page.evaluate(scans.emptysize).catch((e) => [`scan failed: ${e.message}`])) found.push(`empty size: ${f}`);
     // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
     // between their lines, a part floating mid-row, an action pushed below its list, a box wider than its one control.

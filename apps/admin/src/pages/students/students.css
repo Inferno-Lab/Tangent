@@ -39,6 +39,7 @@
 .pg-students .tfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:16px 24px;font:600 13px var(--fb);color:var(--ink3);border-top:1px solid var(--line)}
 .pg-students .dav{position:relative;overflow:hidden;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:700 28px var(--fb);box-shadow:0 0 0 4px var(--s1),0 0 0 6px var(--brand-line)}
 .pg-students .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pg-students .facts>:last-child:nth-child(odd){grid-column:1/-1}
 .pg-students .fc{padding:16px;border-radius:18px;animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
 .pg-students .fc span{display:block;font:700 12px var(--fb);opacity:.7}
 .pg-students .fc b{font:700 28px var(--fd);letter-spacing:-.03em}

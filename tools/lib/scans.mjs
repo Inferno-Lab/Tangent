@@ -77,27 +77,6 @@ export const gaps = () => {
       if (d > 16) out.push(`columns end unevenly by ${d}px: ${cols.map(([k, b]) => `${nm(k)}@${Math.round(b)}`).join(' | ')}`);
     }
   }
-  // a row of a grid that cards leave half empty (one card of two, two of three): the space beside it is a hole
-  for (const p of main.querySelectorAll('*')) {
-    const cs = getComputedStyle(p);
-    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
-    // A calendar's last week stops where the month does; today's ring makes its day a box, on the days it falls in that week.
-    if (p.closest('[role=grid]')) continue;
-    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
-    if (!kids.length) continue;
-    const pr = p.getBoundingClientRect();
-    const rows = new Map();
-    for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
-    for (const row of rows.values()) {
-      // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
-      // A column beside the cards that holds cards of its own (a side panel) fills the row too.
-      const top = Math.round(row[0].getBoundingClientRect().top / 12);
-      const beside = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && Math.round(k.getBoundingClientRect().top / 12) === top);
-      const reach = Math.max(...[...row, ...beside].map((k) => k.getBoundingClientRect().right)) - pr.left;
-      if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
-    }
-  }
   // blank inside a card
   for (const el of boxes) {
     const r = el.getBoundingClientRect();
@@ -122,6 +101,41 @@ export const gaps = () => {
   for (const k of [...main.children].filter((e) => vis(e))) {
     const r = k.getBoundingClientRect();
     if (r.width > 300 && right - r.right > 120 && k.tagName !== 'HEADER' && !k.matches('.seg')) out.push(`stops short of the right edge: ${nm(k)} by ${Math.round(right - r.right)}px`);
+  }
+  return [...new Set(out)];
+};
+
+/** --scans holes: a row of a grid that cards leave half empty (one card of two, two of three), on a page or in the popup on top: the space beside it is a hole */
+export const holes = () => {
+  const root = window.__scanRoot ?? document.querySelector('.mn');
+  if (!root) return [];
+  const out = [];
+  const nm = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`;
+  const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 60 && r.height > 24 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
+  const boxed = (el) => {
+    const cs = getComputedStyle(el);
+    const fill = cs.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
+    return (fill || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') || /inset/.test(cs.boxShadow)) && parseFloat(cs.borderTopLeftRadius) >= 12;
+  };
+  for (const p of root.querySelectorAll('*')) {
+    const cs = getComputedStyle(p);
+    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.ch,.tgrow,.board') || (!window.__scanRoot && p.closest('.mod,.drw'))) continue;
+    // A calendar's last week stops where the month does; today's ring makes its day a box, on the days it falls in that week.
+    if (p.closest('[role=grid]')) continue;
+    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
+    if (!kids.length) continue;
+    const pr = p.getBoundingClientRect();
+    const rows = new Map();
+    for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
+    for (const row of rows.values()) {
+      // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
+      // A column beside the cards that holds cards of its own (a side panel) fills the row too.
+      const top = Math.round(row[0].getBoundingClientRect().top / 12);
+      const beside = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && Math.round(k.getBoundingClientRect().top / 12) === top);
+      const reach = Math.max(...[...row, ...beside].map((k) => k.getBoundingClientRect().right)) - pr.left;
+      if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
+    }
   }
   return [...new Set(out)];
 };

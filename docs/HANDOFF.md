@@ -257,6 +257,9 @@ Also fixed: the timetable's "Not placed yet" rows showed no subject (`u.n` inste
 New scan scripts (need running servers, like the audit):
 
 - `--scans gaps`: side-by-side columns ending more than 16 px apart, blank inside cards, content stopping short of the right edge, holes under the last card (informational: a short page has space under it).
+- `--scans holes`: a row of a grid that ends half empty, on the page and inside its popups.
+- `--scans fields`: fields side by side that start or end apart, a tick or button out of level with the box beside it, rows of a form unevenly apart, a popup's title on its first field, an example cut short in its field.
+- `--scans longdata`: every name, email and link made long: text running out of its card, a tooltip off its element, rows of a scrolling list pressed onto one another.
 - `--scans fit`: segmented knobs off their tab, text wrapping inside a pill, text outside its box, `undefined`/`NaN`/`null` or a dangling `·` shown as text.
 - `--scans scroll`: frame times while each scroll area scrolls, and column titles that scroll away.
 

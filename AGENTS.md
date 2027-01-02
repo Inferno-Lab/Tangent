@@ -29,7 +29,7 @@ bash tools/dev-reset.sh &           # local PostgreSQL + server + both test scho
 pnpm --filter @tangent/admin dev    # http://localhost:5173/s/sunrise-valley
 pnpm --filter @tangent/console dev  # http://localhost:5174
 node tools/check-pages.mjs          # every page at 390 and 1440, in parallel: errors, overflow, clipping (--changed: what changed;
-                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, fit, cutoff, scroll, tight, align, long, empty; --lang hi|gu|mr: the admin in that language;
+                                    #   --full: 4 widths × light/dark, as CI; --scans all: gaps, holes, fit, cutoff, scroll, tight, align, long, empty…; --lang hi|gu|mr: the admin in that language;
                                     #   --popups: also opens each page's drawers and dialogs and checks inside them; --deep: every button, and what opens
                                     #   inside those; --as all|librarian,…: as those people, whose forms the principal cannot open)
 node tools/e2e-flows.mjs            # 78 browser flows (re-run dev-reset first; it changes data; ONLY="text" runs some)
