@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Segmented, tintFor, EmptyState, EmptyNote, Icon, t as tr, busyFor } from '@tangent/web-ui';
+import { Segmented, tintFor, EmptyState, EmptyNote, Icon, t as tr, busyFor, NotYet } from '@tangent/web-ui';
 import { Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
@@ -32,7 +32,7 @@ export function HealthPage() { const app = useApp();
   const errs = errors.data ?? [];
   const tech = (id: string) => `/schools/${id}/technical`;
   return (
-    <Page title={tr('console.health_page.health')} sub={tr('console.health_page.each_school_s_api_answers')} toast={toast} loading={schools.isLoading} error={schools.isError ? { message: (schools.error as Error).message, retry: () => void schools.refetch() } : null}
+    <Page title={tr('console.health_page.health')} sub={tr('console.health_page.each_school_s_api_answers')} toast={toast} loading={schools.isLoading} error={schools.isError && !schools.data ? { message: (schools.error as Error).message, retry: () => void schools.refetch() } : null}
       actions={<button className="btn pri" onClick={() => probe.mutate()} disabled={probe.isPending}><Icon name="refresh" />{probe.isPending ? tr('console.health_page.checking') : tr('console.health_page.check_every_school_now')}</button>}>
       {inc && (
         <div className={`inc ${inc.state === 'resolved' ? 'ok' : ''} rise`} role="status" style={{ padding: 20, borderRadius: 24, background: inc.state === 'resolved' ? 'var(--ok-s)' : 'var(--deep)', color: inc.state === 'resolved' ? 'var(--ok-i)' : 'var(--on-deep)' }}>
@@ -67,7 +67,7 @@ export function HealthPage() { const app = useApp();
               <Fact label={tr('console.health_page.slowest_answer')} value={slow ? tr('console.health_page.ms', { healthMs: count(slow.healthMs ?? 0) }) : '–'}
                 note={slow ? [slow.name, timed[1] ? tr('console.health_page.the_rest_under', { ms: count(timed[1].healthMs ?? 0) }) : ''] : [tr('console.health_page.no_heartbeat_yet')]} />
               <Fact label={tr('console.health_page.last_restore_drill')} value={lastDrill ? (lastDrill.ok ? tr('console.health_page.passed') : tr('console.health_page.failed')) : '–'} bad={lastDrill && !lastDrill.ok}
-                note={lastDrill ? [`${ago(lastDrill.at)} · ${lastDrill.schoolName}`, lastDrill.ok ? tr('console.health_page.rows_in', { rows: count(lastDrill.rows), s: Math.round(lastDrill.ms / 1000) }) : (lastDrill.error ?? '')] : [tr('console.health_page.no_drill_has_run_yet')]} />
+                note={lastDrill ? [`${ago(lastDrill.at)} · ${lastDrill.schoolName}`, lastDrill.ok ? tr('console.health_page.rows_in', { rows: count(lastDrill.rows), s: Math.round(lastDrill.ms / 1000) }) : (lastDrill.error ?? '')] : drills.data ? [tr('console.health_page.no_drill_has_run_yet')] : []} />
               {history.data && <Fact last label={tr('console.health_page.console_history')} value={history.data.ok ? tr('console.health_page.whole') : tr('console.health_page.changed')} bad={!history.data.ok}
                 note={history.data.ok ? [tr('console.health_page.entries_checked', { n: history.data.entries }), tr('console.health_page.line_by_line')] : [tr('console.health_page.changed_at', { when: when(history.data.brokenAt!.at) })]} />}
             </div>
@@ -102,8 +102,7 @@ export function HealthPage() { const app = useApp();
                 <span className="sp"></span>
                 <Segmented label={tr('console.health_page.range')} value={days} onChange={setDays} options={[{ value: '1', label: tr('console.health_page.day') }, { value: '7', label: tr('console.health_page.week') }, { value: '30', label: tr('console.health_page.month') }]} />
               </div>
-              {errors.isError ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="alert" title={tr('console.health_page.could_not_load')} body={(errors.error as Error).message} /></div>
-                : !errs.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="checkCircle" title={tr('console.health_page.no_errors', { which: handled ? 'all' : 'unhandled' })} body={tr('console.health_page.nothing_has_gone_wrong_in')} /></div> : (
+              {!errors.data ? <NotYet q={errors} rows={8} /> : !errs.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="checkCircle" title={tr('console.health_page.no_errors', { which: handled ? 'all' : 'unhandled' })} body={tr('console.health_page.nothing_has_gone_wrong_in')} /></div> : (
                   <div style={{ '--cols': 'minmax(0,1fr) 88px' } as React.CSSProperties} className={errs.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
                     {errs.map((e) => (
                       <Fragment key={e.fingerprint}>
@@ -134,7 +133,7 @@ export function HealthPage() { const app = useApp();
           <section className="card" style={{ gap: 14 }}>
             <div className="ch" style={{ flexWrap: 'wrap', gap: 10 }}><h2>{tr('console.health_page.restore_drills')}</h2><small>{tr('console.health_page.once_a_week_a_fresh')}</small><span className="sp"></span>
               <button className="btn sm" onClick={() => drill.mutate()} disabled={drill.isPending}>{drill.isPending ? tr('console.health_page.restoring') : tr('console.health_page.run_a_drill_now')}</button></div>
-            {!(drills.data ?? []).length ? <EmptyNote icon="refresh" title={tr('console.health_page.no_drill_has_run_yet')} body={tr('console.health_page.a_restore_drill_brings_a')} /> : (
+            {!drills.data ? <NotYet q={drills} rows={2} /> : !drills.data.length ? <EmptyNote icon="refresh" title={tr('console.health_page.no_drill_has_run_yet')} body={tr('console.health_page.a_restore_drill_brings_a')} /> : (
               <div className="ccs" style={{ '--cn': Math.min(4, (drills.data ?? []).length) } as React.CSSProperties}>
                 {(drills.data ?? []).slice(0, 4).map((d) => (
                   <div key={d.id} className="cc" style={{ gap: 6 }}>
@@ -169,7 +168,7 @@ const JOB_LABELS: Record<string, string> = { 'fees.reminders': tr('console.healt
   'approvals.timeLimits': tr('console.health_page.job_time_limits'), 'attendance.remind': tr('console.health_page.job_attendance_remind'), 'library.overdue': tr('console.health_page.job_library_overdue'), 'transport.documents': tr('console.health_page.job_transport_documents'), 'staff.documents': tr('console.health_page.job_staff_documents'),
   'meetings.remind': tr('console.health_page.job_meetings_remind'), 'people.photoZip': tr('console.health_page.job_photo_zip'), 'exams.yearCards': tr('console.health_page.job_year_cards'), 'reports.scheduled': tr('console.health_page.job_reports_scheduled'),
   'daily.send': tr('console.health_page.job_daily_send'), 'inspection.due': tr('console.health_page.job_inspection_due'), 'admissions.followups': tr('console.health_page.job_admissions_followups'),
-  'students.birthdays': tr('console.health_page.job_birthdays'), 'retention.erase': tr('console.health_page.erase_leavers'), 'imports.run': tr('console.health_page.import'), 'notices.publish': tr('console.health_page.scheduled_notice'), 'transport.poll': tr('console.health_page.bus_positions'), 'files.usage': tr('console.health_page.storage_used') };
+  'students.birthdays': tr('console.health_page.job_birthdays'), 'retention.erase': tr('console.health_page.erase_leavers'), 'retention.again': tr('console.health_page.erase_again'), 'imports.run': tr('console.health_page.import'), 'notices.publish': tr('console.health_page.scheduled_notice'), 'transport.poll': tr('console.health_page.bus_positions'), 'files.usage': tr('console.health_page.storage_used') };
 const JOB_TONE = { queued: '', running: 'info', done: 'ok', failed: 'bad' } as const;
 const JOB_WORDS = { queued: tr('console.health_page.waiting'), running: tr('console.health_page.running'), done: tr('console.health_page.done'), failed: tr('console.health_page.failed') } as const;
 
@@ -192,7 +191,7 @@ function Jobs({ say }: { say: (m: string, tone?: 'bad') => void }) { const app =
       <div className="ch" style={{ padding: '20px 24px 12px', flexWrap: 'wrap', gap: 8 }}><h2>{tr('console.health_page.background_work')}</h2><span className="sp"></span>
         <span className="tag xs">{tr('console.health_page.n_waiting', { n: n('queued') })}</span><span className="tag xs info">{tr('console.health_page.n_running', { n: n('running') })}</span>
         <span className={`tag xs ${n('failed') ? 'bad' : 'ok'}`}>{n('failed') ? tr('console.health_page.failed_2', { failed: n('failed') }) : tr('console.health_page.nothing_failed')}</span></div>
-      {jobs.isError ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="alert" title={tr('console.health_page.could_not_load')} body={(jobs.error as Error).message} /></div>
+      {!jobs.data ? <NotYet q={jobs} />
         : !list.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="time" title={tr('console.health_page.no_job_has_run_in')} body={tr('console.health_page.background_work_for_each_school')} /></div> : (
           <div style={{ '--cols': 'minmax(0,1fr) auto' } as React.CSSProperties} className={shown.length > 25 ? 'lscroll' : undefined} data-even-scroll="">
             {shown.map((j) => (

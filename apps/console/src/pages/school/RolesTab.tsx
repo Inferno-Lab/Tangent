@@ -65,7 +65,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
   const [shownPeople, morePeople] = useMore(people);
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
-  if (q.isError || !q.data) return <EmptyCard error title={tr('console.roles_tab.roles')} chip={{ text: tr('console.roles_tab.couldn_t_load'), tone: 'c' }} icon="lock" heading={tr('console.roles_tab.roles_didn_t_load')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.roles_tab.try_again')}</button>} />;
+  if (!q.data) return <EmptyCard error title={tr('console.roles_tab.roles')} chip={{ text: tr('console.roles_tab.couldn_t_load'), tone: 'c' }} icon="lock" heading={tr('console.roles_tab.roles_didn_t_load')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.roles_tab.try_again')}</button>} />;
   const readOnly = !can;
   // The role the school was set up with is changed like any other, but always keeps the keys to the school.
   const kept = (k: string) => !!cur?.locked && (KEYS_TO_THE_SCHOOL as readonly string[]).includes(k);
@@ -108,7 +108,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
             </div>
             <FormError err={err} />
             {!readOnly && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+              <div className="tgrow ends" style={{ marginTop: 12 }}>
                 {cur && !cur.people && !cur.locked ? (sure
                   ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm dng" onClick={() => remove.mutate()}>{tr('console.roles_tab.yes_delete')}</button><button className="btn sm" onClick={() => setSure(false)}>{tr('console.roles_tab.keep')}</button></span>
                   : <button className="btn dng" onClick={() => setSure(true)}>{tr('console.roles_tab.delete_role')}</button>) : <span className="help">{cur?.people ? tr('console.roles_tab.this_role', { people: cur.people }) : ''}</span>}
@@ -154,7 +154,7 @@ export function RolesTab({ schoolId, say }: { schoolId: string; say: Say }) {
       )}
       {given && (
         <Dialog title={given.name} tag={{ text: tr('console.roles_tab.shown_once'), tone: 'a' }} onClose={() => setGiven(null)} width={480}>
-          <p className="help" style={{ marginTop: 0 }}>{tr('console.roles_tab.shown_once_body')}</p>
+          <p>{tr('console.roles_tab.shown_once_body')}</p>
           <div className="kv"><span>{tr('console.roles_tab.signs_in_with')}</span><b>{given.signsInWith}</b></div>
           <div className="kv"><span>{tr('console.roles_tab.password')}</span><b>{given.password}</b></div>
           {given.pin && <div className="kv"><span>{tr('console.roles_tab.app_pin')}</span><b>{given.pin}</b></div>}

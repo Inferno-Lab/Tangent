@@ -140,7 +140,14 @@ class _SearchViewState extends State<SearchView> {
                     ] else
                       const EmptyState(art: EmptyArt.search, title: 'search.start', body: 'search.start_body'),
                   ] else if (!c.ready.value)
-                    const Padding(padding: EdgeInsets.only(top: 24), child: SkeletonList())
+                    Skeleton([
+                      const SkeletonLabel(top: 20),
+                      SkeletonRows(
+                        6,
+                        indent: 68,
+                        (i) => SkeletonRow([context.type.t, context.type.cap], i: i, lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md)),
+                      ),
+                    ])
                   else if (hw.isEmpty && nt.isEmpty && st.isEmpty && pp.isEmpty && ev.isEmpty)
                     EmptyState(art: EmptyArt.search, title: 'search.nothing', body: 'search.nothing_body'.trp({'q': q}))
                   else ...[

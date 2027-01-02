@@ -27,7 +27,8 @@ class ChildHealthView extends GetView<ChildHealthController> {
   Widget build(BuildContext context) => Obx(() {
     controller.state.value;
     final h = controller.health.value;
-    final ask = h?.canAsk ?? false;
+    final loading = controller.isLoading;
+    final ask = loading ? SchoolConfig.familiesAsk('health') : h?.canAsk ?? false;
     final medicine = ask && SchoolConfig.hasFeature('health.medicine');
     return PageFrame(
       leading: const BackGlass(),
@@ -36,8 +37,8 @@ class ChildHealthView extends GetView<ChildHealthController> {
       bottomBar: ask
           ? Row(
               children: [
-                Expanded(child: Btn('health.tell', kind: BtnKind.quiet, expand: true, onPressed: () => unawaited(showSheet<void>(const _NoteSheet())))),
-                if (medicine) ...[const SizedBox(width: 10), Expanded(child: Btn('health.give_medicine', expand: true, onPressed: () => unawaited(showSheet<void>(const _MedicineSheet()))))],
+                Expanded(child: Btn('health.tell', kind: BtnKind.quiet, expand: true, onPressed: loading ? null : () => unawaited(showSheet<void>(const _NoteSheet())))),
+                if (medicine) ...[const SizedBox(width: 10), Expanded(child: Btn('health.give_medicine', expand: true, onPressed: loading ? null : () => unawaited(showSheet<void>(const _MedicineSheet()))))],
               ],
             )
           : null,
@@ -45,18 +46,36 @@ class ChildHealthView extends GetView<ChildHealthController> {
         const Rise(child: PageTitle('health.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SkeletonLabel(width: 72),
+            SkeletonCards(
+              1,
+              (i) => [
+                SkeletonRow([context.type.ts], end: const SkeletonBox.stamp(56), padding: EdgeInsets.zero),
+                const SizedBox(height: 4),
+                SkeletonText(context.type.s, .6),
+                SkeletonText(context.type.cap, .4),
+                const SizedBox(height: 12),
+                const SkeletonBox.button(),
+              ],
+            ),
+            const SkeletonLabel(width: 128),
+            SkeletonRows(1, (i) => SkeletonRow([context.type.cap, context.type.ts], i: i, padding: const EdgeInsets.all(16))),
+            const SkeletonLabel(width: 120),
+            const EduCard(padding: EdgeInsets.all(16), child: LinesToCome(2)),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.health,
           emptyTitle: 'health.empty',
           emptyBody: 'health.empty_body',
-          child: h == null || h.isEmpty
-              ? const Padding(padding: EdgeInsets.only(top: 24), child: EmptyState(art: EmptyArt.health, title: 'health.empty', body: 'health.empty_body'))
+          child: h == null
+              ? const SizedBox.shrink()
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (h.accidents.isNotEmpty) ...[
-                      Rise(index: 1, child: SectionLabel('health.accidents'.tr, top: 16)),
+                      Rise(index: 1, child: SectionLabel('health.accidents'.tr)),
                       for (final a in h.accidents)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),

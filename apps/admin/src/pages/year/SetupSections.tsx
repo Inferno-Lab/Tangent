@@ -36,7 +36,7 @@ export function useSetupSections(kinds: readonly string[], say: (text: string, t
   const { list, overlay, open } = useSetupEditor(say);
   const sections = list.data ?? [];
   if (list.isLoading) return { view: <Skeleton kind="rows" rows={4} />, overlay: null };
-  if (list.isError) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
+  if (list.isError && !list.data) return { view: <EmptyCard error title={t('admin.setup_sections.setup')} chip={{ text: t('admin.setup_sections.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.setup_sections.that_didn_t_load')} body={(list.error as Error).message} actions={<button className="btn pri" onClick={() => void list.refetch()}>{t('admin.setup_sections.try_again')}</button>} />, overlay: null };
   const view = (
     <div className="stack" style={{ gap: 16 }}>
       {sections.filter((s) => kinds.includes(s.kind)).map((s) => <SectionCard key={s.kind} section={s} years={sections.find((x) => x.kind === 'years')?.rows ?? []} canWrite={maySetUp(s.kind, app.user.permissions)} onOpen={(row) => open(s.kind, row)} />)}
@@ -85,7 +85,7 @@ function SectionCard({ section: s, years, canWrite, onOpen }: { section: SetupSe
     const v = r[c.key] ?? '';
     if (c.key === 'class_teacher') return teacherOf(r) ?? shown(c, v);
     if (c.key === 'to' && r.to === r.from) return '–';
-    if (c.key === 'head' && v) return heads.find((h) => h.value === v)?.label ?? v;
+    if (c.key === 'head' && v) return heads.find((h) => h.value === v)?.label ?? (heads.length ? v : '');
     if (c.list && v) return listLabel(settings[c.list] as ListItem[] | undefined, v, currentLanguage());
     if (s.kind === 'fee_structures' && c.key === 'grade' && !v) return t('admin.setup_sections.every_grade');
     if (s.kind === 'fee_structures' && c.key === 'fee_category' && !v) return t('admin.setup_sections.everyone');
@@ -168,7 +168,7 @@ function RowDialog({ section: s, row, all, onClose, onDone }: { section: SetupSe
         {row && kind.matchOn.length > 0 && <div className="help">{t('admin.setup_sections.to_rename_it_remove_it')}</div>}
         <FormError err={err} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+      <div className="tgrow ends" style={{ marginTop: 20 }}>
         <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {row && <button className="btn dng" disabled={busy} onClick={() => confirmFirst({ title: t('admin.setup_sections.remove_q'), body: t('admin.setup_sections.remove_q_body'), yes: t('admin.setup_sections.remove_q_yes') }, () => remove.mutate())}>{t('admin.setup_sections.remove')}</button>}
           {row && s.kind === 'fee_structures' && app.user.permissions.includes('fees.collect') && <button className="btn" disabled={busy} onClick={() => bill.mutate()}>{bill.isPending ? t('admin.setup_sections.adding') : t('admin.setup_sections.add_to_students_fees')}</button>}

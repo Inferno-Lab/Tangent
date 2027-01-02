@@ -103,8 +103,18 @@ describe('validateSettingsChanges', () => {
     expect(validateSettingsChanges({ 'school.phone': '07400 123456', 'school.email': 'office@example.org', 'tax.number': 'GB123456789' }, [], 'GB').ok).toBe(true);
     const bad = validateSettingsChanges({ 'school.phone': '12', 'school.email': 'office@', 'tax.number': '22AAAAA0000A1Z5' }, [], 'GB');
     expect(bad.ok ? [] : bad.problems.map((p) => p.key).sort()).toEqual(['school.email', 'school.phone', 'tax.number']);
+    // A phone is kept in full, as its field says while it is typed.
+    const kept = validateSettingsChanges({ 'school.phone': '07400 123456' }, [], 'GB');
+    expect(kept.ok && kept.values['school.phone']).toBe('+447400123456');
     // The country being set in the same change is the one the rest is checked against.
     expect(validateSettingsChanges({ 'school.country': 'IN', 'tax.number': '22AAAAA0000A1Z5' }, [], 'GB').ok).toBe(true);
+  });
+
+  it('checks the school’s own numbers by the fields it has now', () => {
+    const own = { school: [{ key: 'hotline', label: 'Hotline', kind: 'phone' as const }] };
+    const kept = validateSettingsChanges({ 'school.numbers': { hotline: '07400 123456', old: 'kept' } }, [], 'GB', own);
+    expect(kept.ok && kept.values['school.numbers']).toEqual({ hotline: '+447400123456', old: 'kept' });
+    expect(validateSettingsChanges({ 'school.numbers': { hotline: '12' } }, [], 'GB', own).ok).toBe(false);
   });
 });
 

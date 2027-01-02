@@ -16,6 +16,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
@@ -45,10 +46,13 @@ class HomeHeading extends StatelessWidget {
 /// Home's shortcuts: each a low key in its own colour with its name under it. They share the width of their row, up to four in
 /// one (five or six make two rows, all in one on a wide screen), so a row never ends in a gap.
 class QuickTiles extends StatelessWidget {
-  const QuickTiles({required this.items, super.key});
+  const QuickTiles({required this.items, this.waiting = false, super.key});
 
   /// Icon, translation key, tap, and the spectrum colour of its key.
   final List<(IconData, String, VoidCallback?, String)> items;
+
+  /// The page is loading: each key in its place under its name, its colour still to come.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -85,15 +89,18 @@ class QuickTiles extends StatelessWidget {
       label: key.tr,
       button: true,
       child: Opacity(
-        opacity: onTap == null ? .5 : 1,
+        opacity: onTap == null && !waiting ? .5 : 1,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 56,
-              decoration: BoxDecoration(color: tone.$1, borderRadius: BorderRadius.circular(AppRadius.panel)),
-              child: Icon(icon, size: 24, color: tone.$2),
-            ),
+            if (waiting)
+              const SkeletonBox(height: 56, radius: AppRadius.panel)
+            else
+              Container(
+                height: 56,
+                decoration: BoxDecoration(color: tone.$1, borderRadius: BorderRadius.circular(AppRadius.panel)),
+                child: Icon(icon, size: 24, color: tone.$2),
+              ),
             const SizedBox(height: 6),
             Text(key.tr, textAlign: TextAlign.center, style: AppText.capB(color: c.ink, height: 1.2)),
           ],
@@ -107,11 +114,26 @@ class QuickTiles extends StatelessWidget {
 class NeedsYou extends StatelessWidget {
   const NeedsYou({required this.data, super.key});
 
-  final HomeSnapshot data;
+  final HomeSnapshot? data;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
+    final data = this.data;
+    if (data == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HomeHeading('home.needs_you'.tr),
+          for (final i in [0, 1]) ...[
+            if (i > 0) const SizedBox(height: 8),
+            EduCard(
+              child: SkeletonRow([context.type.t, context.type.cap], i: i, lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md), end: const SkeletonBox.stamp(56), padding: const EdgeInsets.all(16)),
+            ),
+          ],
+        ],
+      );
+    }
     final first = data.student.name.split(' ').first;
     final mine = data.due
         .where((d) => d.kind != DueKind.event)
@@ -267,10 +289,22 @@ class _HomeworkRow extends StatelessWidget {
 class ComingUp extends StatelessWidget {
   const ComingUp({required this.items, super.key});
 
-  final List<UpcomingItem> items;
+  /// Null while they load.
+  final List<UpcomingItem>? items;
 
   @override
   Widget build(BuildContext context) {
+    final items = this.items;
+    if (items == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // How much needs the family stands above it is not known yet: a bar, and no words that move.
+          Padding(padding: const EdgeInsets.only(top: 24, bottom: 12), child: SkeletonText(context.type.h3, .3)),
+          SkeletonRows(2, indent: 78, (i) => SkeletonRow([context.type.t, context.type.cap], i: i, lead: const SkeletonBox(width: 48, height: 52, radius: AppRadius.md))),
+        ],
+      );
+    }
     if (items.isEmpty) return const SizedBox.shrink();
     final c = context.app;
     return Column(

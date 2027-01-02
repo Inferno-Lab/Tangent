@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, closedByWeek, closedRules, fmtDate, parseDay, schoolToday, subjectColour, type ClosedRules } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, EmptyState, Field, gradeLabel, Icon, Segmented, Skeleton, currentLanguage, rowFill, t } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, EmptyState, Field, gradeLabel, Icon, Segmented, Skeleton, currentLanguage, rowFill, t, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, dateLabel, useGrades, useMediums, useSchoolConfig, useSetting } from '../../app/kit';
@@ -260,7 +260,7 @@ export function ClassesTab({ tabs }: Tab) { const app = useApp();
   const [medium, setMedium] = useState('');
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_classes')} overlays={ed.overlay}
     actions={ed.can('classes') && <AddBtn onClick={() => ed.open('classes')}>{t('admin.year_tabs.add_class')}</AddBtn>}>{body}</Frame>;
-  if (!ed.list.data || !classes.data) return frame(classes.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
+  if (!ed.list.data || !classes.data) return frame(<NotYet q={ed.list.data ? classes : ed.list} />);
   if (!classes.data.length) return frame(<EmptyState scene="year" label={t('admin.setup_sections.add_the_first_class')} onAction={ed.can('classes') ? () => ed.open('classes') : undefined} />);
   const find = q.trim().toLowerCase();
   const shown = classes.data.filter((c) => (!medium || c.medium === medium) && (!find || `${c.name} ${c.classTeacherName ?? ''} ${mediums.name(c.medium)}`.toLowerCase().includes(find)));
@@ -307,7 +307,7 @@ export function SubjectsTab({ tabs }: Tab) { const app = useApp();
   const taught = useSetupSections(['class_subjects'], say);
   const frame = (body: React.ReactNode) => <Frame tabs={tabs} toast={toast} sub={t('admin.year_tabs.sub_subjects')} overlays={<>{ed.overlay}{taught.overlay}</>}
     actions={ed.can('subjects') && <AddBtn onClick={() => ed.open('subjects')}>{t('admin.year_tabs.add_subject')}</AddBtn>}>{body}</Frame>;
-  if (!ed.list.data || !subjects.data) return frame(subjects.isError ? <EmptyNote icon="warning" title={t('admin.year_tabs.didnt_load')} /> : <Loading ed={ed} />);
+  if (!ed.list.data || !subjects.data) return frame(<NotYet q={ed.list.data ? subjects : ed.list} />);
   if (!subjects.data.length) return frame(<EmptyState scene="subjects" onAction={ed.can('subjects') ? () => ed.open('subjects') : undefined} />);
   // Without a timetable there are no periods to count and no teachers to read off it; the grades are in the section below.
   const timed = has('timetable');
@@ -425,10 +425,9 @@ function PublicHolidays({ onClose, onDone }: { onClose: () => void; onDone: (m: 
   return (
     <Dialog title={t('admin.year_page.bring_in_public_holidays')} onClose={onClose} width={520}>
       <div className="stack">
-        {list.isLoading ? <Skeleton kind="rows" rows={3} />
-          : list.isError ? <div className="emsg" role="alert">{(list.error as Error).message}</div>
-          : !list.data!.length ? <EmptyNote icon="calendar" title={t('admin.year_page.no_public_holidays_came_back')} body={t('admin.year_page.the_connection_has_none_for')} />
-          : <div className="lscroll" style={{ maxHeight: 360 }}>{list.data!.map((h) => (
+        {!list.data ? <NotYet q={list} rows={3} />
+          : !list.data.length ? <EmptyNote icon="calendar" title={t('admin.year_page.no_public_holidays_came_back')} body={t('admin.year_page.the_connection_has_none_for')} />
+          : <div className="lscroll" style={{ maxHeight: 360 }}>{list.data.map((h) => (
               <div key={key(h)} className="kv" style={{ alignItems: 'center' }}>
                 <Checkbox label={h.name} checked={!h.have && !off.has(key(h))} disabled={h.have} onChange={(on) => { const n = new Set(off); if (on) n.delete(key(h)); else n.add(key(h)); setOff(n); }} />
                 <b className="num">{h.have ? t('admin.year_page.already_a_holiday', { day: dateLabel(h.date) }) : dateLabel(h.date)}</b>

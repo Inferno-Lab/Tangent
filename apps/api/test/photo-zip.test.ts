@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { zip } from '@tangent/db';
 import { startHarness, type Harness } from './harness.js';
 
@@ -45,6 +45,7 @@ describe('photos from a zip', () => {
     const { PhotoZipService } = await import('../src/school/photo-zip.js');
     const msg = await (h.app.get(PhotoZipService) as any).run({ id: 'job_t', schoolId: school, kind: 'people.photoZip', payload: { importId: started.json[0].id }, attempts: 0 });
     expect(msg).toBe('2 of 4 photos matched.');
+    await expect(r.adapter.storage!.get(r.ctx, `schools/${h.slug}/photo_zip/fil_zip1/photos.zip`), 'a whole school’s photos do not stay in storage once read').rejects.toThrow();
     const row = (await h.call('GET', '/v1/moving-in/photos', { token: admin })).json[0];
     expect(row).toMatchObject({ status: 'done', total: 4, done: 4, matched: 2 });
     expect(row.unmatched).toEqual(['NOBODY-123', `${c.admission_no.replace(/\//g, '_')} (not a photo)`]);
@@ -75,6 +76,61 @@ describe('photos from a zip', () => {
     expect((await h.call('GET', '/v1/moving-in/photos', { token: admin })).json[0].unmatched).toEqual([`${a.admission_no.replace(/\//g, '-')} Transfer certificate (not a PDF)`]);
   });
 
+  // The queue runs a job that broke again after a minute, then ten: what broke must not cost the school its zip, nor file anything twice.
+  it('starts again after storage failed for a moment, and files every photo and document once', async () => {
+    const [a, b] = await h.schoolSql("select id, admission_no from students where status = 'active' and admission_no <> '' order by admission_no offset 3 limit 2");
+    const no = (s: any) => s.admission_no.replace(/\//g, '-');
+    const file = zip([
+      { name: `${no(a)}.jpg`, content: jpeg },
+      { name: `term 1/${no(a)} Report card.pdf`, content: Buffer.from('%PDF-1.4\n% term 1\n') },
+      { name: `term 1/${no(a)} Report card.pdf`, content: Buffer.from('%PDF-1.4\n% term 2\n') },
+      { name: `${no(b)} Birth certificate.pdf`, content: Buffer.from('%PDF-1.4\n% birth\n') },
+    ]);
+    const { HubService } = await import('../src/school/hub.service.js');
+    const { PhotoZipService } = await import('../src/school/photo-zip.js');
+    const school = (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id;
+    const { ctx, adapter } = await h.app.get(HubService).hub.resolve('storage', school, h.slug);
+    const storage = adapter.storage!;
+    const send = async (id: string) => {
+      const key = `schools/${h.slug}/photo_zip/${id}/all.zip`;
+      await storage.put(ctx, key, file, 'application/zip');
+      await h.schoolSql("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ($1, 'photo_zip', 'school', 'all.zip', 'application/zip', $2, $3, 'clean')", [id, file.length, key]);
+      const importId = (await h.call('POST', '/v1/moving-in/photos', { token: admin, body: { fileId: id } })).json[0].id;
+      return { key, run: (attempts: number) => (h.app.get(PhotoZipService) as any).run({ id: 'job_r', schoolId: school, kind: 'people.photoZip', payload: { importId }, attempts }) };
+    };
+    const state = async () => (await h.call('GET', '/v1/moving-in/photos', { token: admin })).json[0];
+    const down = () => Promise.reject(new Error('storage timed out'));
+    const kept = () => h.schoolSql("select kind, owner_id, name from files where kind in ('student_photo', 'student_document') and owner_id = any($1) and deleted_at is null order by kind, name", [[a.id, b.id]]);
+    const all = [{ kind: 'student_document', owner_id: b.id, name: 'Birth certificate.pdf' }, ...[1, 2].map(() => ({ kind: 'student_document', owner_id: a.id, name: 'Report card.pdf' })), { kind: 'student_photo', owner_id: a.id, name: `${no(a)}.jpg` }];
+    try {
+      const one = await send('fil_zip3');
+      vi.spyOn(storage, 'get').mockImplementationOnce(down);
+      await expect(one.run(1)).rejects.toThrow('storage timed out');
+      expect((await state()).status).toBe('running');
+      // Half way: two are in when it breaks.
+      const put = storage.put.bind(storage);
+      let n = 0;
+      const puts = vi.spyOn(storage, 'put').mockImplementation((...x) => (++n === 3 ? down() : put(...x)));
+      await expect(one.run(2)).rejects.toThrow('storage timed out');
+      puts.mockRestore();
+      // Everything is in, and the zip would not go.
+      vi.spyOn(storage, 'remove').mockImplementationOnce(down);
+      await expect(one.run(3)).rejects.toThrow('storage timed out');
+      expect(await state()).toMatchObject({ status: 'done', total: 4, matched: 4 });
+      await one.run(1);
+      expect(await state()).toMatchObject({ status: 'done', total: 4, matched: 4, error: null });
+      expect(await kept()).toEqual(all);
+      expect((await h.schoolSql("select count(*)::int n from files where kind = 'student_photo' and owner_id = $1", [a.id]))[0].n).toBe(1);
+      await expect(storage.get(ctx, one.key), 'the zip goes in the end').rejects.toThrow();
+      // Broken every time, it says so instead of "running" for ever, and the zip does not stay behind.
+      const two = await send('fil_zip4');
+      vi.spyOn(storage, 'get').mockImplementationOnce(down);
+      await expect(two.run(3)).rejects.toThrow('storage timed out');
+      expect(await state()).toMatchObject({ status: 'failed', error: 'Something went wrong while the zip was being read. Send it again.' });
+      await expect(storage.get(ctx, two.key)).rejects.toThrow();
+    } finally { vi.restoreAllMocks(); }
+  });
+
   it('keeps a photo’s small copy beside it: only an image, only small, only by whoever added the photo', async () => {
     const me = (await h.call('GET', '/v1/me', { token: admin })).json;
     const userId = me.user?.id ?? me.id;
@@ -91,5 +147,12 @@ describe('photos from a zip', () => {
     expect(again.thumbId).not.toBe(ok.json.thumbId);
     expect((await h.schoolSql("select count(*)::int n from files where owner_id = 'thumb:fil_ph1' and deleted_at is null"))[0].n).toBe(1);
     expect((await h.schoolSql("select count(*)::int n from files where owner_id = 'alb_x' and deleted_at is null"))[0].n).toBe(1);
+    // Removing the photo removes its small copy, which still showed it.
+    const small = (await h.schoolSql("select storage_key from files where owner_id = 'thumb:fil_ph1' and deleted_at is null"))[0].storage_key;
+    expect((await h.call('DELETE', '/v1/files/fil_ph1', { token: admin })).status).toBeLessThan(300);
+    expect((await h.schoolSql("select count(*)::int n from files where (id = 'fil_ph1' or owner_id = 'thumb:fil_ph1') and deleted_at is null"))[0].n).toBe(0);
+    const { HubService } = await import('../src/school/hub.service.js');
+    const r = await h.app.get(HubService).hub.resolve('storage', (await h.registry.query('select id from schools where slug = $1', [h.slug])).rows[0].id, h.slug);
+    await expect(r.adapter.storage!.get(r.ctx, small)).rejects.toThrow();
   });
 });

@@ -16,6 +16,7 @@ import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -155,8 +156,46 @@ class _Figures extends StatelessWidget {
   }
 }
 
-/// The figures' room while they load, so nothing under them moves; none when there is nothing to come.
-Widget _awaited(ViewState state) => SizedBox(height: state == ViewState.loading ? 169 : 0);
+/// The figures while they load, each in its cell, so nothing under them moves; nothing when there is nothing to come.
+class _FiguresToCome extends StatelessWidget {
+  const _FiguresToCome(this.state);
+
+  final ViewState state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state != ViewState.loading) return const SizedBox.shrink();
+    Widget cell(double w) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [SkeletonText(context.type.h3, w), const SizedBox(height: 2), SkeletonText(context.type.cap, .7)],
+        ),
+      ),
+    );
+    return Skeleton([
+      const SizedBox(height: 16),
+      EduCard(
+        child: Column(
+          children: [
+            for (var i = 0; i < 2; i++) ...[
+              if (i > 0) const Hr(),
+              SizedBox(
+                height: 76,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [cell(.4), VerticalDivider(width: 1, thickness: 1, color: context.app.line), cell(i == 0 ? .3 : .6)],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ]);
+  }
+}
 
 /// The child shown: attendance this month, homework still to do, fees due and their class teacher, from Home's load.
 class ChildFigures extends StatelessWidget {
@@ -168,17 +207,16 @@ class ChildFigures extends StatelessWidget {
     return Obx(() {
       dash.state.value;
       final data = dash.snapshot;
-      if (data == null) return _awaited(dash.state.value);
+      if (data == null) return _FiguresToCome(dash.state.value);
       // A due line names its child by id, or only by first name (fees); a line naming neither is the child's own.
       final first = data.student.name.split(' ').first;
       final mine = data.due.where((d) => d.studentId != null ? d.studentId == data.student.id : (d.childName == null || d.childName == first));
       final homework = mine.where((d) => d.kind == DueKind.homework).length;
       final fees = mine.where((d) => d.kind == DueKind.fee && !(d.installment?.paid ?? true)).fold<num>(0, (s, d) => s + d.installment!.due);
-      final marked = data.summary.present + data.summary.absent + data.summary.lateCount;
       final teacher = data.teacherNames[data.schoolClass.classTeacherId] ?? '';
       return _Figures(id: data.student.id, items: [
         if (SchoolConfig.has('attendance'))
-          ('profile.fig_attendance', marked == 0 ? '—' : '${data.summary.percent.round()}%', marked == 0 ? null : context.app.okText, () => Get.toNamed<void>(AppRoutes.attendance)),
+          ('profile.fig_attendance', data.summary.shown, data.summary.marked == 0 ? null : context.app.okText, () => Get.toNamed<void>(AppRoutes.attendance)),
         if (SchoolConfig.has('homework')) ('profile.fig_homework', '$homework', null, () => Get.toNamed<void>(AppRoutes.homework)),
         // Fees are the family's: a student is never shown them (the server refuses them too).
         if (SchoolConfig.has('fees') && Get.find<AuthService>().role == UserRole.parent)
@@ -198,7 +236,7 @@ class TeacherFigures extends StatelessWidget {
     final t = Get.find<TeacherHomeController>();
     return Obx(() {
       t.state.value;
-      if (t.teacher == null) return _awaited(t.state.value);
+      if (t.teacher == null) return _FiguresToCome(t.state.value);
       final lessons = t.today.where((p) => p.slot.kind == PeriodKind.klass).length;
       return _Figures(id: t.teacher!.id, items: [
         ('profile.fig_classes', '${t.classes.length}', null, () => ShellController.showTab('classes')),

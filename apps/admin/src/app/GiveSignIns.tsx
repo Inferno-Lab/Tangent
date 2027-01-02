@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SignInGiven, SignInPerson, SignInWho } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, FormError, Segmented, Skeleton, confirmFirst, printDoc, t, useMore } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, FormError, Segmented, confirmFirst, printDoc, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from './context';
 import { problem, useSchoolConfig, useSetting } from './kit';
 
@@ -60,7 +60,7 @@ export function GiveSignIns({ who, title, classId, only, onClose }: { who: SignI
   if (made.length || make.isPending) {
     return (
       <Dialog title={title} tag={{ text: t('admin.give.made_n', { n: made.length }), tone: 'g' }} onClose={make.isPending ? () => undefined : close} width={640}>
-        <p className="help" role="status" style={{ marginTop: 0 }}>{make.isPending ? t('admin.give.making', { done: made.length, all: Math.max(picked.length, made.length) }) : t('admin.give.shown_once')}</p>
+        <p role="status">{make.isPending ? t('admin.give.making', { done: made.length, all: Math.max(picked.length, made.length) }) : t('admin.give.shown_once')}</p>
         <div className="lscroll">
           {made.map((g) => (
             <div key={g.id} className="kv stk">
@@ -82,10 +82,9 @@ export function GiveSignIns({ who, title, classId, only, onClose }: { who: SignI
   }
   return (
     <Dialog title={title} onClose={onClose} width={640}>
-      <p className="help" style={{ marginTop: 0 }}>{only && again.length ? t('admin.give.again_body') : t('admin.give.intro')}</p>
+      <p>{only && again.length ? t('admin.give.again_body') : t('admin.give.intro')}</p>
       {!only && all.length > 0 && <Segmented label={t('admin.give.show')} value={show} onChange={(v) => setShow(v as 'without' | 'all')} options={[{ value: 'without', label: t('admin.give.without') }, { value: 'all', label: t('admin.give.everyone') }]} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />}
-      {list.isLoading ? <Skeleton kind="table" rows={4} />
-        : list.isError ? <div className="emsg" role="alert">{(list.error as Error).message}</div>
+      {!list.data ? <NotYet q={list} rows={4} />
           : !shown.length ? <EmptyNote icon="check" title={all.length ? t('admin.give.all_have') : t('admin.give.nobody')} body={all.length ? t('admin.give.all_have_body') : t('admin.give.nobody_body')} />
             : (
               <div className="lscroll">

@@ -32,8 +32,8 @@ export const gaps = () => {
   for (const p of parents) {
     // A navigation rail (a report list, settings sections) is a menu beside its page, not a column that should end with it.
     const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
-    // a board's lanes (.adm, .board) are as long as the data in them
-    if (kids.length < 2 || p.closest('.adm,.board')) continue;
+    // a board's lanes are as long as the data in them
+    if (kids.length < 2 || p.closest('.board')) continue;
     const rows = new Map();
     for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 8); rows.set(t, [...(rows.get(t) ?? []), k]); }
     for (const row of rows.values()) {
@@ -64,7 +64,7 @@ export const gaps = () => {
     // Columns inside one card (a ticket's two halves) are that card's own design, not page columns ending apart.
     if (boxes.includes(p) || boxes.some((b) => b.contains(p))) continue;
     // boards (admissions, exams) are lanes of cards, whose lengths are the data
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.board')) continue;
     // a navigation rail (settings sections, wizard steps) is a menu, not a column of content
     const kids = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && k.tagName !== 'NAV' && getComputedStyle(k).position !== 'sticky');
     const rows = new Map();
@@ -75,27 +75,6 @@ export const gaps = () => {
       const bs = cols.map(([, b]) => b);
       const d = Math.round(Math.max(...bs) - Math.min(...bs));
       if (d > 16) out.push(`columns end unevenly by ${d}px: ${cols.map(([k, b]) => `${nm(k)}@${Math.round(b)}`).join(' | ')}`);
-    }
-  }
-  // a row of a grid that cards leave half empty (one card of two, two of three): the space beside it is a hole
-  for (const p of main.querySelectorAll('*')) {
-    const cs = getComputedStyle(p);
-    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
-    if (p.closest('header,.hd,.popm,.sxp,.mod,.drw,.ch,.tgrow,.adm,.board')) continue;
-    // A calendar's last week stops where the month does; today's ring makes its day a box, on the days it falls in that week.
-    if (p.closest('[role=grid]')) continue;
-    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
-    if (!kids.length) continue;
-    const pr = p.getBoundingClientRect();
-    const rows = new Map();
-    for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
-    for (const row of rows.values()) {
-      // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
-      // A column beside the cards that holds cards of its own (a side panel) fills the row too.
-      const top = Math.round(row[0].getBoundingClientRect().top / 12);
-      const beside = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && Math.round(k.getBoundingClientRect().top / 12) === top);
-      const reach = Math.max(...[...row, ...beside].map((k) => k.getBoundingClientRect().right)) - pr.left;
-      if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
     }
   }
   // blank inside a card
@@ -122,6 +101,41 @@ export const gaps = () => {
   for (const k of [...main.children].filter((e) => vis(e))) {
     const r = k.getBoundingClientRect();
     if (r.width > 300 && right - r.right > 120 && k.tagName !== 'HEADER' && !k.matches('.seg')) out.push(`stops short of the right edge: ${nm(k)} by ${Math.round(right - r.right)}px`);
+  }
+  return [...new Set(out)];
+};
+
+/** --scans holes: a row of a grid that cards leave half empty (one card of two, two of three), on a page or in the popup on top: the space beside it is a hole */
+export const holes = () => {
+  const root = window.__scanRoot ?? document.querySelector('.mn');
+  if (!root) return [];
+  const out = [];
+  const nm = (el) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`;
+  const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 60 && r.height > 24 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
+  const boxed = (el) => {
+    const cs = getComputedStyle(el);
+    const fill = cs.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
+    return (fill || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') || /inset/.test(cs.boxShadow)) && parseFloat(cs.borderTopLeftRadius) >= 12;
+  };
+  for (const p of root.querySelectorAll('*')) {
+    const cs = getComputedStyle(p);
+    if (!cs.display.includes('grid') || cs.gridTemplateColumns.split(' ').length < 2) continue;
+    if (p.closest('header,.hd,.popm,.sxp,.ch,.tgrow,.board') || (!window.__scanRoot && p.closest('.mod,.drw'))) continue;
+    // A calendar's last week stops where the month does; today's ring makes its day a box, on the days it falls in that week.
+    if (p.closest('[role=grid]')) continue;
+    const kids = [...p.children].filter((k) => vis(k) && boxed(k) && k.getBoundingClientRect().height > 60);
+    if (!kids.length) continue;
+    const pr = p.getBoundingClientRect();
+    const rows = new Map();
+    for (const k of kids) { const t = Math.round(k.getBoundingClientRect().top / 12); rows.set(t, [...(rows.get(t) ?? []), k]); }
+    for (const row of rows.values()) {
+      // How far across the row its cards reach: a hole is space left at the row's end, not between cards.
+      // A column beside the cards that holds cards of its own (a side panel) fills the row too.
+      const top = Math.round(row[0].getBoundingClientRect().top / 12);
+      const beside = [...p.children].filter((k) => vis(k) && k.getBoundingClientRect().height > 60 && Math.round(k.getBoundingClientRect().top / 12) === top);
+      const reach = Math.max(...[...row, ...beside].map((k) => k.getBoundingClientRect().right)) - pr.left;
+      if (reach < pr.width * 0.7) out.push(`row half empty: ${row.map(nm).join(' | ')} reach ${Math.round((reach / pr.width) * 100)}% of ${nm(p)}`);
+    }
   }
   return [...new Set(out)];
 };
@@ -187,8 +201,8 @@ export const cutoff = () => {
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || el.closest('svg') && el.tagName !== 'svg') continue;
-    // a rolling number hides its digit strips on purpose; its readable copy is checked like any text
-    if (el.closest('.roll')) continue;
+    // a rolling number hides its digit strips on purpose (its readable copy is checked like any text), and a sign-in picture runs past its frame
+    if (el.closest('.roll, .la')) continue;
     const txt = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`text cut: ${name(el)} "${txt}"`);
     else if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && el.children.length && cs.textOverflow !== 'ellipsis') out.push(`hides sideways: ${name(el)} ${el.scrollWidth}>${el.clientWidth} "${txt}"`);
@@ -199,10 +213,6 @@ export const cutoff = () => {
     }
     // An empty field's example must show whole; a typed value longer than its box scrolls inside it, as every input does.
     if (el.matches('input,textarea') && el.placeholder && !el.value && cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1) out.push(`input text cut: ${name(el)} "${el.placeholder}"`);
-    if (el.matches('input[placeholder]') && !el.value) {
-      const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      if (c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) out.push(`placeholder cut: ${name(el)} "${el.placeholder}"`);
-    }
   }
   return [...new Set(out)].slice(0, 25);
 };
@@ -428,7 +438,10 @@ export const tips = async () => {
 /**
  * Fields side by side (always run, failing): the boxes of fields that share a row start and end on one line, and a button
  * beside them lines up with them. A label that wraps to two lines, or a field with no label beside one with a label, pushed
- * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts.
+ * one box lower than its neighbour (seen in dialogs and on settings pages). A label starts where its box starts. And a pair takes
+ * the room its fields take (an empty line kept for a message set the next row 6px further off than after a single field).
+ * An empty field's hint shows whole: an example cut off mid-word explains nothing. A popup's title keeps off its first field.
+ * A note among the fields (.help) is one size whatever its tag, and keeps the gap its stack gives every part of it.
  */
 export const fields = () => {
   const out = [];
@@ -456,7 +469,8 @@ export const fields = () => {
     seen.add(p);
     const kids = [...p.children].filter(shown).flatMap((k) => {
       const fld = k.matches('.fld') ? k : k.querySelectorAll('.fld').length === 1 && [...k.querySelectorAll('*')].every((x) => !x.matches(CONTROL) || x.closest('.fld')) ? k.querySelector('.fld') : null;
-      if (fld) return [fld];
+      // (a tick that is a field of its own has no box: it stands level with its neighbour's)
+      if (fld) return [box(fld) ? fld : fld.querySelector('[role="checkbox"]') ?? fld];
       if (k.querySelector('.fld')) return [];
       // (a table row's own buttons are never beside a field: a search field with no Scan button beside it climbed to the page and read them)
       return k.matches(CONTROL) ? [k] : [...k.querySelectorAll(CONTROL)].filter((x) => shown(x) && !x.parentElement.closest(CONTROL) && !x.closest('.rw,.grd,.trow,tr'));
@@ -488,6 +502,41 @@ export const fields = () => {
         out.push(`${off.map((x) => `“${(x.k.getAttribute('aria-label') ?? (x.k.closest('label')?.textContent || x.k.textContent) ?? '').trim().slice(0, 24)}”`).join(', ')} beside ${name(boxes[0].k)} ${off.length === 1 ? 'is' : 'are'} not level with its box (${Math.round(Math.max(...off.map((x) => Math.abs(mid(x.b) - mid(boxes[0].b)))))}px)`);
       }
     }
+  }
+  for (const h of root.querySelectorAll('.dlg>h3')) {
+    const f = h.parentElement.querySelector('.fld'), gap = f && shown(f) ? f.getBoundingClientRect().top - h.getBoundingClientRect().bottom : 99;
+    if (gap < 12) out.push(`the title “${h.textContent.trim().slice(0, 28)}” stands ${Math.round(gap)}px over its first field`);
+  }
+  const pen = document.createElement('canvas').getContext('2d');
+  for (const el of root.querySelectorAll('input[placeholder]')) {
+    // A translation's hint repeats the school's own words, which stand whole in their own field above it.
+    if (el.value || !shown(el) || [...root.querySelectorAll('input,textarea')].some((x) => x.value === el.placeholder)) continue;
+    // The hint's own box: a search field's clear button takes its room from it, seen or not.
+    const cs = getComputedStyle(el, '::placeholder');
+    pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; pen.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    const over = pen.measureText(el.placeholder).width - parseFloat(cs.width);
+    if (over > 0.5) out.push(`the hint “${el.placeholder}” is cut: ${Math.ceil(over)}px more than its field`);
+  }
+  for (const two of root.querySelectorAll('.two')) {
+    const parts = [...two.querySelectorAll('.fld>*')].filter(shown).map((x) => x.getBoundingClientRect());
+    if (!shown(two) || !parts.length || [...two.children].some((k) => shown(k) && !k.querySelector('.fld') && !k.matches('.fld'))) continue;
+    // The room to the next line that a negative margin takes back is none of its own.
+    const r = two.getBoundingClientRect(), over = Math.min(...parts.map((q) => q.top)) - r.top, under = r.bottom + Math.min(0, parseFloat(getComputedStyle(two).marginBottom)) - Math.max(...parts.map((q) => q.bottom));
+    for (const [gap, side] of [[over, 'above'], [under, 'under']]) if (gap > 2) out.push(`an empty line of ${Math.round(gap)}px ${side} the fields ${name(two)}`);
+    // And its lines stand evenly: what starts below everything before it starts a line.
+    const lines = [];
+    for (const q of parts.sort((a, b) => a.top - b.top)) { const at = lines.at(-1); if (at && q.top < at.end + 12) at.end = Math.max(at.end, q.bottom); else lines.push({ top: q.top, end: q.bottom }); }
+    const between = lines.slice(1).map((l, i) => l.top - lines[i].end);
+    if (between.length > 1 && Math.max(...between) - Math.min(...between) > 2) out.push(`the lines of fields ${name(two)} stand ${between.map((x) => Math.round(x)).join(', ')}px apart`);
+  }
+  for (const n of root.querySelectorAll('.help')) {
+    if (!shown(n)) continue;
+    const s = getComputedStyle(n), says = `note “${n.textContent.trim().slice(0, 28)}”`;
+    if (n.closest('.dlg') && parseFloat(s.fontSize) > 13) out.push(`${says} is ${s.fontSize}, not a note's 13px`);
+    const up = n.previousElementSibling, gap = up && shown(up) ? n.getBoundingClientRect().top - up.getBoundingClientRect().bottom : 0;
+    if (n.parentElement.matches('.stack') && up && s.marginTop === '0px') out.push(`${says} stands right under what is above it`);
+    // (a hint further from its own field than its fields are from one another reads as the next one's)
+    if (n.parentElement.matches('.fld') && gap > 12) out.push(`${says} stands ${Math.round(gap)}px under its field`);
   }
   return [...new Set(out)];
 };
@@ -542,7 +591,8 @@ export const corners = () => {
 /**
  * Long data: an email address or a web link is as long as whoever typed it, and the test school's may be short. Every one shown
  * in a card is stretched to a long one for a moment; text that then runs out of its card (which clips it) fails. So is the label of
- * every row with a button at its end (a backup, by whom): the button stays in the card however long the label is.
+ * every row with a button at its end (a backup, by whom): the button stays in the card however long the label is. And a list that
+ * scrolls is given less room than it needs: its rows keep their height (a column that flexes pressed them onto one another).
  */
 export const longdata = () => {
   const out = [];
@@ -574,6 +624,15 @@ export const longdata = () => {
     const over = Math.max(...btns.map((b) => b.getBoundingClientRect().right)) - right;
     n.nodeValue = was;
     if (over > 1) out.push(`button “${btns.at(-1).textContent.trim().slice(0, 40)}” runs ${Math.round(over)}px out of its card when the row's label is long`);
+  }
+  for (const list of main.querySelectorAll('.lscroll')) {
+    const cs = getComputedStyle(list), was = list.style.cssText;
+    if (!cs.display.endsWith('flex') || cs.flexDirection !== 'column' || !list.getClientRects().length) continue;
+    const tall = (room) => { list.style.cssText = `${was};flex:none!important;min-height:0!important;max-height:none!important;height:${room}!important`; return [...list.children].map((r) => r.getBoundingClientRect().height); };
+    const all = tall('auto'), few = tall('40px');
+    list.style.cssText = was;
+    const at = all.findIndex((h, i) => few[i] < h - 1);
+    if (at >= 0) out.push(`row “${list.children[at].textContent.trim().slice(0, 30)}” is squeezed from ${Math.round(all[at])}px to ${Math.round(few[at])}px when its list has more than fits`);
   }
   return out.slice(0, 6);
 };
@@ -927,7 +986,8 @@ export const numbers = () => {
 
 /**
  * Pairs: rows of one list answer alike. In some rows the value sat beside its label and in others it had dropped under it (the
- * owner's "What reaches this school's families"), and rows side by side started their labels at different heights.
+ * owner's "What reaches this school's families"), and rows side by side started their labels at different heights. Figures one
+ * under another start on one line (on a phone all but the first stood 12px in).
  */
 export const pairs = () => {
   const out = [];
@@ -951,6 +1011,8 @@ export const pairs = () => {
         const under = same.filter((x) => x.dropped);
         if (under.length && under.length < same.length) out.push(`${under.length} of ${same.length} rows drop their value under the label, the others keep it beside (.${same[0].el.className.split(' ')[0]}): “${txt(under[0].el)}”`);
       }
+      const figs = rows.filter((x) => x.el.matches('.kpi'));
+      figs.slice(1).forEach((x, i) => { const in_ = x.first.left - figs[i].first.left; if (x.r.top >= figs[i].r.bottom - 1 && Math.abs(in_) > 1) out.push(`figure “${txt(x.el)}” starts ${Math.round(in_)}px off the one above it`); });
       const side = rows.filter((x) => x.el.matches('.kv'));
       for (const a of side) for (const b of side) if (a.r.left < b.r.left && Math.abs(a.r.top - b.r.top) < 12) {
         const mid = (x) => (x.first.top + x.first.bottom) / 2;

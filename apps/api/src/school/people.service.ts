@@ -397,7 +397,7 @@ export class PeopleService {
 
   async enquiries(t: TenantCtx): Promise<EnquiryRow[]> {
     const rules = await this.rules(t);
-    const { rows } = await t.pool.query(`${this.enquirySql} order by e.created_at desc, e.id limit 300`);
+    const { rows } = await t.pool.query(`${this.enquirySql} where s.erased_at is null order by e.created_at desc, e.id limit 300`);
     return rows.map((r) => this.enquiryRow(r, rules));
   }
 

@@ -96,12 +96,13 @@ void main() {
         if (row.width < wide) continue;
         alone++;
         final icon = tester.getRect(find.descendant(of: cell, matching: find.byType(Icon, skipOffstage: false), skipOffstage: false).first);
-        // The words themselves: what holds them may be as wide as the row.
-        final words = [
-          for (final t in find.descendant(of: cell, matching: find.byType(Text, skipOffstage: false), skipOffstage: false).evaluate())
+        // The words themselves, and a count's badge: what holds them may be as wide as the row.
+        final says = find.byWidgetPredicate((w) => w is Text || '${w.runtimeType}' == '_Count', skipOffstage: false);
+        final end = [
+          for (final t in find.descendant(of: cell, matching: says, skipOffstage: false).evaluate())
             tester.getRect(find.byElementPredicate((x) => x == t, skipOffstage: false)).right,
         ].reduce(max);
-        expect((icon.left + words) / 2, moreOrLessEquals(row.center.dx, epsilon: 1));
+        expect((icon.left + end) / 2, moreOrLessEquals(row.center.dx, epsilon: 1));
       }
       expect(alone, greaterThan(0), reason: 'Sign out at least');
       await tester.pumpWidget(const SizedBox.shrink());

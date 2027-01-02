@@ -15,8 +15,8 @@ abstract final class Formatters {
   /// A count in the school's way of grouping digits.
   static String count(num n) => NumberFormat.decimalPattern(_locale).format(n);
 
-  /// The seven days' letters, Monday first, for a month's header.
-  static List<String> weekdayLetters() => [for (var i = 1; i <= 7; i++) DateFormat('ccccc').format(DateTime(2024, 1, i))];
+  /// The seven days' letters from the first day of the school's week, for a month's header (1 January 2024 was a Monday).
+  static List<String> weekdayLetters() => [for (var i = 0; i < 7; i++) DateFormat('ccccc').format(DateTime(2024, 1, SchoolConfig.weekStarts + i))];
 
   // intl knows most locales; one it does not falls back to its language, then to English.
   static String get _locale {

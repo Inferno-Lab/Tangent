@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { amountText, currencySymbol, fmtDate, fmtMoney, readAmount, roundMoney, schoolToday, type InvoiceRow, type StudentDetail } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, Field, SelectField, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, Field, SelectField, useShake, t, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { DialogActions as Actions, problem, useSetting } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -64,7 +64,7 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
   };
   return (
     <Dialog title={t('admin.collect_fee.collect_a_fee_from', { name: student.name })} onClose={onClose} shake={shake.cls} width={600}>
-      {fam.isLoading ? <Skeleton kind="rows" rows={3} /> : (
+      {!fam.data ? <NotYet q={fam} rows={3} /> : (
         <form onSubmit={submit} noValidate className="stack">
           {bills.length === 0 ? <EmptyNote icon="fees" title={t('admin.collect_fee.nothing_is_due', { name: student.name })} body={advances ? t('admin.collect_fee.nothing_due_credit') : t('admin.collect_fee.nothing_due_body')} /> : (
             <div>
@@ -92,8 +92,8 @@ export function CollectFeeDialog({ student, onClose, onDone }: { student: Studen
               {cheque && <Field placeholder={t('admin.collect_fee.bank_example')} label={t('admin.collect_fee.bank')} value={bank} onChange={setBank} maxLength={60} />}
             </div>
           )}
-          {extra > 0 && advances && <p className="help" style={{ margin: 0 }}>{t('admin.collect_fee.kept_as_credit', { amount: fmtMoney(extra) })}</p>}
-          {cheque && <p className="help" style={{ margin: 0 }}>{t('admin.collect_fee.cheque_waits')}</p>}
+          {extra > 0 && advances && <p className="help">{t('admin.collect_fee.kept_as_credit', { amount: fmtMoney(extra) })}</p>}
+          {cheque && <p className="help">{t('admin.collect_fee.cheque_waits')}</p>}
           <FormError err={Object.fromEntries(Object.entries(err).filter(([k]) => k !== 'amount' && k !== 'reference' && k !== 'method' && !k.startsWith('lines.')))} />
           <Actions onClose={onClose} busy={busy} label={t('admin.collect_fee.record_payment')} />
         </form>

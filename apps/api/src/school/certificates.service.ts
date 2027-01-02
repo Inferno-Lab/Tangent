@@ -285,6 +285,7 @@ export class CertificatesService implements OnModuleInit {
     const r = (await t.pool.query<Raw>(`${SELECT} where x.id = $1`, [id])).rows[0];
     if (!r || (children && !children.includes(r.student_id))) throw notFound(tx('That certificate'));
     if (r.state !== 'issued') throw new ApiError('conflict', tx('This certificate has not been issued.'));
+    if (!r.body) throw new ApiError('conflict', tx('This student’s records were erased, so their certificate cannot be printed again.'));
     const fill = { school: String((await this.settings.doc(t)).values['school.name'] ?? t.info.name), title: r.copy_of ? tx('{type} (duplicate)', { type: r.type_name }) : r.type_name, number: r.number ?? '', date: fmtDate(r.issued_at!.toISOString().slice(0, 10), 'long'),
       body: r.body, student: r.student_name, class: r.class_name, admissionNo: '' };
     const qr = `${schoolSite(this.env.API_BASE_URL, t.info)}/verify/${r.token}`;

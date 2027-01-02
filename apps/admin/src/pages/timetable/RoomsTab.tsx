@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayLabel, schoolToday, type RoomRow } from '@tangent/contracts';
-import { EmptyNote, Checkbox, DateField, Dialog, ErrorLine, Field, NumberField, TimeField, useShake, EmptyState, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { EmptyNote, Checkbox, DateField, Dialog, Field, NumberField, TimeField, useShake, EmptyState, t, busyFor, confirmFirst, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, problem } from '../../app/kit';
@@ -28,7 +28,7 @@ export function RoomsTab({ tabs }: { tabs: React.ReactNode }) {
 
   return (
     <Page title={t('admin.rooms_tab.timetable')} sub={t('admin.rooms_tab.the_school_s_rooms')} tabs={tabs} toast={toast} loading={rooms.isLoading}
-      error={rooms.isError ? { message: (rooms.error as Error).message, retry: () => void rooms.refetch() } : null}
+      error={rooms.isError && !rooms.data ? { message: (rooms.error as Error).message, retry: () => void rooms.refetch() } : null}
       actions={canEdit ? <AddBtn onClick={() => setEdit('new')}>{t('admin.rooms_tab.add_a_room')}</AddBtn> : undefined}
       overlays={edit && <RoomDialog room={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); after(m); }} />}>
       {!list.length ? (
@@ -47,12 +47,12 @@ export function RoomsTab({ tabs }: { tabs: React.ReactNode }) {
           {cur && (
             <Card title={t('admin.rooms_tab.room_on_day', { room: cur.name, day: dayLabel(date) })}>
               <div style={{ maxWidth: 240 }}><DateField label={t('admin.rooms_tab.day')} value={date} onChange={(d) => d && setDate(d)} /></div>
-              {day.isError ? <ErrorLine>{(day.error as Error).message}</ErrorLine> : <>
+              {!day.data ? <NotYet q={day} rows={3} /> : <>
                 <div className="lbl" style={{ marginTop: 12 }}>{t('admin.rooms_tab.lessons_in_it')}</div>
-                {day.data?.lessons.length ? day.data.lessons.map((l) => <div key={`${l.start}${l.label}`} className="kv"><span>{l.start}–{l.end}</span><b>{l.label}</b></div>)
+                {day.data.lessons.length ? day.data.lessons.map((l) => <div key={`${l.start}${l.label}`} className="kv"><span>{l.start}–{l.end}</span><b>{l.label}</b></div>)
                   : <EmptyNote icon="timetable" title={t('admin.rooms_tab.no_lessons_that_day')} />}
                 <div className="lbl" style={{ marginTop: 12 }}>{t('admin.rooms_tab.bookings')}</div>
-                {day.data?.bookings.length ? day.data.bookings.map((b) => (
+                {day.data.bookings.length ? day.data.bookings.map((b) => (
                   <div key={b.id} className="kv" style={{ alignItems: 'center', gap: 12 }}>
                     <span>{b.start}–{b.end}</span><b style={{ flex: 1 }}>{b.purpose}<small style={{ display: 'block', color: 'var(--ink3)' }}>{b.bookedBy}</small></b>
                     {(b.mine || canEdit) && <button className="btn sm" disabled={busyFor(cancel, b.id)} onClick={() => confirmFirst({ title: t('admin.rooms_tab.cancel_q'), body: t('admin.rooms_tab.cancel_q_body'), yes: t('admin.rooms_tab.cancel_q_yes') }, () => cancel.mutate(b.id))}>{t('admin.rooms_tab.cancel_booking')}</button>}
@@ -124,7 +124,7 @@ function RoomDialog({ room, onClose, onDone }: { room: RoomRow | null; onClose: 
         <Field placeholder={t('admin.rooms_tab.note_optional_example')} label={t('admin.rooms_tab.note_optional')} value={f.note} onChange={(note) => setF({ ...f, note })} maxLength={120} />
         <Checkbox checked={f.bookable} onChange={(bookable) => setF({ ...f, bookable })} label={t('admin.rooms_tab.people_can_book_it')} />
         <FormError err={err} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+        <div className="tgrow ends">
           <span>{room && (sure
             ? <span style={{ display: 'flex', gap: 8 }}><button className="btn sm dng" disabled={remove.isPending} onClick={() => remove.mutate()}>{t('admin.rooms_tab.yes_remove')}</button><button className="btn sm" onClick={() => setSure(false)}>{t('admin.rooms_tab.keep')}</button></span>
             : <button className="btn dng" onClick={() => setSure(true)}>{t('admin.rooms_tab.remove_room')}</button>)}</span>

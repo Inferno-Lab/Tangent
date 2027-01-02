@@ -67,6 +67,11 @@ describe('who is signed in', () => {
     expect((await h.call('GET', '/v1/config', { token: parent })).status).toBe(200);
     expect((await h.call('GET', '/v1/dashboard', { token: admin })).status).toBe(200);
   });
+  it('gives the app the school’s own year, whichever month it starts in', async () => {
+    const [year] = await h.schoolSql('select label from academic_years where current');
+    expect(year.label).toBeTruthy();
+    expect((await h.call('GET', '/v1/config', { token: parent })).json.year).toBe(year.label);
+  });
   it('names the school’s own fields in the reader’s language', async () => {
     const fields = (await h.call('GET', '/v1/settings', { token: admin })).json.values['fields.custom'];
     const shown = fields.student.map((x: { key: string }) => x.key === 'social_category' ? { ...x, app: true } : x);
@@ -202,6 +207,18 @@ describe('learning', () => {
     } finally {
       await h.setSettings({ 'homework.handInWith': ['photo', 'text'] });
     }
+  });
+  it('gives a family the marks of the whole school year, and the app every day the school was closed in it', async () => {
+    const [year] = await h.schoolSql<{ from: string }>('select starts_on::text "from" from academic_years where current');
+    const from = addDays(schoolToday(), -200), long = addDays(from, 3), off = addDays(from, 5);
+    await h.schoolSql('update academic_years set starts_on = $1 where current', [from]);
+    const [cls] = await h.schoolSql<{ id: string }>('select class_id id from students where id = $1', [aarav]);
+    await h.schoolSql("insert into attendance_sessions (id, class_id, date, part) values ('ses_yearstart1', $1, $2, 'day') on conflict do nothing", [cls!.id, long]);
+    await h.schoolSql("insert into attendance_marks (session_id, student_id, status) select id, $1, 'present' from attendance_sessions where class_id = $2 and date = $3 on conflict do nothing", [aarav, cls!.id, long]);
+    await h.schoolSql("insert into events (id, title, kind, audience, starts_at) values ('evt_yearstart1', 'Founders’ Day', 'holiday', 'everyone', $1::date)", [off]);
+    expect((await f(parent, `/students/${aarav}/attendance`)).json.map((d: any) => d.date)).toContain(long);
+    expect((await h.call('GET', '/v1/config', { token: parent })).json.closed).toContain(off);
+    await h.schoolSql('update academic_years set starts_on = $1 where current', [year!.from]);
   });
   it('lets a teacher mark attendance, and the family sees it and is told', async () => {
     const marked = await post(teacher, '/attendance', { [aarav]: 'absent' });
@@ -535,6 +552,22 @@ describe('chat, leave and the rest', () => {
     expect(started.status).toBe(200);
     expect((await post(parent, '/threads', { userId: me.id, teacherId: kav })).json.id).toBe(started.json.id);
   });
+  it('keeps the newest messages of a long inbox, and says what a conversation is about in the reader’s language', async () => {
+    const me = (await f(parent, '/me')).json;
+    const thread = (await post(parent, '/threads', { userId: me.id, teacherId: (await f(teacher, '/me')).json.id })).json.id;
+    await h.schoolSql(`insert into thread_messages (id, thread_id, from_kind, sender_name, body, created_at)
+      select 'msg_long_' || n, '${thread}', 'guardian', 'A parent', 'Old ' || n, now() - interval '30 days' + n * interval '1 minute' from generate_series(1, 1000) n`);
+    try {
+      expect((await post(parent, `/threads/${thread}/messages`, { senderId: me.id, text: 'The newest.' })).status).toBe(200);
+      const inbox = (await f(parent, `/users/${me.id}/messages`)).json;
+      expect(inbox.at(-1)).toMatchObject({ threadId: thread, text: 'The newest.' });
+      const about = async (lang: string) => (await h.call('GET', `/v1/f/users/${me.id}/threads`, { token: parent, headers: { 'accept-language': lang } })).json.find((x: any) => x.id === thread).subtitle;
+      expect(await about('en')).toMatch(/^Message for /);
+      expect(await about('hi')).toMatch(/[\u0900-\u097F]/);
+    } finally {
+      await h.schoolSql("delete from thread_messages where id like 'msg_long_%'");
+    }
+  });
   it('takes a leave request, shows it to the school and carries the class teacher’s answer back', async () => {
     const applied = await post(parent, '/leave', { studentId: aarav, from: '2099-02-01T00:00:00.000', to: '2099-02-02', reason: 'Family function' });
     expect(applied.status).toBe(200);
@@ -588,8 +621,9 @@ describe('the teacher’s class', () => {
     expect(other).not.toHaveProperty('attendancePct');
   });
   it('fills approved leave into the roll call and keeps a past day within the correction window', async () => {
-    // Yesterday, or the school day before it when yesterday was a holiday.
+    // Yesterday, whose roll may be saved already: here whoever takes it may change it.
     const day = await h.openDay(-1);
+    await h.setSettings({ 'attendance.changeSaved': 'taker' });
     // Marked absent first: the leave approved afterwards turns that absence into leave (and undoing it turns it back).
     expect((await post(teacher, `/attendance?date=${day}`, { [aarav]: 'absent' })).status).toBe(200);
     const applied = await post(parent, '/leave', { studentId: aarav, from: day, to: day, reason: 'Family function', note: 'A wedding in the family.' });
@@ -605,6 +639,7 @@ describe('the teacher’s class', () => {
     expect((await f(teacher, `/attendance/roll?classId=${cls}&date=${day}`)).json.marks.find((m: any) => m.studentId === aarav).status).toBe('absent');
     // A file someone else uploaded cannot be attached.
     expect((await post(parent, '/leave', { studentId: aarav, from: '2099-03-01', to: '2099-03-01', reason: 'Family function', fileIds: ['fil_nope'] })).status).toBe(400);
+    await h.setSettings({ 'attendance.changeSaved': 'approver' });
     // Today, when the school is open: a child marked absent and then present is a correction the family hears about.
     if ((await h.openDay(0)) === schoolToday()) {
       await post(teacher, '/attendance', { [aarav]: 'absent' });

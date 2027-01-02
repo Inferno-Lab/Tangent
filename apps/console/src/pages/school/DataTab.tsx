@@ -91,7 +91,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
   const tpl = useMutation({ mutationFn: (k: string) => app.api.migration.template(schoolId, k), onSuccess: (blob, k) => saveFile(blob, `${k}-template.xlsx`), onError: fail });
 
   if (q.isLoading) return <Skeleton kind="table" rows={6} />;
-  if (q.isError || !v) return <EmptyCard error title={tr('console.data_tab.data')} chip={{ text: tr('console.data_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.data_tab.the_school_s_data_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.data_tab.try_again')}</button>} />;
+  if (!v) return <EmptyCard error title={tr('console.data_tab.data')} chip={{ text: tr('console.data_tab.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.data_tab.the_school_s_data_didn')} body={(q.error as Error)?.message ?? ''} actions={<button className="btn pri" onClick={() => void q.refetch()}>{tr('console.data_tab.try_again')}</button>} />;
   const pickKind = (k: string) => { setKindKey(k); change(null); };
   return (
     <section className="grid">
@@ -104,7 +104,7 @@ export function DataTab({ d, say, danger }: { d: SchoolDetail; say: Say; danger:
             <button className="btn" onClick={() => change({ kind: 'rows', fileName: tr('console.data_tab.typed_in_the_console'), rows: Array.from({ length: 5 }, () => blank(kind)) })}>{tr('console.data_tab.type_rows')}</button>
           </div>
           <div className="help" style={{ marginTop: 8 }}>{kind.blurb} {tr('console.data_tab.import_in_the_order_of')}</div>
-          {src && <PreviewPanel kind={kind} src={src} preview={preview.data} loading={preview.isFetching} error={preview.isError ? (preview.error as Error).message : ''}
+          {src && <PreviewPanel kind={kind} src={src} preview={preview.data} loading={preview.isFetching} error={preview.isError && !preview.data ? (preview.error as Error).message : ''}
             onMap={(m) => change(src, m, values)} onValues={(vals) => change(src, mapping, vals)} onRows={(rows) => change({ kind: 'rows', fileName: src.fileName, rows, uploadId: src.uploadId })}
             onCancel={() => change(null)} onCommit={() => commit.mutate()} committing={commit.isPending} />}
         </div>

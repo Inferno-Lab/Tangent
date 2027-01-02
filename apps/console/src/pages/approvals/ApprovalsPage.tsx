@@ -32,7 +32,7 @@ export function ApprovalsPage() {
   const policy = useQuery({ queryKey: ['policy'], queryFn: app.api.policy.get });
   const mayDecide = (r: ActionRow) => !!policy.data && app.user.roles.some((x) => approverRoles(r.action, policy.data.approvals[r.action]).includes(x));
   return (
-    <Page title={t('console.approvals_page.approvals')} sub={waiting.length ? t('console.approvals_page.waiting_for_a_second_person', { length: waiting.length }) : t('console.approvals_page.risky_changes_need_a_second')} toast={toast} loading={list.isLoading} error={list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
+    <Page title={t('console.approvals_page.approvals')} sub={waiting.length ? t('console.approvals_page.waiting_for_a_second_person', { length: waiting.length }) : t('console.approvals_page.risky_changes_need_a_second')} toast={toast} loading={list.isLoading} error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       overlays={rejecting && <Reject row={rejecting} onClose={() => setRejecting(null)} onDone={() => { setRejecting(null); done(); say(t('console.approvals_page.rejected_nothing_was_changed_and')); }} />}>
       <section className="grid">
         <Card title={t('console.approvals_page.waiting')} chip={<span className={`chip ${waiting.length ? 'a' : 'g'}`}>{waiting.length}</span>} span="s12">

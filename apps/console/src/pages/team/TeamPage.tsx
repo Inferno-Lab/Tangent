@@ -29,7 +29,7 @@ export function TeamPage() {
   const rows = team.data ?? [];
   const canWrite = app.can('team.write');
   return (
-    <Page title={tr('console.team_page.team')} sub={tr('console.team_page.who_can_do_what_in')} toast={toast} loading={team.isLoading} error={team.isError ? { message: (team.error as Error).message, retry: () => void team.refetch() } : null}
+    <Page title={tr('console.team_page.team')} sub={tr('console.team_page.who_can_do_what_in')} toast={toast} loading={team.isLoading} error={team.isError && !team.data ? { message: (team.error as Error).message, retry: () => void team.refetch() } : null}
       actions={canWrite ? <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{tr('console.team_page.invite_a_person')}</button> : undefined}
       overlays={<>
         {adding && <AddDialog onClose={() => setAdding(false)} onDone={(name, r) => { setAdding(false); refresh(); answered(name, r); }} />}

@@ -92,7 +92,7 @@ export const REPORT_SOURCES = {
   loans: {
     label: 'Library loans', needs: 'library', see: 'library.read', dated: true, classed: true,
     fields: { issuedOn: f('Issued on', 'date'), accession: f('Accession number'), title: f('Title'), borrower: f('Borrower'), admissionNo: f('Admission number'), class: f('Class'),
-      dueOn: f('Due on', 'date'), returnedOn: f('Returned on', 'date'), outcome: f('How it ended'), fine: f('Fine', 'money'), fineNote: f('What happened to the fine') },
+      dueOn: f('Due on', 'date'), returnedOn: f('Returned on', 'date'), outcome: f('How it ended'), fine: f('Library fine', 'money'), fineNote: f('What happened to the fine') },
   },
   riders: {
     label: 'Bus riders', needs: 'transport', see: 'transport.read', dated: false, classed: true,

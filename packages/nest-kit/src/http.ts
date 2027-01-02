@@ -57,6 +57,14 @@ export function trustProxy(value = process.env.TRUST_PROXY): string | false | ((
 }
 
 /** The Fastify options every server here starts with. */
+/** Who a limit counts: an IPv4 address, or an IPv6 one's /64, which one home or phone holds whole and could take a new address from for every try. */
+function visitor(ip: string): string {
+  if (!ip.includes(':') || /^::ffff:/i.test(ip)) return ip.replace(/^::ffff:/i, '');
+  const [head, tail] = ip.split('::').map((x) => x.split(':').filter(Boolean));
+  const groups = tail ? [...head!, ...Array<string>(8 - head!.length - tail.length).fill('0'), ...tail] : head!;
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
 export const fastifyOptions = () => ({ trustProxy: trustProxy(), bodyLimit: 256_000, routerOptions: { maxParamLength: 2048 } });
 
 /**
@@ -66,6 +74,8 @@ export const fastifyOptions = () => ({ trustProxy: trustProxy(), bodyLimit: 256_
 export async function registerHttp(app: NestFastifyApplication, env: HttpEnv, uploadsTo?: () => Promise<string[]>): Promise<void> {
   const fastify = app.getHttpAdapter().getInstance();
   await fastify.register(cookie as never);
+  // Before any limit reads it, for each of them and the address kept with a sign-in.
+  fastify.addHook('onRequest', async (req) => { Object.defineProperty(req, 'ip', { value: visitor(req.ip) }); });
   fastify.addHook('onRequest', async (req) => {
     if (uploadsTo && !/^\/(v1|hooks|health|metrics)(\/|\?|$)/.test(req.url)) reach.set(req.raw, await uploadsTo());
   });
@@ -97,11 +107,13 @@ export async function registerHttp(app: NestFastifyApplication, env: HttpEnv, up
     req.url.startsWith('/hooks/sandbox-storage/') ? { ...shared, origin: true, credentials: false } : { ...shared, origin: listed, credentials: env.CORS_ORIGINS !== '*' }));
   await fastify.register(rateLimit as never, {
     global: true,
+    // This only stops a flood: a school's whole staff share one address, so do a town's phones, and a provider reports on a whole
+    // school's messages from a few. What one person may try (a password, a code, a form) has its own limit on its route.
     // Local runs load every page at four widths from one machine; the limit guards real servers.
-    // A provider reports on a whole school's messages from a few addresses at once (each report's address carries a secret token).
-    max: (req: { url: string }) => (env.NODE_ENV !== 'production' ? 10_000 : req.url.startsWith('/hooks/con_') ? 3000 : 300),
+    max: env.NODE_ENV !== 'production' ? 10_000 : 3000,
     timeWindow: '1 minute',
-    skip: (req: { url: string }) => req.url.startsWith('/health') || req.url.startsWith('/metrics'),
+    // Pages, their files and the checks that the server is up are not counted: a page without its script is blank.
+    allowList: (req: { url: string }) => !/^\/(v1|console\/v1|hooks)\//.test(req.url),
     errorResponseBuilder: () => ({ statusCode: 429, code: 'rate_limited', message: 'Too many tries from this device. Wait a moment and try again.' }),
   });
   // Files uploaded to the test track's storage arrive as whatever they are (images, PDFs): kept as bytes, never parsed.

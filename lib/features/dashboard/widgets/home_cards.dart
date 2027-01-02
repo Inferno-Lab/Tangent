@@ -14,6 +14,7 @@ import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/page.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
@@ -26,7 +27,10 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 /// The quick buttons under the greeting (console: The app → Quick buttons), for families: one row of
 /// four. The server keeps only buttons of modules the school has, and this only what the person may open.
 class QuickRow extends StatelessWidget {
-  const QuickRow({super.key});
+  const QuickRow({this.waiting = false, super.key});
+
+  /// Home is loading ([QuickTiles.waiting]).
+  final bool waiting;
 
   static const _buttons = <String, (String, IconData, String, String)>{
     'payFees': ('quick.pay_fees', AppIcons.fees, AppRoutes.fees, 'green'),
@@ -55,6 +59,7 @@ class QuickRow extends StatelessWidget {
   Widget build(BuildContext context) => Obx(
     () => QuickTiles(
       items: _items.take(_shown).toList(),
+      waiting: waiting,
     ),
   );
 }
@@ -64,14 +69,16 @@ class QuickRow extends StatelessWidget {
 class DayCard extends StatelessWidget {
   const DayCard({required this.lines, super.key});
 
-  final List<DayLine> lines;
+  /// Null while they load.
+  final List<DayLine>? lines;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionLabel('home.day_at_school'.tr, top: 24),
-      EduCard(
+      // Its place hangs on how much needs the family, above it: not known yet.
+      if (lines == null) const SkeletonLabel() else SectionLabel('home.day_at_school'.tr, top: 24),
+      if (lines case final lines?) EduCard(
         child: Column(
           children: [
             for (final (i, l) in lines.indexed) ...[
@@ -107,6 +114,10 @@ class DayCard extends StatelessWidget {
             ],
           ],
         ),
+      ) else SkeletonRows(
+        DashboardController.dayCards.length,
+        indent: 68,
+        (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md)),
       ),
     ],
   );
@@ -116,24 +127,28 @@ class DayCard extends StatelessWidget {
 class NoticesCard extends StatelessWidget {
   const NoticesCard({required this.notices, super.key});
 
-  final List<Notice> notices;
+  /// Null while they load.
+  final List<Notice>? notices;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionLabel('home.latest_notices'.tr, top: 24, action: 'common.see_all', onAction: () => Get.toNamed<void>(AppRoutes.notices)),
-        EduCard(
-          child: Column(
-            children: [
-              for (final (i, n) in notices.indexed) ...[
-                if (i > 0) const Hr(),
-                NoticeLine(notice: n),
+        if (notices == null) const SkeletonLabel() else SectionLabel('home.latest_notices'.tr, top: 24, action: 'common.see_all', onAction: () => Get.toNamed<void>(AppRoutes.notices)),
+        if (notices case final notices?)
+          EduCard(
+            child: Column(
+              children: [
+                for (final (i, n) in notices.indexed) ...[
+                  if (i > 0) const Hr(),
+                  NoticeLine(notice: n),
+                ],
               ],
-            ],
-          ),
-        ),
+            ),
+          )
+        else
+          SkeletonRows(3, (i) => SkeletonRow([context.type.t], i: i, lead: const SkeletonBox.stamp(64))),
       ],
     );
   }

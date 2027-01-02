@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type InvoiceDetail } from '@tangent/contracts';
-import { Dialog, NumberField, Segmented, useShake, EmptyNote, t, Skeleton, FormError } from '@tangent/web-ui';
+import { Dialog, NumberField, Segmented, useShake, EmptyNote, t, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { AreaField, dateLabel, problem } from '../../app/kit';
@@ -59,7 +59,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
   const d = q.data;
   return (
     <Dialog title={d ? d.title : t('admin.invoice_sheet.invoice')} tag={d ? { text: t('admin.invoice_sheet.class', { studentName: d.studentName, className: d.className }), tone: 'v' } : undefined} onClose={onClose} width={620} shake={shake.cls}>
-      {!d ? <Skeleton kind="rows" rows={4} /> : (
+      {!d ? <NotYet q={q} rows={4} /> : (
         <div className="stack">
           <div>
             <div className="kv"><span>{t('admin.invoice_sheet.kind_of_fee')}</span><b>{d.headName}</b></div>
@@ -92,7 +92,7 @@ export function InvoiceSheet({ id, onClose, say, onCollect }: { id: string; onCl
               </div>
             ))}
           </div>
-          {d.pending && <p className="help" style={{ margin: 0 }}>{t('admin.invoice_sheet.waiting_in_approvals')}{' '}{d.pending.title}.</p>}
+          {d.pending && <p className="help">{t('admin.invoice_sheet.waiting_in_approvals')}{' '}{d.pending.title}.</p>}
           {ask && (
             <div className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
               {(ask.kind === 'waive' || ask.kind === 'cancel') && <Segmented label={t('admin.invoice_sheet.what_to_ask')} value={ask.kind} onChange={(k) => setAsk({ kind: k })} options={[{ value: 'waive', label: t('admin.invoice_sheet.waive_part_of_it') }, { value: 'cancel', label: t('admin.invoice_sheet.cancel_the_left', { fmtMoney: fmtMoney(d.outstanding) }) }]} />}

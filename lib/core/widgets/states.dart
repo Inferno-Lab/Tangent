@@ -1,21 +1,23 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tangent/core/services/connectivity_service.dart';
-import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
-import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-class ViewStateView extends StatelessWidget {
+export 'package:tangent/core/widgets/skeleton.dart';
+
+/// A page's content as it stands: loading (its own [skeleton]), nothing yet, could not load, or there. Each takes the other's
+/// place where it stood, from the top: what comes in a placeholder's place cross-fades with it and does not move.
+class ViewStateView extends StatefulWidget {
   const ViewStateView({
     required this.state,
+    required this.skeleton,
     required this.child,
     required this.onRetry,
     this.emptyTitle = 'empty.title',
@@ -23,11 +25,14 @@ class ViewStateView extends StatelessWidget {
     this.emptyArt = EmptyArt.home,
     this.emptyActions = const [],
     this.errorKey,
-    this.skeleton,
+    this.inset = EdgeInsets.zero,
     super.key,
   });
 
   final ViewState state;
+
+  /// The outline of [child] while it loads: the same parts in the same places.
+  final Skeleton skeleton;
   final Widget child;
   final VoidCallback onRetry;
   final String emptyTitle;
@@ -35,26 +40,45 @@ class ViewStateView extends StatelessWidget {
   final EmptyArt emptyArt;
   final List<EmptyAction> emptyActions;
   final String? errorKey;
-  final Widget? skeleton;
+
+  /// Around what it says when there is nothing or it failed, on a page whose picture fills the top edge and has no padding.
+  final EdgeInsets inset;
+
+  @override
+  State<ViewStateView> createState() => _ViewStateViewState();
+}
+
+class _ViewStateViewState extends State<ViewStateView> {
+  bool _arriving = false;
+
+  @override
+  void didUpdateWidget(ViewStateView old) {
+    super.didUpdateWidget(old);
+    if (old.state != ViewState.loading || widget.state == ViewState.loading) return;
+    _arriving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _arriving = false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-      switchInCurve: kFade,
-      switchOutCurve: kFade,
-      child: switch (state) {
-        ViewState.loading => KeyedSubtree(key: const ValueKey('loading'), child: skeleton ?? const SkeletonList()),
-        ViewState.empty => EmptyState(
-          key: const ValueKey('empty'),
-          title: emptyTitle,
-          body: emptyBody,
-          art: emptyArt,
-          actions: emptyActions,
-        ),
-        ViewState.error => ErrorState(key: const ValueKey('error'), messageKey: errorKey, onRetry: onRetry),
-        ViewState.success => KeyedSubtree(key: const ValueKey('ok'), child: child),
-      },
+    return InPlace(
+      arriving: () => _arriving,
+      child: CrossFade(
+        child: switch (widget.state) {
+          ViewState.loading => KeyedSubtree(key: const ValueKey('loading'), child: widget.skeleton),
+          ViewState.empty => Padding(
+            key: const ValueKey('empty'),
+            padding: widget.inset,
+            child: EmptyState(title: widget.emptyTitle, body: widget.emptyBody, art: widget.emptyArt, actions: widget.emptyActions),
+          ),
+          ViewState.error => Padding(
+            key: const ValueKey('error'),
+            padding: widget.inset,
+            child: ErrorState(messageKey: widget.errorKey, onRetry: widget.onRetry),
+          ),
+          ViewState.success => KeyedSubtree(key: const ValueKey('ok'), child: widget.child),
+        },
+      ),
     );
   }
 }
@@ -127,37 +151,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class ClosedNotebooks extends StatelessWidget {
-  const ClosedNotebooks({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget book(String subject, double dx, double angle) => Transform.translate(
-      offset: Offset(dx, 0),
-      child: Transform.rotate(
-        angle: angle,
-        child: Container(
-          width: 150,
-          height: 22,
-          decoration: BoxDecoration(
-            color: AppColors.subject(subject).fill,
-            borderRadius: BorderRadius.circular(2),
-            boxShadow: [BoxShadow(color: AppColors.amoled.chalk.withValues(alpha: 0.18), offset: const Offset(0, -4), spreadRadius: -2)],
-          ),
-        ),
-      ),
-    );
-    return Column(
-      children: [
-        book('hindi', 6, -.052),
-        book('science', 0, .026),
-        book('maths', 8, -.017),
-        book('english', 2, .035),
-      ],
-    );
-  }
-}
-
 /// What a screen shows when it could not load: in the middle of the space it has, a drawing that says why (the school's
 /// server out of reach, the phone offline, or something else), what happened, and a way to try again.
 class ErrorState extends StatelessWidget {
@@ -190,21 +183,14 @@ class ErrorState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Rise(child: _Signal(icon: icon)),
+              _Signal(icon: icon),
               const SizedBox(height: 20),
-              Rise(index: 1, child: Text(title.tr, textAlign: TextAlign.center, style: context.type.h2)),
+              Text(title.tr, textAlign: TextAlign.center, style: context.type.h2),
               const SizedBox(height: 8),
-              Rise(
-                index: 2,
-                child: Text(
-                  (offline ? 'errors.offline_body' : key).tr,
-                  textAlign: TextAlign.center,
-                  style: context.type.b.copyWith(color: c.ink2),
-                ),
-              ),
+              Text((offline ? 'errors.offline_body' : key).tr, textAlign: TextAlign.center, style: context.type.b.copyWith(color: c.ink2)),
               if (!refused) ...[
                 const SizedBox(height: 20),
-                Rise(index: 3, child: Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry)),
+                Btn('common.retry', icon: PhosphorIconsRegular.arrowClockwise, onPressed: onRetry),
               ],
             ],
           ),
@@ -214,37 +200,12 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-/// The could-not-load drawing: its icon on a soft disc, with rings going out from it and fading, a signal that does not
-/// arrive. Still under Reduce motion.
-class _Signal extends StatefulWidget {
+/// The could-not-load drawing: its icon on a soft disc, with the rings of a signal that did not arrive. Still, as every
+/// picture on an empty or broken page is.
+class _Signal extends StatelessWidget {
   const _Signal({required this.icon});
 
   final IconData icon;
-
-  @override
-  State<_Signal> createState() => _SignalState();
-}
-
-class _SignalState extends State<_Signal> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: AppMotion.loop * 1.5);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      _c
-        ..stop()
-        ..value = .35;
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -252,249 +213,27 @@ class _SignalState extends State<_Signal> with SingleTickerProviderStateMixin {
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: 148,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, child) => Stack(
-            alignment: Alignment.center,
-            children: [
-              // Two rings half a loop apart, each growing from the disc and fading as it goes.
-              for (final shift in const [0.0, .5])
-                Builder(
-                  builder: (context) {
-                    final p = (_c.value + shift) % 1;
-                    return Transform.scale(
-                      scale: .55 + .45 * kEase.transform(p),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c.badText.withValues(alpha: .35 * (1 - p)), width: 2),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              child!,
-            ],
-          ),
-          child: Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(color: c.badSoft, shape: BoxShape.circle),
-            child: Icon(widget.icon, size: 38, color: c.badText),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A list screen loading: its rows in a card, under the page's own title (which shows already), so nothing moves when
-/// the rows arrive. Skeleton blocks share the glass light: one sweep travels across them all.
-class SkeletonList extends StatelessWidget {
-  const SkeletonList({this.rows = 4, super.key});
-
-  final int rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Sweep(
-      child: EduCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Column(
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            for (var i = 0; i < rows; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    const SkeletonBox(width: 42, height: 42, radius: AppRadius.md),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FractionallySizedBox(widthFactor: i.isEven ? .8 : .6, child: const SkeletonBox()),
-                          const SizedBox(height: 8),
-                          FractionallySizedBox(widthFactor: i.isEven ? .5 : .4, child: const SkeletonBox(height: 12)),
-                        ],
-                      ),
-                    ),
-                  ],
+            for (final (size, alpha) in const [(148.0, .14), (116.0, .28)])
+              Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.badText.withValues(alpha: alpha), width: 2),
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A screen of cards loading (Home, fees, results, a bus): a tall first card and two shorter ones.
-class SkeletonCards extends StatelessWidget {
-  const SkeletonCards({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget card(double height, double line) => EduCard(
-      padding: const EdgeInsets.all(16),
-      child: SizedBox(
-        height: height,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SkeletonBox(width: 90, height: 12),
-            const SizedBox(height: 12),
-            FractionallySizedBox(widthFactor: line, child: const SkeletonBox(height: 22, radius: 8)),
-            const Spacer(),
-            const SkeletonBox(height: 12),
-          ],
-        ),
-      ),
-    );
-    return Sweep(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [card(120, .6), const SizedBox(height: 12), card(64, .45), const SizedBox(height: 12), card(64, .5)],
-      ),
-    );
-  }
-}
-
-/// Tiles loading (albums, books): [columns] to a row, each [height] tall, as the screen lays them out.
-class SkeletonGrid extends StatelessWidget {
-  const SkeletonGrid({required this.columns, required this.height, this.gap = 12, super.key});
-
-  final int columns;
-  final double height;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) => Sweep(
-    child: LayoutBuilder(
-      builder: (context, box) {
-        final w = (box.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [for (var i = 0; i < columns * 2; i++) SkeletonBox(width: w, height: height, radius: AppRadius.panel)],
-        );
-      },
-    ),
-  );
-}
-
-/// One item's page loading (a notice, a homework, an event): its title and its words.
-class SkeletonDetail extends StatelessWidget {
-  const SkeletonDetail({super.key});
-
-  @override
-  Widget build(BuildContext context) => Sweep(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const FractionallySizedBox(widthFactor: .75, child: SkeletonBox(height: 26, radius: 8)),
-        const SizedBox(height: 10),
-        const SkeletonBox(width: 140, height: 12),
-        const SizedBox(height: 24),
-        for (final f in [1.0, .95, 1.0, .7]) ...[FractionallySizedBox(widthFactor: f, child: const SkeletonBox()), const SizedBox(height: 10)],
-      ],
-    ),
-  );
-}
-
-/// A conversation loading: bubbles from both sides.
-class SkeletonChat extends StatelessWidget {
-  const SkeletonChat({super.key});
-
-  @override
-  Widget build(BuildContext context) => Sweep(
-    child: Column(
-      children: [
-        for (final (mine, f) in [(false, .62), (true, .5), (false, .7), (true, .4)])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Align(
-              alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-              child: FractionallySizedBox(widthFactor: f, child: const SkeletonBox(height: 44, radius: AppRadius.panel)),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(color: c.badSoft, shape: BoxShape.circle),
+              child: Icon(icon, size: 38, color: c.badText),
             ),
-          ),
-      ],
-    ),
-  );
-}
-
-class SkeletonBox extends StatelessWidget {
-  const SkeletonBox({this.width, this.height = 14, this.radius = 12, super.key});
-
-  final double? width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(color: context.app.paper2, borderRadius: BorderRadius.circular(radius)),
-  );
-}
-
-/// One specular sweep shared by every skeleton under it.
-class Sweep extends StatefulWidget {
-  const Sweep({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  State<Sweep> createState() => _SweepState();
-}
-
-class _SweepState extends State<Sweep> with SingleTickerProviderStateMixin {
-  // Created in initState so dispose never looks up ancestors on a dead element
-  // (a late field first touched in dispose used to throw when Reduce motion skipped build).
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(vsync: this, duration: AppMotion.loop);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (context.reduceMotion) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      unawaited(_c.repeat());
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.reduceMotion) return widget.child;
-    final glint = context.app.dark ? AppColors.white.withValues(alpha: 0.13) : AppColors.white.withValues(alpha: 0.85);
-    return AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (context, child) {
-        final t = kEase.transform(_c.value);
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (rect) => LinearGradient(
-            begin: Alignment(-1.6 + 3.2 * t, -.3),
-            end: Alignment(-.6 + 3.2 * t, .3),
-            colors: [Colors.transparent, glint, Colors.transparent],
-            stops: const [.3, .5, .7],
-          ).createShader(rect),
-          child: child,
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

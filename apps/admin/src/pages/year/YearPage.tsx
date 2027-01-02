@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PromotionPreview, YearRow } from '@tangent/contracts';
 import { fmtMoney, schoolToday } from '@tangent/contracts';
-import { DateField, Dialog, EmptyCard, Field, gradeLabel, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, Skeleton, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyCard, Field, gradeLabel, Icon, NumberField, Select, useShake, EmptyNote, t, busyFor, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { StudentPick, dateLabel, problem, useGrades } from '../../app/kit';
@@ -100,7 +100,7 @@ function YearEnd({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
           <section className="card flush" style={{ ['--cols' as string]: 'minmax(0,1fr) 92px 80px 80px 80px' }}>
             <div className="ch" style={{ padding: '22px 24px 10px', flexWrap: 'wrap' }}><h2>{t('admin.year_page.where_each_class_goes')}</h2><small>{t('admin.year_page.before_you_promote_small')}</small><span className="sp" />
               {grades.length > 1 && <Select style={{ width: 160 }} aria-label={t('admin.year_page.grade')} value={grade} onChange={setGrade} options={[{ value: '', label: t('admin.year_page.every_grade') }, ...grades.map((g) => ({ value: String(g), label: gradeLabel(g) }))]} />}</div>
-            {preview.isLoading ? <div style={{ padding: '0 24px 24px' }}><Skeleton kind="table" rows={5} /></div> : !classes.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="people" title={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /></div> : <div className="scroll-x"><div style={{ minWidth: 520 }}>
+            {!preview.data ? <NotYet q={preview} kind="table" /> : !classes.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="people" title={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /></div> : <div className="scroll-x"><div style={{ minWidth: 520 }}>
               <div className="trow h"><span>{t('admin.year_page.class')}</span><span>{t('admin.year_page.into_col')}</span><span className="r">{t('admin.year_page.move_up')}</span><span className="r">{t('admin.year_page.stay')}</span><span className="r">{t('admin.year_page.leave')}</span></div>
               <div className="lscroll" style={{ maxHeight: 320 }}>
                 {shown.map((c) => <div key={c.fromClassId} className="trow"><b>{c.fromName}</b>{c.toName ? <span>{c.toName}</span> : <span className="t3">{t('admin.year_page.leaves_school')}</span>}
@@ -168,7 +168,7 @@ function Promote({ years, onClose, onDone }: { years: YearRow[]; onClose: () => 
   const total = moves.reduce((n, m) => n + m.students, 0);
   return (
     <Dialog title={t('admin.year_page.promote_students')} tag={target ? { text: t('admin.year_page.into', { label: target.label }), tone: 'v' } : undefined} onClose={onClose} width={640} shake={shake.cls}>
-      {preview.isLoading ? <Skeleton kind="table" rows={5} /> : !classes.length ? <EmptyCard title={t('admin.year_page.promotion')} chip={{ text: t('admin.year_page.0_classes'), tone: 'v' }} icon="people" heading={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /> : (
+      {!preview.data ? <NotYet q={preview} kind="table" /> : !classes.length ? <EmptyCard title={t('admin.year_page.promotion')} chip={{ text: t('admin.year_page.0_classes'), tone: 'v' }} icon="people" heading={t('admin.year_page.no_classes_to_promote')} body={t('admin.year_page.classes_come_from_academic_year')} /> : (
         <div className="stack">
           <div className="help">{t('admin.year_page.each_class_moves_to_the')}</div>
           <div className="lscroll" style={{ maxHeight: 280 }}>

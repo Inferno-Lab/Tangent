@@ -10,16 +10,30 @@ import 'package:tangent/core/utils/app_locale.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/toast.dart';
 
+/// Another screen's controller while that screen is open, else null: `Get.find` would make one, and send its requests, only to look.
+T? ifOpen<T extends GetxController>() => Get.isRegistered<T>() && !Get.isPrepared<T>() ? Get.find<T>() : null;
+
 mixin Loadable on GetxController {
   final state = ViewState.loading.obs;
   final errorMessage = 'errors.generic'.obs;
 
   bool get watchRevision => true;
 
+  /// Nothing is known yet: what a page says from its data is a bar until then, never "0".
+  bool get isLoading => state.value == ViewState.loading;
+
   Future<void> load();
 
   /// The language of what the screen shows: words the server wrote in another one do not stay up.
   String? _shownIn;
+
+  /// What the screen before this one holds is shown at once; the answer then only brings it up to date.
+  void known() {
+    _shownIn = AppLocale.code;
+    state
+      ..value = ViewState.success
+      ..refresh();
+  }
 
   final _watches = <Worker>[];
 

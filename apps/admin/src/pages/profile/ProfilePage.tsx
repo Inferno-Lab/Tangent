@@ -14,7 +14,7 @@ import { AskTangent } from './AskTangent';
  * what the app shows each role, how messages travel and the privacy notice are Tangent's to set, so they are not here:
  * "Ask Tangent" asks for a change. Module settings live on each module's own Settings tab.
  */
-const AREA: Record<string, string> = { data: t('admin.profile_page.your_data'), identity: t('admin.profile_page.school_identity'), plan: t('admin.profile_page.plan_and_modules'), roles: t('admin.profile_page.roles') };
+const AREA: Record<string, string> = { data: 'Your data', identity: 'School identity', plan: 'Plan and modules', roles: 'Roles' };
 const editable = (...groups: string[]) => Object.entries(SETTINGS_META).filter(([k, m]) => groups.includes(m.group) && settingOwner(k) === 'school').map(([k]) => k);
 
 export function ProfilePage() {
@@ -31,7 +31,7 @@ export function ProfilePage() {
     <Page title={t('admin.profile_page.school_profile')} sub={t('admin.profile_page.who_your_school_is_and')} toast={toast} loading={doc.isLoading || cfg.isLoading}
       error={err ? { message: (err.error as Error).message, retry: () => void err.refetch() } : null}
       tabs={tabs} actions={<><button className="btn pri" onClick={() => setAsking(true)}>{t('admin.profile_page.ask_tangent_to_change_this')}</button></>}
-      overlays={asking && <AskTangent area={AREA[tab] ?? t('admin.profile_page.school_profile')} onClose={() => setAsking(false)} onDone={() => { setAsking(false); say(t('admin.profile_page.sent_to_tangent_the_answer')); }} />}>
+      overlays={asking && <AskTangent area={AREA[tab] ?? 'School profile'} onClose={() => setAsking(false)} onDone={() => { setAsking(false); say(t('admin.profile_page.sent_to_tangent_the_answer')); }} />}>
       {d && c && (
         <div className="stack" style={{ gap: 16 }}>
           {tab === 'identity' && <>
@@ -136,7 +136,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
   const startNew = () => { setSel('new'); setName(''); setDesc(''); setPerms(new Set(['web.use'])); setErr({}); setSure(false); };
 
   if (roles.isLoading) return <Skeleton kind="rows" rows={4} />;
-  if (roles.isError) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;
+  if (roles.isError && !roles.data) return <EmptyCard error title={t('admin.profile_page.roles')} chip={{ text: t('admin.profile_page.couldn_t_load'), tone: 'c' }} icon="lock" heading={t('admin.profile_page.you_can_t_see_roles')} body={(roles.error as Error).message} actions={<button className="btn pri" onClick={() => void roles.refetch()}>{t('admin.profile_page.try_again')}</button>} />;
   if (!list.length && sel !== 'new') return <EmptyCard title={t('admin.profile_page.roles')} chip={{ text: '0', tone: 'v' }} icon="lock" heading={t('admin.profile_page.no_roles_yet')} body={can ? t('admin.profile_page.make_a_role_for_each') : t('admin.profile_page.tangent_makes_the_school_s')} actions={can ? <button className="btn pri" onClick={startNew}>{t('admin.profile_page.new_role')}</button> : undefined} />;
   const readOnly = !can;
   // The role the school was set up with is changed like any other, but always keeps the keys to the school.
@@ -167,7 +167,7 @@ function Roles({ cfg, say }: { cfg: EffectiveConfig; say: (m: string, tone?: 'ba
         ))}
         <FormError err={err} />
         {!readOnly && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+          <div className="tgrow ends" style={{ marginTop: 12 }}>
             {cur && !cur.people && !cur.locked ? (sure
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm dng" disabled={remove.isPending} onClick={() => remove.mutate()}>{t('admin.profile_page.yes_delete')}</button><button className="btn sm" onClick={() => setSure(false)}>{t('admin.profile_page.keep')}</button></span>
               : <button className="btn dng" onClick={() => setSure(true)}>{t('admin.profile_page.delete_role')}</button>) : <span className="help">{cur?.people ? t('admin.profile_page.move_people_first', { people: cur.people }) : ''}</span>}

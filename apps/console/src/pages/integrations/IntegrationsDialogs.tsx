@@ -229,7 +229,7 @@ export function DeleteDialog({ c, onClose, onDone }: { c: ConnectionRow; onClose
   const del = useMutation({ mutationFn: () => app.api.integrations.remove(c.id), onSuccess: () => onDone(tr('console.integrations_page.was_deleted', { name: c.name })) });
   return (
     <Dialog title={tr('console.integrations_page.delete_2', { name: c.name })} onClose={onClose} width={460}>
-      <p className="help" style={{ margin: 0 }}>{tr('console.integrations_page.its_keys_are_forgotten_and')}</p>
+      <p>{tr('console.integrations_page.its_keys_are_forgotten_and')}</p>
       {del.isError && <div className="emsg" role="alert" style={{ marginTop: 12 }}>{(del.error as Error).message}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{tr('console.integrations_page.cancel')}</button>

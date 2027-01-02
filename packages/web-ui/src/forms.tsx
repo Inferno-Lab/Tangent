@@ -2,7 +2,7 @@ import type { IconName } from './Icon';
 import { Icon } from './Icon';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Select } from './Select';
-import { languageLabel, phoneExample, toE164 } from '@tangent/contracts';
+import { fullPhone, languageLabel, phoneExample, toE164 } from '@tangent/contracts';
 import { catalogueLanguages, chooseLanguage, currentLanguage, t as tr } from './i18n';
 
 /** A counter that flips between two classes, so the same error can vibrate again each time it is hit. */
@@ -100,13 +100,12 @@ export function Field({ label, value, onChange, error, hint, icon, onBlur, forma
  */
 export function PhoneField({ country, value, onChange, error, hint, ...rest }: Omit<FieldProps, 'type'> & { country: string }) {
   const [left, setLeft] = useState(false);
-  const typed = value.trim();
-  const e164 = typed ? toE164(typed, country) : null;
-  const own = left && typed && !e164 ? (country ? tr('ui.forms.phone_invalid', { example: phoneExample(country) }) : tr('ui.forms.phone_needs_code')) : '';
+  const typed = value.trim(), kept = fullPhone(typed, country);
+  const own = left && typed && !toE164(typed, country) ? (country ? tr('ui.forms.phone_invalid', { example: phoneExample(country) }) : tr('ui.forms.phone_needs_code')) : '';
   return (
     <Field type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder={phoneExample(country)} value={value} onBlur={() => setLeft(true)}
       onChange={(v) => { setLeft(false); onChange(v); }} error={error || own || undefined}
-      hint={e164 && e164 !== typed.replace(/[\s()-]/g, '') ? tr('ui.forms.phone_saved_as', { n: e164 }) : hint} {...rest} />
+      hint={kept !== typed ? tr('ui.forms.phone_saved_as', { n: kept }) : hint} {...rest} />
   );
 }
 

@@ -50,7 +50,7 @@ export function IntegrationsPage() {
   });
   return (
     <Page title={tr('console.integrations_page.integrations')} sub={tr('console.integrations_page.every_third_party_the_platform')} toast={toast}
-      loading={view.isLoading} error={view.isError ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null}
+      loading={view.isLoading} error={view.isError && !view.data ? { message: (view.error as Error).message, retry: () => void view.refetch() } : null}
       tabs={v && <Segmented label={tr('console.integrations_page.integrations')} value={tab} onChange={(k) => app.go(k === 'connections' ? '/integrations' : `/integrations/${k}`)} options={tabList.map((t) => ({ value: t.key, label: t.label, count: counts[t.key] }))} />}
       actions={write ? <button className="btn pri" onClick={() => setDlg({ kind: 'add' })}><Icon name="plus" />{tr('console.integrations_page.add_a_connection')}</button> : undefined}
       overlays={v && <>

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CENTRE_PAPERS, addDays, fmtDate, itemName, schoolToday, type CentrePaper, type CentrePaperType, type ConcernRow, type InspectionPage as PageData, type Permission } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, Icon, SelectField, busyFor, confirmFirst, saveFile, t, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyState, Field, Icon, SelectField, busyFor, confirmFirst, saveFile, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, Attach, StudentPick, dateLabel, stamp, useSetting } from '../../app/kit';
 import { Card, Page, useToast } from '../../app/Page';
@@ -97,7 +97,7 @@ function ReadDialog({ row, onClose }: { row: ConcernRow; onClose: () => void }) 
   const q = useQuery({ queryKey: ['inspection', 'concern', row.id], queryFn: () => app.api.inspection.concern(row.id), staleTime: 60_000 });
   const [f, setF] = useState({ note: '', close: false });
   const d = q.data, title = row.student || t('admin.inspection.no_child');
-  if (!d) return <Dialog title={title} width={600} onClose={onClose}>{q.isError ? <EmptyNote icon="warning" title={t('admin.inspection.did_not_load')} body={q.error.message} /> : <div className="skc" style={{ height: 200, borderRadius: 12 }} />}</Dialog>;
+  if (!d) return <Dialog title={title} width={600} onClose={onClose}><NotYet q={q} /></Dialog>;
   return <FormDialog title={title} tag={{ text: dateLabel(d.at), tone: d.status === 'open' ? 'a' : 'g' }} width={600} form={f} ready={f.note.trim().length > 1} label={f.close ? t('admin.inspection.save_and_close') : t('admin.inspection.add_note')} onClose={onClose}
     run={() => app.api.inspection.noteConcern(row.id, f)} onDone={(r) => { qc.setQueryData(['inspection', 'concern', row.id], r); void qc.invalidateQueries({ queryKey: ['inspection', 'concerns'] }); setF({ note: '', close: false }); if (r.status === 'closed') onClose(); }}>
     {(err) => <><div><div className="lbl">{t('admin.inspection.what')}</div><p style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap' }}>{d.what}</p></div>
@@ -105,7 +105,7 @@ function ReadDialog({ row, onClose }: { row: ConcernRow; onClose: () => void }) 
       {d.notes.length > 0 && <div><div className="lbl">{t('admin.inspection.since_then')}</div>{d.notes.map((n, i) => <div key={i} className="kv"><span>{stamp(n.at)}<small className="help" style={{ display: 'block', margin: 0 }}>{n.by}</small></span><b>{n.note}</b></div>)}</div>}
       <AreaField label={t('admin.inspection.next_note')} placeholder={t('admin.inspection.next_note_example')} rows={3} maxLength={2000} value={f.note} error={err.note} onChange={(note) => setF({ ...f, note })} />
       {d.status === 'open' && <Checkbox label={t('admin.inspection.close_it')} checked={f.close} onChange={(close) => setF({ ...f, close })} />}
-      <p className="help" style={{ margin: 0 }}>{t('admin.inspection.read_by', { names: [...new Set(d.seen.map((s) => s.by))].join(', ') })}</p></>}
+      <p className="help">{t('admin.inspection.read_by', { names: [...new Set(d.seen.map((s) => s.by))].join(', ') })}</p></>}
   </FormDialog>;
 }
 

@@ -67,14 +67,18 @@ class GalleryView extends GetView<GalleryController> {
       final ready = controller.state.value == ViewState.success && albums.isNotEmpty;
       final hero = ready ? albums.first : null;
       final rest = ready ? albums.skip(1).toList() : <GalleryAlbum>[];
+      // The latest album fills the top of the page, and its room is kept while it loads; the title is for a page with none.
+      final pictures = ready || controller.isLoading;
       return PageFrame(
         padContent: false,
-        topPadding: ready ? 0 : null,
+        topPadding: pictures ? 0 : null,
         leading: BackGlass(color: ready ? AppColors.white : null),
         actions: [
           if (controller.canAdd)
             GlassIconButton(icon: PhosphorIconsRegular.plus, label: 'gallery.new'.tr, color: ready ? AppColors.white : null, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet()))),
-          if (controller.childName != null && controller.albums.isNotEmpty)
+          if (controller.isLoading && controller.ofChild)
+            Glass(height: 44, width: 150, child: Center(child: Sweep(child: SkeletonText(AppText.chip(height: 1), 96))))
+          else if (controller.childName != null && controller.albums.isNotEmpty)
             GlassPress(
               onTap: () => controller.onlyChild.toggle(),
               // Toggled only: a second button flag would split it from the GlassPress, leaving the tap unnamed.
@@ -106,43 +110,67 @@ class GalleryView extends GetView<GalleryController> {
         ],
         onRefresh: controller.load,
         children: [
-          if (!ready) const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: PageTitle('gallery.title')),
-          if (!ready)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ViewStateView(
-                    skeleton: const SkeletonGrid(columns: 2, height: 210),
-                    state: controller.state.value == ViewState.success ? ViewState.empty : controller.state.value,
-                    onRetry: controller.load,
-                    errorKey: controller.errorMessage.value,
-                    emptyTitle: controller.onlyChild.value ? 'gallery.none_with'.own : 'gallery.empty',
-                    emptyBody: 'gallery.empty_body',
-                    emptyArt: EmptyArt.gallery,
-                    emptyActions: [if (controller.canAdd) EmptyAction('gallery.new', icon: PhosphorIconsRegular.plus, primary: true, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet())))],
-                    child: const SizedBox.shrink(),
-                  ),
-                ],
+          if (!pictures) const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: PageTitle('gallery.title')),
+          ViewStateView(
+            inset: const EdgeInsets.symmetric(horizontal: 20),
+            skeleton: Skeleton([
+              SkeletonBlock(
+                height: 316 + inset.top,
+                radius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.sheet)),
+                padding: const EdgeInsets.all(20),
+                align: MainAxisAlignment.end,
+                [SkeletonText(context.type.capB, .3), const SizedBox(height: 6), SkeletonText(context.type.h1, .7), SkeletonText(context.type.s, .5)],
               ),
-            )
-          else ...[
-            _Hero(album: hero!, controller: controller, height: 316 + inset.top),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (rest.isNotEmpty) ...[
-                    Rise(child: Overline('gallery.albums'.trp({'year': _year(hero)}))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkeletonText(context.type.capB, .4),
                     const SizedBox(height: 12),
-                    Rise(index: 1, child: _AlbumGrid(albums: rest)),
+                    for (var i = 0; i < 2; i++)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          children: [
+                            Expanded(child: SkeletonBox(height: 210, radius: AppRadius.field)),
+                            SizedBox(width: 12),
+                            Expanded(child: SkeletonBox(height: 210, radius: AppRadius.field)),
+                          ],
+                        ),
+                      ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ]),
+            state: controller.state.value == ViewState.success && !ready ? ViewState.empty : controller.state.value,
+            onRetry: controller.load,
+            errorKey: controller.errorMessage.value,
+            emptyTitle: controller.onlyChild.value ? 'gallery.none_with'.own : 'gallery.empty',
+            emptyBody: 'gallery.empty_body',
+            emptyArt: EmptyArt.gallery,
+            emptyActions: [if (controller.canAdd) EmptyAction('gallery.new', icon: PhosphorIconsRegular.plus, primary: true, onTap: () => unawaited(showSheet<void>(const NewAlbumSheet())))],
+            child: hero == null
+                ? const SizedBox.shrink()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Hero(album: hero, controller: controller, height: 316 + inset.top),
+                      if (rest.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Rise(child: Overline('gallery.albums'.trp({'year': _year(hero)}))),
+                              const SizedBox(height: 12),
+                              Rise(index: 1, child: _AlbumGrid(albums: rest)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
         ],
       );
     });
@@ -228,14 +256,7 @@ class AlbumView extends GetView<GalleryController> {
           ],
           const SizedBox(height: 16),
           if (a.photos.isEmpty)
-            ViewStateView(
-              state: ViewState.empty,
-              onRetry: controller.load,
-              emptyTitle: 'gallery.album_empty',
-              emptyBody: 'gallery.album_empty_body',
-              emptyArt: EmptyArt.gallery,
-              child: const SizedBox.shrink(),
-            )
+            const EmptyState(art: EmptyArt.gallery, title: 'gallery.album_empty', body: 'gallery.album_empty_body')
           else
             GridView.count(
               crossAxisCount: MediaQuery.sizeOf(context).width >= 840 ? 5 : 3,

@@ -5,7 +5,7 @@ import { EmptyCard, Menu, PageScope, Select, ToastSlot, rollDigits, tintFor, use
 import type { StudentListQuery } from '@tangent/api-client';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
-import { useHouses, useMediums, useSetting } from '../../app/kit';
+import { useHouses, useMediums, useSetting, useSettingsPending } from '../../app/kit';
 import { AddStudentDialog, AssignFeeDialog, ImportDialog, MessageDialog } from './StudentDialogs';
 import { StudentsView } from './students.view';
 import { OnTheApp } from './OnTheApp';
@@ -60,6 +60,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const rels = useSetting<ListItem[]>('lists.relationships', []);
   const own = shownFields(useSetting<CustomFieldsSetting>('fields.custom', {}).student);
   const goal = useSetting<number>('attendance.goalPct', 95);
+  const pending = useSettingsPending();
   const [fee, setFee] = useState<'' | 'paid' | 'due' | 'overdue'>('');
   const [att, setAtt] = useState<'' | 'low' | 'perfect'>('');
   const [q, setQ] = useState('');
@@ -81,6 +82,8 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const classes = useQuery({ queryKey: ['classes'], queryFn: app.api.classes, staleTime: 5 * 60_000 });
   const pinned = views.data?.pinned ?? null;
   const active = view ?? (pinned ? 1 : 0);
+  // The page opens on the person's own class where they have one: which list to ask for is known once their views have come.
+  const known = view !== null || !views.isPending;
 
   // The page can be opened from the search box or the New menu with a purpose in the address.
   useEffect(() => { const p = new URLSearchParams(window.location.search);
@@ -100,10 +103,10 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     left: active === 4 || undefined,
     sort: 'name', dir, page, limit: per }), [dq, classId, active, pinned, medium, house, fee, att, page, per, dir]);
 
-  const list = useQuery({ queryKey: ['students', filter], queryFn: () => app.api.students.list(filter), placeholderData: keepPreviousData });
+  const list = useQuery({ queryKey: ['students', filter], queryFn: () => app.api.students.list(filter), enabled: known, placeholderData: keepPreviousData });
   // The summary counts the list's own students: the same filter, without its order and page.
   const { sort: _s, dir: _d, page: _p, limit: _l, ...inView } = filter;
-  const sum = useQuery({ queryKey: ['student-summary', inView], queryFn: () => app.api.students.summary(inView), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const sum = useQuery({ queryKey: ['student-summary', inView], queryFn: () => app.api.students.summary(inView), enabled: known, placeholderData: keepPreviousData, refetchInterval: 30_000 });
   const detail = useQuery({ queryKey: ['student', openId], queryFn: () => app.api.students.detail(openId!), enabled: !!openId });
 
   const refreshAll = () => void qc.invalidateQueries({ predicate: (qq) => ['students', 'student-summary', 'student-views', 'student', 'dashboard', 'shell', 'invoices'].includes(String(qq.queryKey[0])) });
@@ -121,7 +124,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const total = list.data?.total ?? 0;
   const allCount = views.data?.all ?? 0;
   const className = classes.data?.find((c) => c.id === filter.classId)?.name;
-  const title = className ? tr('admin.students_page.class', { className }) : active === 2 ? tr('admin.students_page.fees_overdue') : active === 3 ? tr('admin.students_page.new_this_year') : active === 4 ? tr('admin.students_page.left_the_school') : tr('admin.students_page.all_students');
+  const title = !known ? '\u00a0' : className ? tr('admin.students_page.class', { className }) : active === 2 ? tr('admin.students_page.fees_overdue') : active === 3 ? tr('admin.students_page.new_this_year') : active === 4 ? tr('admin.students_page.left_the_school') : tr('admin.students_page.all_students');
   const anyFilter = !!(dq || classId || medium || house || fee || att || active !== 0);
 
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -133,16 +136,21 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
   const write = app.user.permissions.includes('students.write');
   // A module's numbers show to people who may see them: fees to fees.read (a teacher sees no money), attendance to attendance.read.
   const has = { fees: mods.includes('fees') && app.user.permissions.includes('fees.read'), attendance: mods.includes('attendance') && app.user.permissions.includes('attendance.read') };
+  // No count until the counts have come: "0" would be a guess.
+  const c = (n?: number) => (views.data ? fmtNumber(n ?? 0) : undefined);
   const allViews = [
-    { n: tr('admin.students_page.all'), c: fmtNumber(allCount), cc: 'v' }, { n: pinned?.name ?? tr('admin.students_page.my_class'), c: String(pinned?.count ?? 0), cc: 'g' },
-    { n: tr('admin.students_page.fees_overdue'), c: String(views.data?.overdue ?? 0), cc: 'c' }, { n: tr('admin.students_page.new_this_year'), c: String(views.data?.newThisYear ?? 0), cc: 'a' },
-    { n: tr('admin.students_page.left_the_school'), c: String(views.data?.left ?? 0), cc: '' },
+    { n: tr('admin.students_page.all'), c: c(allCount), cc: 'v' }, { n: pinned?.name ?? tr('admin.students_page.my_class'), c: c(pinned?.count), cc: 'g' },
+    { n: tr('admin.students_page.fees_overdue'), c: c(views.data?.overdue), cc: 'c' }, { n: tr('admin.students_page.new_this_year'), c: c(views.data?.newThisYear), cc: 'a' },
+    { n: tr('admin.students_page.left_the_school'), c: c(views.data?.left), cc: '' },
   ].map((x, i) => ({ ...x, i }));
   const shownViews = allViews.filter((x) => (has.fees || x.i !== 2) && (x.i !== 4 || (views.data?.left ?? 0) > 0));
+  // A brand-new school's page waits for the counts too, so it never first says that nothing matched.
+  const waiting = pending || !list.data || (!rows.length && !anyFilter && !views.data && !views.isError);
+  const emptySchool = views.data?.all === 0 && !anyFilter;
   const vals = { ...chrome, has, tabs,
     // What the school calls its students (People → Settings): "Pupils" for "Pupil".
     heading: tr('admin.students_page.students'),
-    subtitle: tr('admin.students_page.enrolled_across_sections', { fmtNumber: fmtNumber(allCount), p1: classes.data?.length ?? 0 }),
+    subtitle: views.data && classes.data ? tr('admin.students_page.enrolled_across_sections', { fmtNumber: fmtNumber(allCount), p1: classes.data.length }) : '\u00a0',
     openImport: () => setDialog({ kind: 'import' }), exportAll: () => void download(), openAdd: () => setDialog({ kind: 'add' }), canAdd: write,
     views: shownViews.map((x) => ({ ...x, on: x.i === active ? 'on' : '', sel: x.i === active ? 'true' : 'false', pick: () => { setView(x.i); setClassId(null); setMedium(''); setHouse(''); setFee(''); setAtt(''); setPage(1); } })),
     pills: (
@@ -170,14 +178,15 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
         </>}>{att ? <b>{att === 'low' ? tr('admin.students_page.below', { goal }) : tr('admin.students_page.never_absent')}</b> : tr('admin.students_page.attendance')}</Pill>}
       </>
     ),
-    sum: (() => { const s = sum.data;
-      return { inView: s ? fmtNumber(s.inView) : '–', total: fmtNumber(s?.total ?? 0), marked: s?.markedToday ?? 0, unmarked: fmtNumber(Math.max(0, (s?.inView ?? 0) - (s?.markedToday ?? 0))), presD: rollDigits(String(s?.presentToday ?? 0)),
-        dayWord: s && s.dayLabel !== dayLabel(schoolToday()) ? tr('admin.students_page.on', { dayLabel: s.dayLabel }) : tr('admin.students_page.today'), overdue: fmtMoney(s?.overdueAmount ?? 0),
-        families: tr('admin.students_page.n_families', { n: s?.overdueFamilies ?? 0 }), avg: s?.avgAttendance ?? 0, avgNone: s?.avgAttendance == null,
-        delta: `${(s?.avgDelta ?? 0) >= 0 ? '+' : ''}${s?.avgDelta ?? 0}%`, deltaCls: (s?.avgDelta ?? 0) >= 0 ? 'up' : 'dn' };
+    // Until the figures have come each is a dash with an empty line under it.
+    sum: (() => { const s = sum.data, today = tr('admin.students_page.today');
+      return s ? { came: true, inView: fmtNumber(s.inView), total: fmtNumber(s.total), marked: s.markedToday, unmarked: fmtNumber(Math.max(0, s.inView - s.markedToday)), presD: rollDigits(String(s.presentToday)),
+        dayWord: s.dayLabel !== dayLabel(schoolToday()) ? tr('admin.students_page.on', { dayLabel: s.dayLabel }) : today, overdue: fmtMoney(s.overdueAmount),
+        families: tr('admin.students_page.n_families', { n: s.overdueFamilies }), avg: s.avgAttendance,
+        delta: `${s.avgDelta >= 0 ? '+' : ''}${s.avgDelta}%`, deltaCls: s.avgDelta >= 0 ? 'up' : 'dn' } : { came: false, inView: '–', dayWord: today, overdue: '–', avg: null };
     })(),
     title, q, onQ: (e: { target: { value: string } }) => setQ(e.target.value),
-    hasRows: rows.length > 0, noRows: !list.isLoading && rows.length === 0,
+    hasRows: rows.length > 0, waiting, noRows: !waiting && !rows.length,
     allOn: allOnPage ? 'on' : '', allSel: allOnPage ? 'true' : sel.size ? 'mixed' : 'false',
     toggleAll: () => setSel((s) => { const n = new Set(s); if (allOnPage) rows.forEach((r) => n.delete(r.id)); else rows.forEach((r) => n.add(r.id)); return n; }),
     rows: rows.map((r) => { const t = tintFor(r.name);
@@ -194,8 +203,8 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     dir, flipSort: () => { setDir((d) => (d === 'asc' ? 'desc' : 'asc')); setPage(1); },
     perPage: <Select compact aria-label={tr('admin.students_page.rows_per_page')} value={String(per)} onChange={(x) => { setPer(Number(x)); setPage(1); }} options={[10, 25, 50].map((n) => ({ value: String(n), label: tr('admin.students_page.a_page', { n }) }))} />,
     page, hasNext: page * per < total, prev: () => setPage((p) => Math.max(1, p - 1)), next: () => setPage((p) => p + 1),
-    emptySchool: allCount === 0 && !anyFilter && !views.isLoading,
-    empty: allCount === 0 && !anyFilter
+    emptySchool,
+    empty: emptySchool
       ? { scene: 'register', title: tr('admin.students_page.no_students_yet'), body: tr('admin.students_page.add_your_first_student_or'), actLabel: tr('admin.students_page.import_from_excel'), act: write ? () => setDialog({ kind: 'import' }) : undefined, act2Label: tr('admin.students_page.add_one_student'), act2: write ? () => setDialog({ kind: 'add' }) : undefined }
       : { scene: 'search-paper', title: dq ? tr('admin.students_page.no_one_matches', { dq }) : tr('admin.students_page.no_one_fits_these_filters'), body: dq ? tr('admin.students_page.try_a_first_name_or') : tr('admin.students_page.clear_a_filter_to_see'), actLabel: dq ? tr('admin.students_page.clear_search') : tr('admin.students_page.clear_filters'), act: reset, act2Label: '', act2: undefined },
     bulkOn: sel.size ? 'on' : '', count: sel.size, clear: () => setSel(new Set()),
@@ -206,11 +215,14 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     drOn: !!openId, close: closeDrawer, files: openId ? <><StudentHealth id={openId} /><StudentFees id={openId} say={say} />{detail.data && <StudentFiles id={openId} papers={detail.data.papers} say={say} />}{detail.data && <StudentFamily s={detail.data} say={say} />}{detail.data && <StudentAccount s={detail.data} say={(m) => say(m)} />}</> : null,
     // A leaver still owing settles at the desk too (a deposit they get back is offered as credit).
     canCollect: has.fees && app.user.permissions.includes('fees.collect') && (!detail.data?.left || (detail.data.amountDue ?? 0) > 0),
-    d: (() => { const s = detail.data;
-      if (!s) return { n: '…', ini: '', bg: 'var(--s2)', fg: 'var(--ink3)', adm: '', roll: '', cls: '', house: null, route: null, fcls: 'due', fees: '', att: '–', exam: '–', examName: tr('admin.students_page.latest_test'), homework: '–', library: 0, show: { att: false, exam: false, hw: false, lib: false }, rollTitle: '', rollAria: '', gi: '', g: '', activity: [] as { label: string; sub: string; color: string }[] };
-      const t = tintFor(s.name);
+    record: detail,
+    // The row's own name stands in the drawer at once; what the list does not hold waits for the record.
+    d: (() => { const s = detail.data, at = s ?? rows.find((r) => r.id === openId);
+      const t = tintFor(at?.name ?? '');
+      const head = { id: at?.id, n: at?.name, ini: at?.initials, bg: t.bg, fg: t.fg, adm: at?.admissionNo, roll: at?.rollNo, cls: at?.className };
+      if (!s) return head;
       const p = s.roll24.filter((x) => x === 'present').length, l = s.roll24.filter((x) => x === 'late').length, a = s.roll24.filter((x) => x === 'absent' || x === 'leave').length;
-      return { id: s.id, n: s.name, local: s.nameLocal, ini: s.initials, bg: t.bg, fg: t.fg, adm: s.admissionNo, roll: s.rollNo, cls: s.className, house: houseName(s.house) || null, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: has.fees ? fmtFee(s) : '', att: s.facts.attendancePct === null ? '–' : `${s.facts.attendancePct}%`,
+      return { ...head, local: s.nameLocal, house: houseName(s.house) || null, route: s.routeName, fcls: s.feeStatus === 'paid' ? 'paid' : s.feeStatus === 'due' ? 'due' : 'over', fees: has.fees ? fmtFee(s) : '', att: s.facts.attendancePct === null ? '–' : `${s.facts.attendancePct}%`,
         exam: s.facts.exam ? `${s.facts.exam.grade} · ${s.facts.exam.pct}%` : '–', examName: s.facts.exam?.name ?? tr('admin.students_page.latest_test'),
         homework: s.facts.homework.total ? tr('admin.students_page.of_2', { onTime: s.facts.homework.onTime, total: s.facts.homework.total }) : '–', library: s.facts.libraryOut,
         show: { att: has.attendance, exam: mods.includes('exams'), hw: mods.includes('homework'), lib: mods.includes('library') },
@@ -234,7 +246,7 @@ function StudentList({ tabs }: { tabs: React.ReactNode }) { const app = useApp()
     guardians: (detail.data?.guardians ?? []).map((g) => ({ id: g.id, n: g.name, ini: g.name.split(' ').map((w) => w[0]).slice(0, 2).join(''), primary: g.isPrimary,
       line: [listLabel(rels, g.relation, currentLanguage()), g.isPrimary ? tr('admin.students_page.contacted_first') : '', g.canCollect ? tr('admin.students_page.may_collect_from_school') : tr('admin.students_page.may_not_collect'), g.getsMessages ? tr('admin.students_page.gets_messages') : '', g.getsBills && has.fees ? tr('admin.students_page.gets_bills') : '', g.hasApp ? tr('admin.students_page.uses_the_app') : ''].filter(Boolean).join(' · '),
       phone: g.isPrimary ? rev ?? g.phone : g.phone })),
-    dialog: (
+    dialog: !pending && (
       <>
         {dialog?.kind === 'add' && <AddStudentDialog classes={classes.data ?? []} defaultClass={filter.classId} onClose={() => setDialog(null)} onDone={done} />}
         {dialog?.kind === 'import' && <ImportDialog onClose={() => setDialog(null)} onDone={done} />}

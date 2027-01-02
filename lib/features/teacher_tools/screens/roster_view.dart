@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
@@ -12,7 +14,6 @@ import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/features/teacher_tools/controllers/roster_controller.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// A class's students for its teachers: roll number, name, and each student's record on a tap (house, guardian to call).
 class RosterView extends GetView<RosterController> {
@@ -35,12 +36,23 @@ class RosterView extends GetView<RosterController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('teacher.roster', subtitle: 'teacher.roster_n'.trn(controller.students.length))),
+        Rise(child: PageTitle('teacher.roster', waiting: controller.isLoading, subtitle: 'teacher.roster_n'.trn(controller.students.length))),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            SkeletonText(context.type.capB.copyWith(height: 1.2), .4),
+            const SizedBox(height: 8),
+            const SkeletonBox(height: 56, radius: AppRadius.field),
+            const SizedBox(height: 12),
+            SkeletonRows(
+              11,
+              indent: 56,
+              (i) => SkeletonRow([context.type.ts], i: i, lead: SizedBox(width: 28, child: SkeletonText(context.type.cap, 14)), end: const SkeletonBox(width: 8, height: 14)),
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.teacher,
+          emptyArt: EmptyArt.roster,
           emptyTitle: 'teacher.roster_empty',
           emptyBody: 'teacher.roster_empty_body',
           child: Column(
@@ -103,7 +115,7 @@ class StudentSheet extends StatelessWidget {
       footer: s.guardianPhone.isEmpty
           ? null
           : Btn('teacher.call_guardian', expand: true, icon: PhosphorIconsRegular.phone,
-              onPressed: () => unawaited(launchUrl(Uri(scheme: 'tel', path: s.guardianPhone)))),
+              onPressed: () => unawaited(openContact(Uri(scheme: 'tel', path: s.guardianPhone)))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

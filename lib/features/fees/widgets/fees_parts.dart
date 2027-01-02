@@ -154,6 +154,50 @@ class FeesBody extends StatelessWidget {
   }
 }
 
+/// [FeesBody] while it loads: the deep card, the two tabs and what is left to pay, each in its room.
+class FeesToCome extends StatelessWidget {
+  const FeesToCome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.app;
+    final t = context.type.t.copyWith(height: 1.3);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        SkeletonBlock(color: c.deep, padding: const EdgeInsets.all(20), [
+          Row(children: [Expanded(child: SkeletonText(t, .6)), const SizedBox(width: 12), const SkeletonBox(width: 76, height: 29, radius: 14)]),
+          const SizedBox(height: 16),
+          SkeletonText(context.type.dl.copyWith(height: 1), .5),
+          const SizedBox(height: 8),
+          SkeletonText(context.type.b, .4),
+          const SizedBox(height: 20),
+          SkeletonBox(height: SchoolConfig.hasFeature('fees.onlinePayment') ? 56 : 46, radius: SchoolConfig.hasFeature('fees.onlinePayment') ? 28 : AppRadius.field),
+          const SizedBox(height: 20),
+          Container(height: 1, color: c.onDeep.withValues(alpha: .16)),
+          const SizedBox(height: 16),
+          const SkeletonBox(height: 8, radius: 4),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [SkeletonText(context.type.s, 104), SkeletonText(context.type.s, 104)]),
+        ]),
+        const SizedBox(height: 24),
+        _Tabs(index: 0, labels: [('fees.to_pay'.tr, null), ('fees.paid'.tr, null)], onChanged: (_) {}),
+        const SizedBox(height: 20),
+        Padding(padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8), child: SkeletonText(context.type.ts, 120)),
+        SkeletonRows(
+          2,
+          (i) => Container(
+            constraints: const BoxConstraints(minHeight: 60),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(children: [Expanded(child: SkeletonText(t, i == 0 ? .6 : .72)), const SizedBox(width: 12), SkeletonText(context.type.t, 64), const SizedBox(width: 12), const SkeletonBox(width: 10)]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The deep card: the next fee, its amount, when it was or is due and the Pay button (or the office), then the year's
 /// progress; with nothing left, the year paid in full.
 class _NextCard extends StatelessWidget {
@@ -338,7 +382,8 @@ class _Tabs extends StatelessWidget {
   const _Tabs({required this.index, required this.labels, required this.onChanged});
 
   final int index;
-  final List<(String, int)> labels;
+  /// Each tab's name and how many it holds; null until they have loaded.
+  final List<(String, int?)> labels;
   final ValueChanged<int> onChanged;
 
   @override
@@ -376,7 +421,7 @@ class _Tabs extends StatelessWidget {
                       Haptics.selection();
                       onChanged(i);
                     },
-                    label: '$name, $n',
+                    label: n == null ? name : '$name, $n',
                     scale: 1,
                     child: SizedBox(
                       height: 44,
@@ -386,7 +431,10 @@ class _Tabs extends StatelessWidget {
                             children: [
                               TextSpan(text: name),
                               const WidgetSpan(child: SizedBox(width: 6)),
-                              TextSpan(text: '$n', style: context.type.s.copyWith(color: c.ink3)),
+                              if (n == null)
+                                const WidgetSpan(alignment: PlaceholderAlignment.middle, child: SkeletonBox(width: 8, height: 10, radius: AppRadius.hair))
+                              else
+                                TextSpan(text: '$n', style: context.type.s.copyWith(color: c.ink3)),
                             ],
                           ),
                           style: context.type.label.copyWith(color: i == index ? c.ink : c.ink2),

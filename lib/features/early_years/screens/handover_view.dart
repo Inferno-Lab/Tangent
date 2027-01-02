@@ -28,9 +28,14 @@ class HandoverView extends GetView<HandoverController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('handover.title', subtitle: cls == null ? null : 'handover.left_n'.trn(children.where((c) => !c.gone).length))),
+        Rise(child: PageTitle('handover.title', waiting: controller.isLoading, subtitle: cls == null ? null : 'handover.left_n'.trn(children.where((c) => !c.gone).length))),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            ClassesToCome(controller.chips),
+            const SizedBox(height: 8),
+            const ChildrenToCome(8, end: SkeletonBox.button(102)),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.handover,

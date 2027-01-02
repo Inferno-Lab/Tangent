@@ -21,6 +21,9 @@ class GalleryController extends GetxController with Loadable {
   String? childId;
   String? childName;
 
+  /// A family looks at it for the child in front, and can keep to the photos they are in.
+  bool get ofChild => Get.find<AuthService>().activeStudentId.value != null;
+
   /// Albums newest first; with "Only (child)" on, just the photos they are in.
   List<GalleryAlbum> get visible {
     final sorted = [...albums]..sort((a, b) => b.date.compareTo(a.date));

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
@@ -25,12 +26,19 @@ class ExamTimetableView extends GetView<ExamTimetableController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       children: [
-        Rise(child: PageTitle('exams.timetable', subtitle: controller.childName)),
+        Rise(child: PageTitle('exams.timetable', waiting: controller.isLoading, subtitle: controller.childName)),
         ViewStateView(
+          skeleton: Skeleton([
+            for (final papers in const [6, 4]) ...[
+              const SkeletonLabel(width: 168),
+              SkeletonRows(papers, indent: 16, (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, gap: 2, end: SkeletonText(context.type.cap, 48))),
+              if (controller.admitCards) const Padding(padding: EdgeInsets.only(top: 8), child: SkeletonBox(height: 56, radius: AppRadius.field)),
+            ],
+          ]),
           state: controller.state.value,
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.results,
+          emptyArt: EmptyArt.examTimetable,
           emptyTitle: 'exams.timetable_empty',
           emptyBody: 'exams.timetable_empty_body',
           child: Column(
@@ -92,7 +100,7 @@ class _Paper extends StatelessWidget {
     final c = context.app;
     final when = [
       if (paper.date != null) DateFormat('EEE d MMM').format(paper.date!) else 'exams.day_not_set'.tr,
-      if (paper.startsAt.isNotEmpty) paper.endsAt.isEmpty ? paper.startsAt : '${paper.startsAt}–${paper.endsAt}',
+      if (paper.startsAt.isNotEmpty) paper.hours,
       if (paper.room.isNotEmpty) roomLabel(paper.room),
     ].join(' · ');
     return Padding(

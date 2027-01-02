@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OnlinePaymentRow, ReconRow, RefundRow, UpiCheckRow } from '@tangent/contracts';
 import { OwnRequest } from '../approvals/ApprovalList';
-import { Dialog, Field, NumberField, Segmented, useShake, EmptyState, EmptyNote, t, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Dialog, Field, NumberField, Segmented, useShake, EmptyState, EmptyNote, t, busyFor, confirmFirst, FormError, NotYet } from '@tangent/web-ui';
 import { useHas } from '../../app/parts';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -24,7 +24,7 @@ export function useUpiChecks(on = true) {
   const upi = cfg.data?.payBy === 'upi';
   const checks = useQuery({ queryKey: ['online', 'upi'], queryFn: api.online.upi, enabled: on && !!cfg.data?.features.includes('fees.onlinePayment') });
   const rows = checks.data ?? [];
-  return { upi, shown: upi || rows.length > 0, loading: cfg.isLoading || checks.isLoading, error: checks.error, rows, waiting: rows.filter((r) => r.status === 'checking').length };
+  return { upi, shown: upi || rows.length > 0, loading: cfg.isLoading || checks.isLoading, error: cfg.error ?? checks.error, rows, waiting: rows.filter((r) => r.status === 'checking').length };
 }
 
 export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
@@ -122,7 +122,7 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
             ))}
           </div></div>
           {found.length > 25 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px 16px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+            <div className="tgrow ends" style={{ padding: '12px 20px 16px', borderTop: '1px solid var(--line)' }}>
               <span className="help">{t('admin.online_payments_page.range_of', { from: (page - 1) * 25 + 1, to: (page - 1) * 25 + list.length, total: found.length })}</span>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('admin.online_payments_page.previous')}</button><button className="btn sm" disabled={page * 25 >= found.length} onClick={() => setPage(page + 1)}>{t('admin.online_payments_page.next')}</button></span>
             </div>
@@ -132,9 +132,9 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
       ))}
       {tab === 'refunds' && (
         <Card style={{ padding: 0 }}>
-          {refunds.isError ? <div className="help" style={{ padding: 20 }}>{(refunds.error as Error).message}</div>
-            : !(refunds.data ?? []).length ? <EmptyNote icon="undo" title={t('admin.online_payments_page.no_refunds_yet')} body={t('admin.online_payments_page.refund_a_payment_from_the')} />
-            : refunds.data!.map((r) => (
+          {!refunds.data ? <NotYet q={refunds} />
+            : !refunds.data.length ? <EmptyNote icon="undo" title={t('admin.online_payments_page.no_refunds_yet')} body={t('admin.online_payments_page.refund_a_payment_from_the')} />
+            : refunds.data.map((r) => (
               <div key={r.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
                 <span className={`chip ${REFUND[r.status].tone}`} data-tip={r.error ?? undefined}>{REFUND[r.status].text}</span>
                 <b className="num" style={{ font: '700 13px var(--fb)' }}>{fmtMoney(r.amount)}</b>
@@ -150,8 +150,8 @@ export function OnlinePaymentsPage({ tabs }: { tabs?: React.ReactNode }) {
       {tab === 'recon' && (
         <Card style={{ padding: 0 }}>
           <div className="help" style={{ padding: '16px 20px 8px' }}>{t('admin.online_payments_page.each_morning_yesterday_s_payments')}</div>
-          {!(recon.data ?? []).length ? <div className="help" style={{ padding: '0 20px 20px' }}>{t('admin.online_payments_page.everything_has_matched_so_far')}</div>
-            : recon.data!.map((r) => (
+          {!recon.data ? <NotYet q={recon} /> : !recon.data.length ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="checkCircle" title={t('admin.online_payments_page.everything_has_matched_so_far')} /></div>
+            : recon.data.map((r) => (
               <div key={r.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap', opacity: r.resolved ? 0.6 : 1 }}>
                 <span className={`chip ${r.resolved ? 'g' : 'c'}`}>{r.resolved ? t('admin.online_payments_page.sorted_out') : dateLabel(r.day)}</span>
                 <span style={{ flex: 1, minWidth: 200 }}>{r.problem}<small className="help" style={{ display: 'block' }}>{r.providerPaymentId} {t('admin.online_payments_page.provider')}{' '}{r.providerAmount == null ? '–' : fmtMoney(r.providerAmount)} {t('admin.online_payments_page.receipt_2')}{' '}{r.receiptAmount == null ? '–' : fmtMoney(r.receiptAmount)}{r.note ? ` · ${r.note}` : ''}</small></span>
@@ -201,7 +201,7 @@ function NoteDialog({ title, label, example, need, action, busy, help, onClose, 
   return (
     <Dialog title={title} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        {help && <p className="help" style={{ margin: 0 }}>{help}</p>}
+        {help && <p>{help}</p>}
         <AreaField label={label} placeholder={example} value={note} onChange={(v) => { setNote(v); setErr(''); }} error={err} rows={3} maxLength={300} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.online_payments_page.cancel')}</button>

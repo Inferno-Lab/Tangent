@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtDate, schoolToday, type HomeworkBreak, type HomeworkDetail, type HomeworkRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, Skeleton, FormError, printDoc } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, Icon, NumberField, Segmented, Select, SelectField, useShake, EmptyState, EmptyNote, t, useUnsaved, FormError, printDoc, NotYet } from '@tangent/web-ui';
 import { useShellChrome } from '../../app/Layout';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
@@ -176,7 +176,7 @@ function SetHomework({ hw, defaultClass, onClose, onDone }: { hw?: HomeworkDetai
           {graded ? <NumberField label={t('admin.homework_page.marks_out_of')} min={1} max={100} value={f.maxMarks} onChange={set('maxMarks')} error={err.maxMarks} /> : <div className="help" style={{ alignSelf: 'center' }}>{t('admin.homework_page.checked_when_handed_in_not')}</div>}
         </div>
         {load.data && (
-          <p className="help" style={{ margin: 0 }}>
+          <p className="help">
             {load.data.busy && <span className="chip c" style={{ marginInlineEnd: 8 }}>{t('admin.homework_page.busy_day')}</span>}
             {[
               others.length ? t('admin.homework_page.due_that_day', { n: others.length, subjects: [...new Set(others.map((h) => h.subjectName))].join(', ') }) : t('admin.homework_page.nothing_due_that_day'),
@@ -224,7 +224,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
   const nothing = !dirty || save.isPending;
   return (
     <Dialog title={d ? d.title : t('admin.homework_page.homework')} tag={d ? { text: t('admin.homework_page.class_4', { subjectName: d.subjectName, className: d.className }), tone: 'v' } : undefined} onClose={onClose} width={720} shake={shake.cls}>
-      {!d ? <Skeleton kind="table" rows={5} /> : (
+      {!d ? <NotYet q={detail} kind="table" /> : (
         <>
           {d.description && <p style={{ margin: '0 0 6px', font: '400 14px/1.5 var(--fb)', color: 'var(--ink2)' }}>{d.description}</p>}
           <div className="tgrow" style={{ margin: '8px 0 12px' }}>
@@ -253,7 +253,7 @@ function HomeworkSheet({ id, canWrite, onChange, onClose, onSaved, onRemoved }: 
             })}
           </div>
           {err && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{err}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+          <div className="tgrow ends" style={{ marginTop: 16 }}>
             {canWrite ? (confirm
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{t('admin.homework_page.remove_this_homework')}</span><button className="btn dngf sm" onClick={() => remove.mutate()}>{t('admin.homework_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(false)}>{t('admin.homework_page.keep')}</button></span>
               : <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn dng" onClick={() => setConfirm(true)}>{t('admin.homework_page.remove_homework')}</button>{d && <button className="btn" onClick={() => onChange(d)}>{t('admin.homework_page.change_2')}</button>}</span>) : <span />}

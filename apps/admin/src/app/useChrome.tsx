@@ -100,7 +100,7 @@ export function useChrome() { const { api, base, slug, user, go, signOut } = use
 
   const overlays: ReactNode = (
     <>
-      <Presence>{open && <SearchDialog hits={hits.data ?? []} query={q} onQuery={setQ} onPick={pick} onClose={close} empty={tr('admin.use_chrome.no_matches_for_try_part', { q })} />}</Presence>
+      <Presence>{open && <SearchDialog hits={hits.data ?? []} query={q} onQuery={setQ} onPick={pick} onClose={close} empty={hits.isError && !hits.data ? (hits.error as Error).message : tr('admin.use_chrome.no_matches_for_try_part', { q })} />}</Presence>
       <Presence>{more && (
         <MoreSheet title={tr('admin.use_chrome.menu')} onClose={() => setMore(false)}>
           {groups.map((g) => (

@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, fmtNumber, itemName, schoolToday, tx, type Category, type NoticeRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, Skeleton, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, Select, SelectField, TimeField, TypeInField, useShake, Icon, EmptyState, t, tintFor, currentLanguage, FormError, problem, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
@@ -94,8 +94,8 @@ export function NoticesPage() {
                 { value: 'pending', label: t('admin.notices_page.waiting'), count: count('pending'), countTone: 'a' },
               ]} />
               <div className="fbar">
-                <div style={{ flex: 1, minWidth: 0 }}><Field label="" icon="search" type="search" aria-label={t('admin.notices_page.find')} placeholder={t('admin.notices_page.find_a_notice')} value={find} onChange={setFind} /></div>
-                <Select style={{ width: 150 }} aria-label={t('admin.notices_page.category')} value={kind} onChange={setKind} options={[{ value: '', label: t('admin.notices_page.every_kind') }, ...cats.map((c) => ({ value: c.key, label: c.name }))]} />
+                <div style={{ flex: '1 1 200px' }}><Field label="" icon="search" type="search" aria-label={t('admin.notices_page.find')} placeholder={t('admin.notices_page.find_a_notice')} value={find} onChange={setFind} /></div>
+                <Select style={{ flex: '1 1 150px' }} aria-label={t('admin.notices_page.category')} value={kind} onChange={setKind} options={[{ value: '', label: t('admin.notices_page.every_kind') }, ...cats.map((c) => ({ value: c.key, label: c.name }))]} />
               </div>
               {!shown.length ? <EmptyNote icon="search" title={t('admin.notices_page.nothing_matches')} body={t('admin.notices_page.nothing_matches_body')} /> : (
                 <div className="vc lscroll" style={{ flex: '1 1 300px', minHeight: 240, maxHeight: 'none', gap: 2 }}>
@@ -160,7 +160,7 @@ export function NoticesPage() {
                     <div className="ch"><h2>{t('admin.notices_page.opened_by_class')}</h2><small>{t('admin.notices_page.families')}</small></div>
                     {n.status !== 'published' ? <EmptyNote icon="send" title={t('admin.notices_page.not_sent_yet')} body={t('admin.notices_page.by_class_after')} />
                       : n.audience === 'staff' || n.audience === 'students' ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} />
-                      : byClass.isLoading ? <Skeleton kind="rows" rows={4} />
+                      : !byClass.data ? <NotYet q={byClass} rows={4} />
                       : !classes.length ? <EmptyNote icon="people" title={t('admin.notices_page.no_families')} body={t('admin.notices_page.no_families_body')} /> : <>
                         <div className={`vc ${allClasses ? 'lscroll' : ''}`} style={{ '--mc': `max(52px, ${Math.min(14, Math.max(...classRows.map((c) => c.className.length)))}ch) minmax(0,1fr) 44px` } as CSSProperties}>
                           {classRows.map((c) => { const p = pct(c.read, c.families); return <div key={c.classId} className="mrow"><b>{c.className}</b><span className="track"><i style={{ width: `${p}%`, ...(p < 30 ? { background: 'var(--warn)' } : {}) }}></i></span><span className="r num">{p}%</span></div>; })}
@@ -299,7 +299,7 @@ function TakeDown({ n, onClose, onDone }: { n: NoticeRow; onClose: () => void; o
   const go = useMutation({ mutationFn: () => app.api.notices.remove(n.id), onSuccess: () => onDone(n.status === 'published' ? t('admin.notices_page.was_taken_down_it_no', { title: n.title }) : t('admin.notices_page.was_deleted', { title: n.title })) });
   return (
     <Dialog title={n.status === 'published' ? t('admin.notices_page.take_this_notice_down') : t('admin.notices_page.delete_this_notice')} onClose={onClose} width={460}>
-      <p className="help" style={{ margin: 0 }}>{n.status === 'published' ? t('admin.notices_page.it_leaves_every_phone_at') : t('admin.notices_page.it_was_never_sent_so')}</p>
+      <p>{n.status === 'published' ? t('admin.notices_page.it_leaves_every_phone_at') : t('admin.notices_page.it_was_never_sent_so')}</p>
       {go.isError && <div className="emsg" role="alert" style={{ marginTop: 12 }}>{(go.error as Error).message}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
         <button className="btn" onClick={onClose}>{t('admin.notices_page.keep_it')}</button>
@@ -314,10 +314,10 @@ function NotAcked({ n, onClose, say }: { n: NoticeRow; onClose: () => void; say:
   const q = useQuery({ queryKey: ['notice-acks', n.id], queryFn: () => app.api.notices.notAcknowledged(n.id) });
   const remind = useMutation({ mutationFn: () => app.api.notices.remind(n.id), onSuccess: (r) => { onClose(); say(t('admin.notices_page.reminded_n', { n: r.sent })); }, onError: (e) => say((e as Error).message, 'bad') });
   return (
-    <Dialog title={t('admin.notices_page.who_has_not_acknowledged')} tag={{ text: t('admin.notices_page.people', { length: (q.data ?? []).length }), tone: 'a' }} onClose={onClose} width={480}>
+    <Dialog title={t('admin.notices_page.who_has_not_acknowledged')} tag={q.data && { text: t('admin.notices_page.people', { length: q.data.length }), tone: 'a' }} onClose={onClose} width={480}>
       <div className="help" style={{ marginTop: 0 }}>{n.title}</div>
       <div style={{ maxHeight: 360, overflow: 'auto' }}>
-        {q.isLoading ? <div className="help">{t('admin.notices_page.loading')}</div> : (q.data ?? []).map((p) => <div key={p.id} className="kv">{p.name}<b className="num">{p.phone ?? '–'}</b></div>)}
+        {!q.data ? <NotYet q={q} /> : q.data.map((p) => <div key={p.id} className="kv">{p.name}<b className="num">{p.phone ?? '–'}</b></div>)}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
         <button className="btn" onClick={onClose}>{t('admin.notices_page.close')}</button>

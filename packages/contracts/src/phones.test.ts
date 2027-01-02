@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CALLING_CODES, phoneExample, phoneProblem, splitE164, toE164 } from './phones.js';
+import { CALLING_CODES, fullPhone, phoneExample, phoneProblem, splitE164, toE164 } from './phones.js';
 
 describe('phone numbers anywhere', () => {
   it('gives every country an example its own check accepts', () => {
@@ -32,6 +32,13 @@ describe('phone numbers anywhere', () => {
     expect(toE164('98220412001', 'IN')).toBeNull();
     expect(phoneProblem('12345', 'IN')).toContain('10-digit');
     expect(phoneProblem('050 123 4567', 'AE')).toBeNull();
+  });
+  it('keeps a local number in full, and one already written in full as it was written', () => {
+    expect(fullPhone('98220 41200', 'IN')).toBe('+919822041200');
+    expect(fullPhone('0044 7911 123456', 'IN')).toBe('+447911123456');
+    expect(fullPhone(' +91 98220 41200 ', 'IN')).toBe('+91 98220 41200');
+    // What cannot be a number stays as typed: the field's own check answers it.
+    expect(fullPhone('12345', 'IN')).toBe('12345');
   });
   it('splits an international number into its calling code and the rest', () => {
     expect(splitE164('+971501234567')).toEqual({ code: '971', national: '501234567' });

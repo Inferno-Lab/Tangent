@@ -409,7 +409,7 @@ export class OfficeService {
   }
 
   private threadRow(r: { id: string; subject: string; person_id: string | null; status: 'open' | 'closed'; last_at: Date; guardian: string | null; student: string | null; class_name: string | null; assigned_id: string | null; assigned: string | null; last_body: string | null; last_from: 'staff' | 'guardian' | null; unread: string }): ThreadRow {
-    return { id: r.id, subject: r.subject, personId: r.person_id, guardianName: r.guardian ?? 'A family', studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
+    return { id: r.id, subject: said(r.subject), personId: r.person_id, guardianName: r.guardian ?? tx('A family'), studentName: r.student, className: r.class_name, status: r.status, lastAt: r.last_at.toISOString(), lastBody: r.last_body ?? '', lastFrom: r.last_from ?? 'staff', unread: Number(r.unread), assignedToId: r.assigned_id, assignedToName: r.assigned };
   }
 
   /** `mine`: only the conversations assigned to this person (staff without whole-school access); null: every one. */
@@ -574,7 +574,7 @@ export class OfficeService {
       admission_no: tx('Admission number'), name_local: tx('Name in a second script'), class: tx('Class'), roll_no: tx('Roll number'), dob: tx('Date of birth'), gender: tx('Gender'), blood_group: tx('Blood group'), house: tx('House'), address: tx('Address'),
       admitted_on: tx('Admitted on'), left_on: tx('Left on'), custom: tx('Other details'), relation: tx('Relation'), language: tx('Language'), student: tx('Student'), date: tx('Date'), part: tx('Part of the day'), exam: tx('Exam'), subject: tx('Subject'),
       score: tx('Marks'), grade: tx('Grade'), absent: tx('Absent'), title: tx('Title'), amount: tx('Amount'), waived_amount: tx('Waived'), due_on: tx('Due on'), paid: tx('Paid'), receipt_no: tx('Receipt number'), refunded: tx('Refunded'), method: tx('Paid by'),
-      paid_on: tx('Paid on'), issued_on: tx('Borrowed on'), returned_on: tx('Returned on'), fine: tx('Fine'), sender_name: tx('From'), body: tx('Message'), subtitle: tx('Details'), payload: tx('Other details'), answers: tx('Answers'),
+      paid_on: tx('Paid on'), issued_on: tx('Borrowed on'), returned_on: tx('Returned on'), fine: tx('Library fine'), sender_name: tx('From'), body: tx('Message'), subtitle: tx('Details'), payload: tx('Other details'), answers: tx('Answers'),
     };
     const cash = new Set(['amount', 'waived_amount', 'paid', 'refunded', 'fine']);
     // A moment reads as the school's clock shows it; a record kept as a set of details reads "name: value", one a line.

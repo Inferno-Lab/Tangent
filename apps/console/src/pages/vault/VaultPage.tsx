@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HttpError } from '@tangent/api-client';
-import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
+import { VAULT_FILE_MAX, VAULT_KINDS, VAULT_KIND_INFO, fmtDate, schoolToday, type VaultField, type VaultItem, type VaultItemInput, type VaultKind, type VaultRow, type VaultView } from '@tangent/contracts';
 import { AreaField, Checkbox, DateField, Dialog, EmptyCard, EmptyNote, EmptyState, Field, FilePick, Icon, Menu, NumberField, Select, SelectField, Skeleton, busyFor, confirmFirst, t, useShake, type IconName, saveFile, FormError, problem } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -10,8 +10,7 @@ import { usePageTabs } from '../../app/tabs';
 
 type Say = (text: string, tone?: 'ok' | 'bad') => void;
 const KIND_OPTIONS = VAULT_KINDS.map((k) => ({ value: k, label: VAULT_KIND_INFO[k].label }));
-const today = () => new Date().toISOString().slice(0, 10);
-const daysTo = (day: string) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today()}T00:00:00Z`)) / 86_400_000);
+const daysTo = (day: string) => Math.round((Date.parse(day) - Date.parse(schoolToday())) / 86_400_000);
 
 /** A strong password made here, in the browser: 22 characters from letters, digits and signs, every kind present. */
 export function makePassword(length = 22): string {
@@ -97,7 +96,7 @@ export function VaultPage() {
   const r = open ? item.data : undefined;
   return (
     <Page title={t('console.vault_page.vault')} sub={t('console.vault_page.sub')} toast={toast} tabs={tabs} loading={q.isLoading}
-      error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
+      error={q.isError && !q.data ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
       actions={<span className="tgrow">
         <button className="btn" onClick={() => setDlg('import')}><Icon name="upload" />{t('console.vault_page.import')}</button>
         <button className="btn pri" onClick={() => setAdding(true)}><Icon name="plus" />{t('console.vault_page.add_an_item')}</button>
@@ -152,7 +151,7 @@ export function VaultPage() {
             <div className="vc" style={{ gap: 20 }}>
               {!open ? <EmptyCard title={t('console.vault_page.nothing_open')} icon="lock" heading={t('console.vault_page.pick_an_item')} body={t('console.vault_page.pick_an_item_body')} />
                 : item.isLoading ? <section className="card"><Skeleton kind="form" rows={5} /></section>
-                : item.isError || !r ? <section className="card"><EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(item.error as Error)?.message ?? ''} /></section>
+                : !r ? <section className="card"><EmptyNote icon="warning" title={t('console.vault_page.it_did_not_open')} body={(item.error as Error)?.message ?? ''} /></section>
                 : <ItemPanel r={r} view={v!} say={say} onEdit={() => setEditing(true)} onOlder={setOlder} onChanged={reload} onBinned={() => { setOpen(null); refresh(); say(t('console.vault_page.moved_to_the_bin')); }} />}
             </div>
           </div>
@@ -381,7 +380,7 @@ function VersionDialog({ item, versionId, onClose, onDone }: { item: VaultItem; 
           {x.password && <div className="kv"><span>{t('console.vault_page.secret')}</span><b className="num" style={{ overflowWrap: 'anywhere' }}>{show ? x.password : '••••••••••••'}</b></div>}
           {x.fields.filter((f) => f.value).map((f, i) => <div key={i} className="kv"><span>{f.label}</span><b style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{f.secret && !show ? '••••••••' : f.value}</b></div>)}
           {back.isError && <div className="emsg" role="alert">{(back.error as Error).message}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div className="tgrow ends">
             <button className="btn" onClick={() => setShow(!show)}><Icon name={show ? 'hide' : 'show'} />{show ? t('console.vault_page.hide') : t('console.vault_page.show')}</button>
             <span className="tgrow"><button className="btn" onClick={onClose}>{t('console.vault_page.back')}</button><button className="btn pri" disabled={back.isPending} onClick={() => back.mutate()}>{t('console.vault_page.put_this_version_back')}</button></span>
           </div>
@@ -413,7 +412,7 @@ function Editor({ view, item, onClose, onDone }: { view: VaultView; item?: Vault
     <Dialog title={item ? t('console.vault_page.change_item', { title: item.title }) : t('console.vault_page.add_an_item')} onClose={onClose} width={680} shake={shake.cls}>
       <div className="stack">
         {!item && <SelectField label={t('console.vault_page.kind')} value={f.kind} onChange={(k) => setF((x) => ({ ...start(k as VaultKind), title: x.title, folder: x.folder }))} options={KIND_OPTIONS} />}
-        <div className="help" style={{ marginTop: 0 }}>{info.help}</div>
+        <div className="help">{info.help}</div>
         <div className="two">
           <Field label={t('console.vault_page.name')} value={f.title} onChange={(title) => set({ title })} error={err.title} maxLength={120} placeholder={t('console.vault_page.name_example')} />
           <Field label={t('console.vault_page.folder')} value={f.folder ?? ''} onChange={(folder) => set({ folder })} error={err.folder} maxLength={60} placeholder={view.folders[0] ?? t('console.vault_page.folder_example')} hint={view.folders.length ? t('console.vault_page.folders_so_far', { list: view.folders.join(', ') }) : undefined} />

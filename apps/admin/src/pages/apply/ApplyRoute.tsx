@@ -74,7 +74,7 @@ export function ApplyRoute() {
     </div>
   );
   if (info.isLoading || brand.isLoading) return frame(<Skeleton kind="form" rows={6} />);
-  if (info.isError || !info.data) return frame(<EmptyCard error title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.apply.this_page_did_not_load')} body={messageOf(info.error)} actions={<button className="btn pri" onClick={() => void info.refetch()}>{t('admin.apply.try_again')}</button>} />);
+  if (!info.data) return frame(<EmptyCard error title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.apply.this_page_did_not_load')} body={messageOf(info.error)} actions={<button className="btn pri" onClick={() => void info.refetch()}>{t('admin.apply.try_again')}</button>} />);
   if (!info.data.open) {
     const reach = [b?.phone, b?.email].filter(Boolean).join(' · ');
     return frame(<EmptyCard title={t('admin.apply.apply_for_a_seat')} chip={{ text: t('admin.apply.closed'), tone: 'a' }} icon="calendar" heading={t('admin.apply.not_taking_applications_online')} body={reach ? t('admin.apply.contact_the_office', { reach }) : t('admin.apply.contact_the_school')} />);
@@ -100,7 +100,7 @@ export function ApplyRoute() {
         <SecondParentFields value={second} onChange={setSecond} err={err} country={info.data?.country ?? ''} label={t('admin.second_parent.add_other')} />
         {form && <div className="stack" role="group" aria-label={form.title}>
           <h3 style={{ margin: 0 }}>{form.title}</h3>
-          {form.intro && <p className="help" style={{ margin: 0, whiteSpace: 'pre-line' }}>{form.intro}</p>}
+          {form.intro && <p className="help" style={{ marginTop: 4, whiteSpace: 'pre-line' }}>{form.intro}</p>}
           <CustomFieldInputs defs={visibleFields(form, answers)} values={answers} onChange={(v) => { setAnswers(v); setErr((e) => ({ ...e, _: '' })); }} errors={err} />
         </div>}
         {(info.data?.documents.length ?? 0) > 0 && <div className="fld" role="group" aria-label={t('admin.apply.papers')}>
@@ -125,7 +125,7 @@ export function ApplyRoute() {
           {showNotice && b?.privacy.notice && <div className="help" role="region" aria-label={t('admin.apply.privacy_notice')} style={{ whiteSpace: 'pre-line', maxHeight: 240, overflow: 'auto' }}>{b.privacy.notice}</div>}
           {err.consent && <ErrorLine>{err.consent}</ErrorLine>}
         </div>
-        {(info.data?.fee ?? 0) > 0 && <p className="help" style={{ margin: 0 }}>{t('admin.apply.fee_note', { fee: fmtMoney(info.data!.fee) })}</p>}
+        {(info.data?.fee ?? 0) > 0 && <p className="help">{t('admin.apply.fee_note', { fee: fmtMoney(info.data!.fee) })}</p>}
         <FormError err={err} />
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button className="btn pri" disabled={send.isPending} onClick={go}>{send.isPending ? t('admin.apply.sending') : t('admin.apply.send_the_application')}</button>

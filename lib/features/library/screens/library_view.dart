@@ -5,8 +5,10 @@ import 'package:get/get.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
+import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
+import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -44,44 +46,63 @@ class LibraryView extends GetView<LibraryController> {
         ],
         onRefresh: controller.load,
         bottomBarHeight: 56,
-        bottomBar: controller.books.isEmpty ? null : _SearchBar(controller: controller, count: controller.books.length),
+        bottomBar: controller.isLoading
+            ? Glass(
+                height: 56,
+                radius: 999,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Icon(PhosphorIconsRegular.magnifyingGlass, color: context.app.ink, size: 22),
+                    const SizedBox(width: 10),
+                    Sweep(child: SkeletonText(AppText.b(), 132)),
+                  ],
+                ),
+              )
+            : controller.books.isEmpty
+            ? null
+            : _SearchBar(controller: controller, count: controller.books.length),
         children: [
           const Rise(child: PageTitle('library.title')),
           ViewStateView(
-            skeleton: const SkeletonGrid(columns: 3, height: 150),
+            skeleton: Skeleton([
+              const SkeletonLabel(top: 18, width: 132),
+              SkeletonRows(1, (i) => SkeletonRow([context.type.t, context.type.cap], lead: const SkeletonBox(width: 38, height: 56))),
+              const SectionLabel('library.available_now', top: 22),
+              _Shelf(count: 9, book: (_) => const _BookToCome()),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyTitle: 'library.empty',
             emptyBody: 'library.empty_body',
-            emptyArt: EmptyArt.homework,
+            emptyArt: EmptyArt.library,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (mine.isNotEmpty) ...[
-                  Rise(
-                    index: 1,
-                    child: SectionLabel(
-                      controller.said('library.on_shelf', {'n': '${mine.length}', 'max': '${LibraryController.limit}'}),
-                      top: 18,
-                    ),
+                Rise(
+                  index: 1,
+                  child: SectionLabel(
+                    controller.said('library.on_shelf', {'n': '${mine.length}', 'max': '${LibraryController.limit}'}),
+                    top: 18,
                   ),
-                  Rise(
-                    index: 1,
-                    child: EduCard(
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < mine.length; i++) ...[
-                            if (i > 0) const Hr(indent: 64),
-                            _MineRow(book: mine[i], controller: controller),
-                          ],
+                ),
+                Rise(
+                  index: 1,
+                  child: EduCard(
+                    child: Column(
+                      children: [
+                        if (mine.isEmpty) const _NoneOut(),
+                        for (var i = 0; i < mine.length; i++) ...[
+                          if (i > 0) const Hr(indent: 64),
+                          _MineRow(book: mine[i], controller: controller),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-                ],
+                ),
                 if (controller.myHolds.isNotEmpty) ...[
-                  Rise(index: 1, child: SectionLabel(controller.said('library.holds'), top: mine.isEmpty ? 18 : 22)),
+                  Rise(index: 1, child: SectionLabel(controller.said('library.holds'), top: 22)),
                   Rise(
                     index: 1,
                     child: EduCard(
@@ -93,32 +114,13 @@ class LibraryView extends GetView<LibraryController> {
                     ),
                   ),
                 ],
-                Rise(
-                  index: 2,
-                  child: SectionLabel('library.available_now', top: mine.isEmpty && controller.myHolds.isEmpty ? 18 : 22),
-                ),
+                const Rise(index: 2, child: SectionLabel('library.available_now', top: 22)),
                 if (shelf.isEmpty)
                   const EmptyState(art: EmptyArt.search, title: 'library.no_match', body: 'library.no_match_body')
                 else
                   Rise(
                     index: 3,
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        final columns = box.maxWidth >= 600 ? 5 : 3;
-                        final w = (box.maxWidth - 12 * (columns - 1)) / columns;
-                        return Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            for (var i = 0; i < shelf.length; i++)
-                              SizedBox(
-                                width: w,
-                                child: _Book(book: shelf[i], style: i % _styles.length, controller: controller),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
+                    child: _Shelf(count: shelf.length, book: (i) => _Book(book: shelf[i], style: i % _styles.length, controller: controller)),
                   ),
                 if (controller.myHistory.isNotEmpty) ...[
                   Rise(index: 4, child: SectionLabel(controller.said('library.history'), top: 22)),
@@ -140,6 +142,44 @@ class LibraryView extends GetView<LibraryController> {
       );
     });
   }
+}
+
+/// The books beside each other: three to a row on a phone, five on a tablet.
+class _Shelf extends StatelessWidget {
+  const _Shelf({required this.count, required this.book});
+
+  final int count;
+  final Widget Function(int i) book;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = box.maxWidth >= 600 ? 5 : 3;
+      final w = (box.maxWidth - 12 * (columns - 1)) / columns;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [for (var i = 0; i < count; i++) SizedBox(width: w, child: book(i))],
+      );
+    },
+  );
+}
+
+/// A book to come, its title at the top of its cover and its author at the foot.
+class _BookToCome extends StatelessWidget {
+  const _BookToCome();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // The ribbon hangs below a book's cover.
+    padding: const EdgeInsets.only(bottom: 16),
+    child: SkeletonBlock(height: 168, radius: BorderRadius.circular(AppRadius.sm), padding: const EdgeInsets.fromLTRB(20, 12, 10, 24), [
+      SkeletonText(AppText.chip(height: 1.05), .9),
+      SkeletonText(AppText.chip(height: 1.05), .6),
+      const Spacer(),
+      SkeletonText(AppText.tiny(height: 1.2), .7),
+    ]),
+  );
 }
 
 /// A place in the queue, or a copy set aside at the desk, with a way to give it up.
@@ -207,6 +247,28 @@ class _PastRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// No book out: as tall as one, so the shelf under it stands in the same place either way.
+class _NoneOut extends StatelessWidget {
+  const _NoneOut();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 38,
+          height: 56,
+          decoration: BoxDecoration(color: context.app.paper2, borderRadius: BorderRadius.circular(AppRadius.xs)),
+          child: Icon(AppIcons.library, size: 20, color: context.app.ink3),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text('library.none_out'.tr, style: context.type.ts.copyWith(color: context.app.ink2))),
+      ],
+    ),
+  );
 }
 
 class _MineRow extends StatelessWidget {

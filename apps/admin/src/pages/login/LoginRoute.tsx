@@ -15,12 +15,12 @@ export function LoginRoute() {
     retry: (n, e) => !(e instanceof HttpError && e.status === 404) && n < 6, retryDelay: (n) => Math.min(1000 * 2 ** n, 8000),
   });
   useHue(brand.data?.hue);
-  if (brand.isError) return <NoSchool error={brand.error} retry={() => void brand.refetch()} busy={brand.isFetching} />;
+  if (brand.isError && !brand.data) return <NoSchool error={brand.error} retry={() => void brand.refetch()} busy={brand.isFetching} />;
   const b = brand.data;
   return (
     <LoginPage
       controller={{
-        product: 'admin', schoolName: b?.name ?? tr('admin.login_route.tangent'), shortName: b?.shortName ?? tr('admin.login_route.tangent'), color: b?.color, logoText: b?.logoText, logoUrl: b?.logoUrl, privacy: b?.privacy, goName: tr('admin.login_route.the_dashboard'),
+        product: 'admin', schoolName: b?.name ?? tr('admin.login_route.tangent'), shortName: b?.shortName ?? tr('admin.login_route.tangent'), color: b?.color, logoText: b?.logoText, logoUrl: b?.logoUrl, scene: b?.scene, privacy: b?.privacy, goName: tr('admin.login_route.the_dashboard'),
         initialEmail: (() => { try { return localStorage.getItem(`tangent.admin.${slug}.email`) ?? ''; } catch { return ''; } })(),
         submitCredentials: async (email, password) => {
           const res = await client.api.login({ identifier: email, password });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { COUNTRIES, isCurrency, isLocale, isZone } from './locale.js';
-import { phoneProblem } from './phones.js';
+import { fullPhone, phoneProblem } from './phones.js';
 import { formatProblem } from './formats.js';
 import { RESERVED_SLUGS, SLUG_RE } from './common.js';
 import type { Limits, ModuleDates } from './config.js';
@@ -256,7 +256,11 @@ export const WizardPayload = z.object({
 }).superRefine((p, ctx) => {
   const bad = p.admin.phone && phoneProblem(p.admin.phone, p.basics.country);
   if (bad) ctx.addIssue({ code: 'custom', path: ['admin', 'phone'], message: bad });
-});
+}).transform((p) => ({ ...p,
+  // Both numbers in full, as their fields say: the first admin's is texted the invite.
+  basics: { ...p.basics, contactPhone: fullPhone(p.basics.contactPhone, p.basics.country) },
+  admin: { ...p.admin, phone: fullPhone(p.admin.phone, p.basics.country) },
+}));
 export type WizardPayload = z.infer<typeof WizardPayload>;
 
 export const WIZARD_STEPS = ['basics', 'plan', 'classes', 'branding', 'placement', 'admin', 'data'] as const;

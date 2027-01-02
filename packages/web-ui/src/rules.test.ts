@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_PACKS, SCREEN_ONLY, hueCss, messageArgs } from '@tangent/contracts';
-import { SCENES } from './empty/scenes';
+import { SCENES, SCENE_CSS } from './empty/scenes';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -97,6 +97,11 @@ describe('the design system', { timeout: 30_000 }, () => {
   it('lines controls up beside a field through the shared rows, never a row aligned by hand', () => {
     // A field's label and message move its box: only .fend and .frow keep the controls beside it level (charts' bars excepted).
     expect(hits(allTsx, /alignItems:\s*'(flex-)?end'/, (l) => !/className="fx"/.test(l)), 'put the row in className="fend" (or "frow" when a message shows under a field), blocks.css').toEqual([]);
+  });
+
+  it('keeps the last buttons of a row with two ends at its end when the row breaks', () => {
+    // Justified by hand, the part that wrapped (Cancel and Save, a list's pages) started on the left, under what removes.
+    expect(hits(allTsx, /justifyContent: 'space-between'[^}]*flexWrap: 'wrap'|flexWrap: 'wrap'[^}]*justifyContent: 'space-between'|className="[^"]*tgrow[^"]*" style=\{\{[^}]*space-between/), 'write className="tgrow ends" (blocks.css)').toEqual([]);
   });
 
   it('fits the dock’s open tab to its whole label in every language, never a fixed width that cuts it', () => {
@@ -222,19 +227,111 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /<Shell\b|useChrome\(/, (_, f) => !/app[\\/](Layout|useChrome)\.tsx$/.test(f)), 'render pages in PageScope; read the shell with useShellChrome()').toEqual([]);
   });
 
-  it('gives every empty list, tab and card an animated empty state, never a bare line of text', () => {
+  // A picture that moved read as a page still loading (the owner, January 2027).
+  it('draws every empty state as a still picture', () => {
+    const drawn = { scenes: SCENE_CSS, ...Object.fromEntries(['empty.css', 'illustrations/illustrations.css'].map((f) => [f, read(path.join(root, 'packages/web-ui/src', f))])) };
+    expect(Object.entries(drawn).filter(([, text]) => /@keyframes|\banimation\s*:|\btransition\s*:[^;}]*transform/.test(text)).map(([name]) => name), 'an empty state never moves').toEqual([]);
+    expect(Object.entries(SCENES).filter(([, html]) => /class="[^"]*\b(k[1-6]|n[1-6]|o[1-6]|out)\b/.test(html)).map(([name]) => name), 'a scene is one finished picture: no beats, and nothing that another part replaces').toEqual([]);
+  });
+
+  it('gives every empty list, tab and card an empty state, never a bare line of text', () => {
     // A block of plain text that says there is nothing ("No bookings", "Nobody is overdue") is an empty state drawn by hand:
     // use <EmptyState scene> for a page or tab, <EmptyNote> inside a card, <EmptyCard> for a card of its own.
     const english = Object.assign({}, ...['apps/admin/src/i18n/en.json', 'apps/console/src/i18n/en.json', 'packages/web-ui/src/i18n/en.json']
       .map((f) => JSON.parse(read(path.join(root, f))) as Record<string, string>));
     const none = new Set(Object.keys(english).filter((k) => /^(No |Nothing|Nobody)/.test(english[k]!)));
-    const bare = /<(p|div)\b[^>]*className="(help|t2|admn)"[^>]*>\{t?r?\('([\w.]+)'\)\}<\/\1>/g;
+    const bare = /<(p|div)\b[^>]*className="(help|t2)"[^>]*>\{t?r?\('([\w.]+)'\)\}<\/\1>/g;
     expect(hits(tsx, /<(p|div)\b/, (line) => /\.length|[?:]\s*<|&&\s*</.test(line) && [...line.matchAll(bare)].some((m) => none.has(m[3]!))), 'use EmptyState, EmptyNote or EmptyCard').toEqual([]);
     // Whatever its words, a line of help text shown because a list is empty is an empty state drawn by hand.
-    const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2|admn)"/;
+    const emptyBranch = /(\.length (===|==) 0|!!?[\w.?]+\.length)\s*(&&|\?)\s*<(p|div|span|small)\b[^>]*className="(help|t2)"/;
     expect(hits(tsx, /\.length/, (line) => emptyBranch.test(line) && !/!!/.test(line.match(emptyBranch)![0])), 'an empty list gets EmptyState, EmptyNote or EmptyCard').toEqual([]);
     // A tab that is nothing but a note in a card (it did not load, there is nothing to set) is an empty tab drawn small.
     expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);
+  });
+
+  it('says so where a class is waited for and there is none', () => {
+    // What is asked for by class is never asked without one: in a school with no classes yet, or whose classes did not load, its place stayed bars for ever.
+    const blind = allTsx.filter((f) => { const s = read(f), as = /const (\w+) = useClassFilter\(\)/.exec(s)?.[1];
+      return /= useClassFilter\(\)/.test(s) && !(as ? s.includes(`${as}.error`) && s.includes(`${as}.loading`) : /const \{(?=[^}]*\bloading\b)[^}]*\berror\b[^}]*\} = useClassFilter\(\)/.test(s)); });
+    expect(blind).toEqual([]);
+  });
+
+  it('says a list is empty only once its data has come', () => {
+    // `q.data ?? []` is empty while it loads too, and when it failed: "No times yet" stood where a day full of times was coming, and
+    // "Nothing differs" where the comparison had not come at all. A page that waits with isLoading says what went wrong as well.
+    const early = allTsx.flatMap((f) => {
+      const list = new Map<string, string>(), made = new Map<string, string>(), waited = new Set<string>(), spun = new Set<string>(), failed = new Set<string>(), out: string[] = [];
+      const lines = read(f).split(/\r?\n/);
+      lines.forEach((l, i) => {
+        if (/^(export )?(default )?(async )?function \w|^(export )?const \w+ = (\(|memo)/.test(l)) for (const m of [list, made, waited, spun, failed]) m.clear();
+        const [, name, as] = /^\s*const \[?(\w+)[^=]*= (.*)$/.exec(l) ?? [];
+        if (name) made.set(name, as!);
+        for (const m of l.matchAll(/(\w+) = (?:useMemo\(\(\) => )?\(?(\w+)\.data\b/g)) list.set(m[1]!, m[2]!);
+        // …or what a function makes of it: `const sent = usageFor(usage.data ?? [])`
+        for (const m of l.matchAll(/const \[?(\w+)[^=]* = \w+\([^=;]*?\b(\w+)\.data \?\? (?:\[\]|\{\})/g)) list.set(m[1]!, m[2]!);
+        const of = name && !list.has(name) && [...list.keys()].find((k) => new RegExp(`\\b${k}\\b`).test(as!));
+        if (of) list.set(name, list.get(of)!);
+        // (a page that waits for the open tab's query waits for each it may be: `const q = tab === 'bill' ? bill : day`)
+        const mark = (into: Set<string>, at: RegExp) => { for (const m of l.matchAll(at)) for (const q of m.slice(1).join(' ').match(/\w+/g) ?? []) for (const w of [q, ...(made.get(q)?.match(/\w+/g) ?? [])]) into.add(w); };
+        mark(waited, /<NotYet q=\{([^}]*)|^\s*\{(\w+) && \($|!(\w+)\.data\b|\b(\w+)\.(?:data (?:\?[^?]|&&)|isSuccess)/g);
+        mark(spun, /loading=\{([^}]*)|\b(\w+)\.(?:isPending|isLoading|isFetched)/g);
+        mark(failed, /\b(\w+)\.(?:isError|error)\b/g);
+        const empty = /(?<![.\w])(\w+)(?:\??\.\w+)*?\??\.length(?: === 0)?(?: && [^?<]{1,60}?)? (?:\?|&&) ?\(?(?:<div[^>]*>)?<Empty(?:Note|State|Card)/.exec(l)?.[1];
+        const q = empty ? list.get(empty) : /!\((\w+)\.data \?\? \[\]\)\.length (?:\?|&&) ?\(?(?:<div[^>]*>)?<Empty/.exec(l)?.[1] ?? (/: <Empty/.test(l + (lines[i + 1] ?? '')) ? /\b(\w+)\.data\?\.(?:\w+\.)*length \?/.exec(l)?.[1] : undefined);
+        const unsure = (x?: string) => !!x && !waited.has(x) && !(spun.has(x) && failed.has(x));
+        if (unsure(q)) out.push(`${rel(f)}:${i + 1}  ${empty ?? q} ← ${q}`);
+        // …or the part it is handed to: that one cannot tell "none" from "not yet".
+        for (const m of l.matchAll(/ (\w+)=\{(?:\w+\.)?(\w+)\??\.data \?\? \[\]\}/g)) if (unsure(m[2])) out.push(`${rel(f)}:${i + 1}  ${m[1]}= ← ${m[2]}`);
+      });
+      return out;
+    });
+    expect(early, 'write !q.data ? <NotYet q={q} /> : !rows.length ? <EmptyNote … /> : …, or give the page its loading').toEqual([]);
+  });
+
+  it('never shows a 0 for a count that has not come', () => {
+    // "0 families", "of 0" and "0 sent" stood over lists that were still loading, or had failed, and read as the school's own figures.
+    const guesses = allTsx.flatMap((f) => {
+      const src = read(f), data = new Set([...src.matchAll(/const (\w+) = \w+\.data\b(?!\?)/g)].map((m) => m[1]!));
+      return [...src.matchAll(/(?:>\{|\bn: |\bcount: |\b(?:fmtNumber|fmtMoney|money)\()(?:\(\w+\.data \?\? \[\]\)\.length|(?:(\w+)\.data|(\w+))\?\.[\w.?]+ \?\? 0)/g)]
+        .filter((m) => !m[2] || data.has(m[2])).map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[0]}`);
+    });
+    expect(guesses, 'show the count only with its data: q.data && <span className="chip">{q.data.length}</span>, or a dash').toEqual([]);
+  });
+
+  it('keeps what a page shows when asking for it again fails', () => {
+    // Every query on screen is asked for again after any change, and on coming back to the tab. With the server restarting that fails, and
+    // a page that tested `isError` alone swapped all it showed, and what was being typed in it, for "That didn't load".
+    const drops = allTsx.flatMap((f) => {
+      const src = read(f), asked = new Set([...src.matchAll(/const (\w+) = useQuery\b/g)].map((m) => m[1]!));
+      return [...src.matchAll(/(?<!!)\b(\w+)\.isError\b(?! && !)/g)].filter((m) => asked.has(m[1]!)).map((m) => `${rel(f)}:${src.slice(0, m.index).split('\n').length}  ${m[1]}`);
+    });
+    expect(drops, 'write q.isError && !q.data, or !q.data ? <NotYet q={q} /> : … for a list inside a page').toEqual([]);
+  });
+
+  it('says what went wrong where something was to load', () => {
+    // A query that failed has stopped loading: its skeleton shimmered for ever, or the page went on as if the answer were "none" (the fee
+    // dialog opened with no bills to tick, and the money would have been kept as an advance).
+    const hung = allTsx.flatMap((f) => {
+      let line = 1;
+      return read(f).split(/\n(?=(?:export )?(?:default )?(?:async )?function \w|(?:export )?const \w+ = (?:\(|memo))/).flatMap((part) => {
+        const from = line;
+        line += part.split('\n').length;
+        // (a form a family opens works without the school's name and logo: only `brand` may fail quietly)
+        return [...part.matchAll(/const (\w+) = useQuery\b/g)].filter(([, q]) => q !== 'brand').filter(([, q]) => {
+          const it = [`${q}\\.data`, ...[...part.matchAll(new RegExp(`\\b(\\w+) = ${q}\\.data;`, 'g'))].map((m) => m[1])].join('|');
+          return new RegExp(`\\b${q}\\.(isLoading|isPending)\\b|!(${it})\\b.*(<Skeleton|className="skc)|!\\(${q}\\.data\\?\\.\\w+ \\?\\? \\[\\]\\)\\.length`).test(part)
+            && !new RegExp(`\\b${q}\\.(isError|error)\\b|\\bq=\\{[^}]*\\b${q}\\b|\\[[^\\]]*\\b${q}\\b[^\\]]*\\]\\.find\\(\\(\\w+\\) => \\w+\\.isError`).test(part);
+        }).map((m) => `${rel(f)}:${from + part.slice(0, m.index).split('\n').length - 1}  ${m[1]}`);
+      });
+    });
+    expect(hung, 'write !q.data ? <NotYet q={q} /> : …, or give the page its error').toEqual([]);
+  });
+
+  it('keeps a place for what is loading, never the word “Loading…” in it', () => {
+    // A line of text in a list's place says nothing of what comes and jumps when it does; the skeleton stands where the rows will.
+    const words: Record<string, string> = Object.assign({}, ...['apps/admin', 'apps/console', 'packages/web-ui'].map((d) => JSON.parse(read(path.join(root, `${d}/src/i18n/en.json`)))));
+    const said = Object.entries(words).filter(([k, v]) => /^Loading\b/.test(v) && !hits(allTsx, new RegExp(`aria-label=\\{\\w+\\('${k.replaceAll('.', '\\.')}'\\)`)).length).map(([k]) => k);
+    expect(said, 'draw <NotYet q={q} /> (or a Skeleton) where the list will stand').toEqual([]);
   });
 
   it('spins a button only while it works, never because the form is not filled in yet', () => {
@@ -342,10 +439,10 @@ describe('the design system', { timeout: 30_000 }, () => {
   it('uses only tokens a stylesheet defines', () => {
     // A board's own token (var(--ft)) or a retired one silently falls back to nothing: the font or colour is simply lost.
     const sources = [...apps, ...ui].filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\.|scenes\.ts$/.test(f));
-    const defined = new Set(sources.flatMap((f) => [...read(f).matchAll(/(--[\w-]+)\s*['"`]?\s*:|setProperty\(\s*['"`](--[\w-]+)|['"`](--[\w-]+)['"`]\s*[,\]]/g)].map((m) => m[1] ?? m[2] ?? m[3]!)));
+    const defined = new Set([...sources.map(read), SCENE_CSS].flatMap((s) => [...s.matchAll(/(--[\w-]+)\s*['"`]?\s*:|setProperty\(\s*['"`](--[\w-]+)|['"`](--[\w-]+)['"`]\s*[,\]]/g)].map((m) => m[1] ?? m[2] ?? m[3]!)));
     // A token with a fallback (var(--x, …)) or built from a name (var(--sp-${c}-cs)) is not a fixed name to check.
     expect(hits(sources, /var\(--/, (line) => [...line.matchAll(/var\((--[\w-]+?)(-?\$\{|\s*,|\))/g)].some((m) => m[2] === ')' && !defined.has(m[1]!))),
-      'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
+      'every var(--token) a page uses is defined in a stylesheet (hue.css, hue-parts.css, nest.css…, the empty pictures’ own): use var(--fb), var(--s2), var(--bad-i)…').toEqual([]);
   });
 
   it('names every kind of background work on the console’s Health page', () => {

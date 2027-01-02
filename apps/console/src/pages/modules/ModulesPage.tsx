@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PRICE_CURRENCY, catalogueName, changeEntitlement, featureOn, featureTitle, type EntitlementChange } from '@tangent/config-engine';
 import { PlanSave, type EntitlementDoc, type EntitlementRow, type PlanRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst, FormError, problem } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyCard, ErrorLine, Field, IC, Icon, NumberField, Select, SelectField, Switch, useShake, type PageIcon, EmptyNote, EmptyState, t, busyFor, Skeleton, confirmFirst, FormError, problem, NotYet } from '@tangent/web-ui';
 import type { CatalogDoc } from '@tangent/api-client';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
@@ -144,7 +144,8 @@ function Schools({ say }: { say: Say }) { const app = useApp();
     onError: (e) => say((e as Error).message, 'bad') });
 
   if (q.isLoading || cat.isLoading) return <Skeleton kind="rows" rows={6} />;
-  if (q.isError) return <div><EmptyCard error title={t('console.modules_page.schools')} chip={{ text: t('console.modules_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('console.modules_page.that_didn_t_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('console.modules_page.try_again')}</button>} /></div>;
+  const failed = [q, cat].find((x) => x.isError && !x.data);
+  if (failed) return <div><EmptyCard error title={t('console.modules_page.schools')} chip={{ text: t('console.modules_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('console.modules_page.that_didn_t_load')} body={(failed.error as Error).message} actions={<button className="btn pri" onClick={() => void failed.refetch()}>{t('console.modules_page.try_again')}</button>} /></div>;
   if (!all.length) return <div><EmptyCard title={t('console.modules_page.plans_and_modules')} chip={{ text: t('console.modules_page.0_schools'), tone: 'v' }} icon="homework" heading={t('console.modules_page.no_schools_yet')} body={t('console.modules_page.once_a_school_is_onboarded')} /></div>;
   return (
     <>
@@ -247,13 +248,13 @@ function Plans({ say }: { say: Say }) { const app = useApp();
   const remove = useMutation({ mutationFn: (key: string) => app.api.plan.remove(key),
     onSuccess: (list) => { qc.setQueryData(['plans'], list); say(t('console.modules_page.plan_removed')); },
     onError: (e) => say((e as Error).message, 'bad') });
-  if (plans.isLoading) return <Skeleton kind="rows" rows={5} />;
+  if (!plans.data) return <NotYet q={plans} />;
   return (
     <>
       {editing && <PlanDialog plan={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={(list, m) => { qc.setQueryData(['plans'], list); setEditing(null); say(m); }} />}
       <Card title={t('console.modules_page.plans')} chip={can ? <button className="btn sm pri" onClick={() => setEditing('new')}>{t('console.modules_page.new_plan')}</button> : undefined}>
         <div className="help" style={{ marginTop: 0 }}>{t('console.modules_page.a_new_school_starts_from')}</div>
-        {(plans.data ?? []).map((p) => (
+        {plans.data.map((p) => (
           <div key={p.key} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
             <span style={{ flex: '1 1 260px', minWidth: 0 }}>
               <b style={{ font: '700 15px var(--fb)' }}>{p.name}</b> <span className="chip">{t('console.modules_page.n_schools', { n: p.schools ?? 0 })}</span>
@@ -304,7 +305,7 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
         <div className="fld">
           <label>{t('console.modules_page.modules_it_brings')}</label>
           {err.modules && <ErrorLine>{err.modules}</ErrorLine>}
-          {list.map((m) => { const on = mods.has(m.key);
+          {!cat.data ? <NotYet q={cat} rows={4} /> : list.map((m) => { const on = mods.has(m.key);
             return (
               <div key={m.key} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
                 <label style={{ display: 'flex', gap: 10, alignItems: 'center', font: '700 14px var(--fb)' }}>
@@ -336,7 +337,7 @@ function Planned() { const app = useApp();
   const cat = useQuery({ queryKey: ['catalog'], queryFn: app.api.catalog, staleTime: 10 * 60_000 });
   const planned = (cat.data?.modules ?? []).filter((m) => m.state === 'planned');
   const features = (cat.data?.modules ?? []).filter((m) => m.state !== 'planned').flatMap((m) => m.features.filter((f) => f.state === 'planned').map((f) => ({ ...f, module: m.name })));
-  if (cat.isLoading) return <Skeleton kind="rows" rows={4} />;
+  if (!cat.data) return <NotYet q={cat} rows={4} />;
   return (
     <>
       <Card title={t('console.modules_page.planned_modules')} chip={<span className="chip">{planned.length}</span>}>

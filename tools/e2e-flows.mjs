@@ -2,7 +2,8 @@
 // Drives the real admin and console in a browser through the flows people use, against Sunrise Valley (the dataset school
 // tools/dataset/load.mjs moves in), and fails on the first thing that does not behave. Codes come from the console's Test inbox.
 // Run after `tools/dev-reset.sh` (it changes the school's data). Usage: node tools/e2e-flows.mjs [outDir]
-import { expectVisible, flows, pick } from './lib/flow.mjs';
+import { readFileSync } from 'node:fs';
+import { drag, expectVisible, flows, pick } from './lib/flow.mjs';
 import { consolePaths } from './lib/pages.mjs';
 import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, liveToken, signInContext, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
 
@@ -207,6 +208,8 @@ await flow('admin: a class teacher saves the roll once, then asks for a change',
   // On a school day the roll may still be open; after it, or on a holiday, the page opens on a day already saved.
   const save = p.getByRole('button', { name: 'Save roll' });
   if (await save.count()) {
+    // The whole class, as a teacher does: a child left unmarked can still be marked, so nobody would need asking.
+    await p.getByRole('button', { name: 'Mark all present' }).click();
     await marks(p).first().getByRole('button', { name: 'Absent' }).click();
     await save.click();
     await expectVisible(p.getByRole('status'), 'the saved toast');
@@ -217,7 +220,15 @@ await flow('admin: a class teacher saves the roll once, then asks for a change',
 });
 
 await flow('admin: a saved roll is corrected by someone who approves requests', { storage: adminStore }, async (p) => {
+  // On a school day the page opens on a roll only the class's teacher takes, so they take it first; after one it is saved already.
+  const as = { token: (await tokenOf('classTeacher')).accessToken, school: slug };
+  const classId = (await call('/v1/classes', as)).find((c) => c.name === people.classTeacher.class).id;
+  const date = (await call('/v1/dashboard', as)).day.date;
+  const roll = await call(`/v1/attendance/day?classId=${classId}&date=${date}`, as);
+  if (!roll.submitted) await call('/v1/attendance/day', { method: 'PUT', body: { classId, date, marks: roll.marks.map((m) => ({ studentId: m.studentId, status: 'present' })) }, ...as });
   await p.goto(`${ADMIN}/s/${slug}/attendance`, { waitUntil: 'networkidle' });
+  await p.getByRole('combobox', { name: 'Class' }).click();
+  await p.getByRole('option', { name: `Class ${people.classTeacher.class}`, exact: true }).click();
   const first = p.getByRole('group', { name: /^Attendance for/ }).first();
   await expectVisible(first, 'the roll');
   await first.locator('button[aria-pressed="false"]').first().click();
@@ -288,6 +299,18 @@ await flow('admin: the school edits its own profile, sees none of what Tangent s
   await expectVisible(p.getByText(/Sent to Tangent/), 'the sent toast');
   await p.getByRole('tab', { name: 'Plan and modules' }).click();
   await expectVisible(p.getByText(/ plan$/).first(), 'the plan and modules');
+  // Which page it is about is kept in English (the console reads nothing else) and read in each person's language.
+  const read = (dir) => JSON.parse(readFileSync(new URL(`../${dir}/hi.json`, import.meta.url), 'utf8'));
+  const hi = { ...read('apps/admin/src/i18n'), ...read('packages/contracts/i18n') };
+  await p.evaluate(() => localStorage.setItem('tangent.language', JSON.stringify({ lang: 'hi', chosen: true })));
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: hi['admin.profile_page.ask_tangent_to_change_this'] }).click();
+  await expectVisible(p.getByRole('dialog').getByText(hi['School identity'], { exact: true }).first(), 'the page asked about before, in Hindi');
+  await p.getByLabel(hi['admin.ask_tangent.what_would_you_like_changed']).fill('कृपया लाइब्रेरी चालू करें।');
+  await p.getByRole('button', { name: hi['admin.ask_tangent.send_to_tangent'] }).click();
+  await p.getByRole('dialog').waitFor({ state: 'hidden' });
+  const [asked] = await call('/v1/change-requests', { token: await liveToken(adminStore), school: slug });
+  if (asked.area !== 'Plan and modules') throw new Error(`what the school asked about is kept as “${asked.area}”`);
 });
 
 await flow('admin: search palette and keyboard shortcuts', { storage: adminStore }, async (p) => {
@@ -417,9 +440,10 @@ await flow('console: team invite validates, then invites with a link the person 
   // The link carries the console address the server was given (Vite's on a laptop); the flow opens it on the console it tests.
   const u = new URL(link);
   await p.goto(`${CONSOLE}${u.pathname.replace(/^\/console(?=\/)/, '')}${u.search}`, { waitUntil: 'networkidle' });
+  await expectVisible(p.locator('.pnl.fleet'), 'the console’s own picture beside the form');
   await p.getByLabel('Choose a password').fill('long-enough-password');
   await p.getByLabel('The same password again').fill('long-enough-password');
-  await p.getByRole('button', { name: 'Set my password' }).click();
+  await p.keyboard.press('Enter');
   await expectVisible(p.getByText('Your password is set'), 'the password set');
 });
 
@@ -553,16 +577,44 @@ await flow('console: sales adds a deal, warns of a twin, and lists renewals', { 
   for (const twin of [false, true]) {
     await p.getByRole('button', { name: 'Add a deal' }).first().click();
     const d = p.getByRole('dialog');
-    if (!twin) { await d.getByRole('button', { name: 'Save', exact: true }).click(); await expectVisible(d.locator('[aria-invalid="true"], .emsg').first(), 'the school error'); }
+    if (!twin) { await d.getByRole('button', { name: 'Add deal' }).click(); await expectVisible(d.locator('[aria-invalid="true"], .emsg').first(), 'the school error'); }
     await d.getByLabel('School', { exact: true }).fill(name);
     await d.getByLabel('Students').fill('400');
-    await d.getByRole('button', { name: 'Save', exact: true }).click();
-    if (twin) { await expectVisible(d.getByRole('button', { name: 'Save anyway' }), 'the twin warning'); await d.getByRole('button', { name: 'Cancel' }).click(); }
+    await d.getByRole('button', { name: 'Add deal' }).click();
+    if (twin) { await expectVisible(d.getByRole('button', { name: 'Add anyway' }), 'the twin warning'); await d.getByRole('button', { name: 'Cancel' }).click(); }
     else await expectVisible(p.getByText('Deal added.'), 'the added toast');
   }
   await expectVisible(p.getByText(name), 'the deal');
   await p.goto(`${CONSOLE}/sales/renewals`, { waitUntil: 'networkidle' });
-  await expectVisible(p.getByText(/coming up/).or(p.locator('main .es')).first(), 'the renewals');
+  await expectVisible(p.getByRole('link', { name: /^Sunrise Valley/ }).first(), 'the school in the renewals');
+});
+
+// A deal moves along the board by hand; let go over Lost it asks why, and called off it goes back.
+await flow('console: a deal is dragged to its next stage, and a lost one says why', { storage: consoleStore }, async (p) => {
+  const token = await liveToken(consoleStore);
+  const name = `Drag School ${Date.now() % 100000}`;
+  await call('/console/v1/sales/deals', { body: { schoolName: name, students: 300, stage: 'contact', nextStep: 'Call the owner' }, token });
+  await p.goto(`${CONSOLE}/sales`, { waitUntil: 'networkidle' });
+  await p.getByLabel('Find a school or a contact').fill(name);
+  const lane = (stage) => p.getByRole('region', { name: stage, exact: true });
+  const card = (stage) => lane(stage).getByRole('button', { name: `Open ${name}` });
+  await expectVisible(card('First contact'), 'the deal in its first stage');
+  await drag(p, card('First contact'), lane('Demo'));
+  await expectVisible(p.getByText(`${name} moved to Demo`), 'the moved toast');
+  await expectVisible(card('Demo'), 'the deal in Demo');
+  const lost = p.locator('[data-lane="lost"]');
+  await drag(p, card('Demo'), lost);
+  const d = p.getByRole('dialog');
+  await expectVisible(d.getByLabel('Why it was lost'), 'the question why');
+  await d.getByRole('button', { name: 'Cancel' }).click();
+  await expectVisible(card('Demo'), 'the deal back in Demo');
+  // the same from the card's own menu, for whoever does not drag
+  await p.getByRole('button', { name: `Move ${name}`, exact: true }).click();
+  await p.getByRole('menuitem', { name: 'Mark as lost', exact: true }).click();
+  await d.getByLabel('Why it was lost').fill('Chose another system');
+  await d.getByRole('button', { name: 'Mark as lost', exact: true }).click();
+  await expectVisible(p.getByText(`${name} moved to Lost`), 'the moved toast');
+  await card('Demo').waitFor({ state: 'detached', timeout: 8000 }).catch(() => { throw new Error('the lost deal is still on the board'); });
 });
 
 // ── the pages that used to say "opens in a coming release" ─────────────────
@@ -679,6 +731,88 @@ await flow('admin: an enquiry moves along the admissions board', { storage: staf
   // The application page says it is closed until the school turns it on.
   await p.goto(A('/apply'), { waitUntil: 'networkidle' });
   await expectVisible(p.getByText('The school is not taking applications online'), 'the closed application page');
+});
+
+// A card moves by hand as well as from its window: dropped on a stage, called off, refused where papers are missing, and from its
+// own menu for a keyboard. Everything a stage asks for (a day, a yes before a message) is asked whichever way it came.
+await flow('admin: an application is dragged to a stage, called off, refused for its papers and moved by keyboard', { storage: staffAs.office }, async (p) => {
+  const as = { token: t.accessToken, school: slug };
+  const office = { token: (await tokenOf('office')).accessToken, school: slug };
+  const name = `Drag Child ${Date.now() % 100000}`;
+  const stages = (await call('/v1/settings', as)).values['admissions.stages'];
+  const put = async (value) => call('/v1/settings', { method: 'PATCH', body: { expectedVersion: (await call('/v1/settings', as)).version, changes: { 'admissions.stages': value }, note: 'Board flow' }, ...as });
+  // The birth certificate has to be in before a child leaves "Applied".
+  await put(stages.map((s) => (s.key === 'applied' ? { ...s, needed: ['Birth certificate'] } : s)));
+  try {
+    const row = await call('/v1/admissions', { body: { childName: name, gradeSought: 3, guardianName: 'Drag Parent', phone: '+91 98000 55577' }, ...office });
+    await p.goto(A('/admissions'), { waitUntil: 'networkidle' });
+    await p.getByLabel('Find').fill(name);
+    const lane = (stage) => p.getByRole('region', { name: stage, exact: true });
+    const card = (stage) => lane(stage).getByRole('button', { name: `Open ${name}` });
+    await expectVisible(card('Enquiry'), 'the card in Enquiry');
+    await drag(p, card('Enquiry'), lane('Applied'));
+    await expectVisible(p.getByText(`${name} moved to Applied`), 'the moved toast');
+    await expectVisible(card('Applied'), 'the card in Applied');
+    // A drag is not a press: nothing opens when the card lands.
+    if (await p.getByRole('dialog').count()) throw new Error('dropping a card opened it');
+    // Refused: it says why under the card and stays where it was.
+    await drag(p, card('Applied'), lane('Entrance test'), { hold: true });
+    await expectVisible(p.getByText('Needed first: Birth certificate.'), 'why the stage is refused');
+    await p.mouse.up();
+    await expectVisible(card('Applied'), 'the refused card back in Applied');
+    await call(`/v1/admissions/${row.id}`, { method: 'PATCH', body: { docs: { 'Birth certificate': true } }, ...office });
+    await p.reload({ waitUntil: 'networkidle' });
+    await p.getByLabel('Find').fill(name);
+    // A stage that happens on a day asks for it where the card was dropped; called off, the card goes back.
+    await drag(p, card('Applied'), lane('Entrance test'));
+    await expectVisible(p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }), 'the day asked for');
+    await expectVisible(card('Entrance test'), 'the card waiting where it was dropped');
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expectVisible(card('Applied'), 'the card back in Applied');
+    // Given its day, it moves. Dropped on a stage that writes to the family, it has let go of that day while it asks, as the server does.
+    await drag(p, card('Applied'), lane('Entrance test'));
+    await p.getByRole('dialog').getByRole('button', { name: 'Move on that day' }).click();
+    await expectVisible(p.getByText(`${name} moved to Entrance test`), 'the toast of the move on a day');
+    const day = await card('Entrance test').locator('.kl').last().innerText();
+    await drag(p, card('Entrance test'), lane('Offer'));
+    await expectVisible(p.getByRole('dialog').getByText('Move to Offer?'), 'the question before the family is told');
+    if ((await card('Offer').innerText()).includes(day)) throw new Error(`the card waiting in Offer still shows its test day (${day})`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Not now' }).click();
+    await expectVisible(card('Entrance test').getByText(day), 'the card back in Entrance test with its day');
+    // Escape while it is held calls it off.
+    await drag(p, card('Entrance test'), lane('Enquiry'), { hold: true });
+    await p.keyboard.press('Escape');
+    await p.mouse.up();
+    await expectVisible(card('Entrance test'), 'the card still in Entrance test');
+    // Without a mouse: the card's own menu, and focus stays with the card when it has moved.
+    await p.getByRole('button', { name: `Move ${name}` }).focus();
+    await p.keyboard.press('Enter');
+    const menu = p.getByRole('menu');
+    await expectVisible(menu.getByRole('menuitem', { name: 'Enquiry' }), 'the stages in the menu');
+    await menu.getByRole('menuitem', { name: 'Enquiry' }).press('Enter');
+    await expectVisible(p.getByText(`${name} moved to Enquiry`), 'the toast of the move by keyboard');
+    await expectVisible(card('Enquiry'), 'the card back in Enquiry');
+    const at = await p.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    if (at !== `Move ${name}`) throw new Error(`focus is on "${at}" after the move`);
+    // Let go over the strip that shows while a card is held, it asks why and is declined.
+    await drag(p, card('Enquiry'), p.locator('[data-lane="declined"]'));
+    await p.getByRole('dialog').getByRole('button', { name: 'Decline', exact: true }).click();
+    await expectVisible(p.getByText(`${name} moved to Declined`), 'the declined toast');
+    await card('Enquiry').waitFor({ state: 'detached', timeout: 8000 }).catch(() => { throw new Error('the declined child is still on the board'); });
+  } finally { await put(stages); }
+});
+
+// Who may only look gets the same board with nothing on it that moves.
+await flow('admin: the head sees the admissions board without anything to move', { storage: adminStore }, async (p) => {
+  await p.goto(A('/admissions'), { waitUntil: 'networkidle' });
+  const first = p.getByRole('button', { name: /^Open / }).first();
+  await expectVisible(first, 'a card');
+  if (await p.getByRole('button', { name: /^Move / }).count()) throw new Error('a card offers a move to someone who may only look');
+  const from = await first.evaluate((el) => el.closest('[data-lane]')?.getAttribute('data-lane'));
+  const name = await first.getAttribute('aria-label');
+  await drag(p, first, p.locator('[data-lane]').nth(2));
+  const still = await p.getByRole('button', { name, exact: true }).first().evaluate((el) => el.closest('[data-lane]')?.getAttribute('data-lane'));
+  if (still !== from) throw new Error('a card moved for someone who may only look');
 });
 
 await flow('admin: invoices filter, receipts open and print', { storage: staffAs.accountant }, async (p) => {
@@ -1032,6 +1166,7 @@ await flow('console: go-live reconciles the dues with the old system, and a rest
 await flow('admin: the sign-in page shows the school’s mark and its privacy notice', {}, async (p) => {
   await p.goto(`${ADMIN}/s/${slug}/login`, { waitUntil: 'networkidle' });
   const mark = p.locator('.pnl .lg').first();
+  await expectVisible(p.locator('.pnl.day'), 'a school’s picture, its timetable');
   // The crest wears the school's own colour (Sunrise Valley's brand, #1F6FB2).
   const bg = await mark.evaluate((el) => getComputedStyle(el).backgroundColor);
   if (!/rgb\(31, 111, 178\)/.test(bg)) throw new Error(`the mark should be in the school's colour, got ${bg}`);

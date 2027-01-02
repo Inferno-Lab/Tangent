@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FORM_AUDIENCES, FormInput, listLabel, schoolToday, type FieldDef, type FormCondition, type FormRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, Skeleton, saveFile, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, FieldListEditor, Segmented, Select, SelectField, currentLanguage, useShake, t, saveFile, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, problem, stamp, useSetting } from '../../app/kit';
@@ -83,7 +83,7 @@ function FormDialog({ form, onClose, onDone }: { form: FormRow | null; onClose: 
           <DateField label={t('admin.forms_page.closes_after_optional')} value={f.closesOn ?? ''} min={schoolToday()} onChange={(v) => put({ closesOn: v || null })} error={err.closesOn} />
         </div>
         {f.audience === 'families' && <Checkbox checked={f.perChild} disabled={answered} label={t('admin.forms_page.once_for_each_child')} onChange={(on) => put({ perChild: on })} />}
-        {answered && <div className="help" style={{ marginTop: 0 }}>{t('admin.forms_page.answered_locked')}</div>}
+        {answered && <div className="help">{t('admin.forms_page.answered_locked')}</div>}
         <div className="lbl" style={{ marginTop: 6 }}>{t('admin.forms_page.questions')}</div>
         <FieldListEditor list={f.fields} setList={(fields) => put({ fields })} languages={languages} disabled={false} inApp={false} max={40} />
         {f.fields.length > 1 && (
@@ -130,7 +130,7 @@ function Answers({ form, onClose, say }: { form: FormRow; onClose: () => void; s
   };
   return (
     <Dialog title={form.title} tag={{ text: t('admin.forms_page.answers', { n: form.responses }), tone: 'v' }} onClose={onClose} width={760}>
-      {!r.data ? <Skeleton kind="table" rows={5} /> : !r.data.rows.length
+      {!r.data ? <NotYet q={r} kind="table" /> : !r.data.rows.length
         ? <EmptyNote icon="file" title={t('admin.forms_page.no_answers_yet')} body={t('admin.forms_page.no_answers_body')} />
         : <div className="lscroll" style={{ maxHeight: 'min(56dvh,480px)', border: '1px solid var(--line)', borderRadius: 16, padding: '4px 16px' }}>
             {r.data.rows.map((x) => (

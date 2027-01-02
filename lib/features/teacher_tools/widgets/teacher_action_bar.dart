@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/widgets/states.dart';
 import 'package:tangent/core/widgets/ui.dart';
 
 /// The board's action bar (design/hue/src/RollCall.html): the school's deep colour along the bottom edge, a line of
@@ -15,6 +16,14 @@ class TeacherActionBar extends StatelessWidget {
     this.loading = false,
     this.icon,
   });
+
+  /// The bar while its page loads: its button waits in its place.
+  const TeacherActionBar.waiting(this.action, {this.icon})
+    : text = const Sweep(child: SkeletonBox(width: 120)),
+      sub = null,
+      kind = BtnKind.bright,
+      onPressed = null,
+      loading = false;
 
   final Widget text;
   final String? sub;

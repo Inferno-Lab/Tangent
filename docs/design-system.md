@@ -17,7 +17,7 @@ school's tint (`APP_NEUTRALS` in `packages/contracts/src/hue.ts`): chalk, paper 
 **deep** for the dock and headline cards, and marigold **bright** for the one thing that matters now (the period on
 now, the chosen tab, the Pay button). Actions are the school's **brand**; state is ok, warn, bad and info; subjects take
 one of twelve **spectrum** colours. The boards each screen is built from are in `design/hue/src` (ParentHome,
-TeacherHome, ParentFees, ParentResults, RollCall, AppKit, EmptyApp1–4).
+TeacherHome, ParentFees, ParentResults, RollCall, AppKit).
 
 ## Colour
 
@@ -65,8 +65,29 @@ danger, plain), fields 52.
 ## Empty states
 
 `ViewStateView(emptyArt:, emptyTitle:, emptyBody:, emptyActions:)` with an `EmptyArt` scene from
-`empty_kit.dart`: the app boards' animated scenes (a 10 s loop built from `Beat`), drawn
-without words: every word or figure is a bar. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
+`empty_kit.dart`: a still picture of what the screen will hold, in the school's colour (nothing in an empty state moves: what moved
+read as a page still loading), drawn without words: every word or figure is a bar. A new kind of screen gets its own picture;
+`test/tool/empty_sheet_test.dart` lays them all on one sheet. The title says it is empty, one line of at most 60 characters under it. Check on a brand-new school (the console's new-school wizard, started empty).
+
+## Loading
+
+While a page loads it shows its own outline, so what comes lands where the eye already is. `ViewStateView(skeleton: Skeleton([…]))` takes
+one from every page; build it from that page's own layout (its gaps, its cards, its chips), in its order, enough to fill the first screen:
+
+- What is certain stands as it is: the title, a fixed label, a button the person's role or the school's settings give (dimmed until it
+  can be used: `onPressed: controller.isLoading ? null : …`).
+- What is not known is a bar with the room of what comes: `SkeletonText(style, width)` for a line in that style, `SkeletonBox` for a tile,
+  a picture or a button, `SkeletonRow`, `SkeletonRows`, `SkeletonCards`, `SkeletonChips`, `SkeletonShelf` and `SkeletonBlock` for what they
+  are named after. A label whose place hangs on how much comes above it is a bar too (`SkeletonLabel`).
+- Never a guess: no "0", no "—", no name that may change. `controller.isLoading` tells a page so; `PageTitle(waiting:)` keeps the room of
+  the line under a title.
+- What the screen before already holds is shown at once: `ifOpen<DashboardController>()`, then `known()` in `onInit` or `load` (a homework opened
+  from the list, the fees and the timetable Home read). The answer only brings it up to date.
+
+The content fades in where the outline stood and nothing in it rises (`InPlace`). `test/loading_*_test.dart` opens every page of every role
+with the school's answers held back, looks at it, lets them in and looks again: it fails on words that move or go, on bars where nothing
+comes, on words with no bar, and on ground the page does not cover. `SHAPE_DIR` writes the pictures of both, `SHAPE_ONLY=fees` runs some,
+and `SHAPE_AT`, `SHAPE_DARK`, `SHAPE_W` and `SHAPE_H` another day, theme or size.
 
 ## Icons
 

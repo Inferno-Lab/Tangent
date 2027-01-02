@@ -115,7 +115,7 @@ class _TagSheetState extends State<TagSheet> {
         Text('gallery.tag_body'.tr, style: context.type.s),
         const SizedBox(height: kFormGap),
         if (_children == null)
-          const SkeletonBox(height: 120)
+          const Skeleton([SkeletonChips([96, 120, 88, 132, 104, 112, 90, 124])])
         else if (_children!.isEmpty)
           Text('gallery.no_children'.tr, style: context.type.s)
         else

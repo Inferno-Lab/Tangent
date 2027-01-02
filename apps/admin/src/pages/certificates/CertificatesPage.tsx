@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, type CertificateRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, Segmented, SelectField, useShake, t, EmptyState, busyFor, confirmFirst, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, StudentPick, openPdf, problem, stamp, useOpenParam } from '../../app/kit';
@@ -53,7 +53,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
       <div style={{ width: 220 }}><Field placeholder={t('admin.certificates.search_example')} label={t('admin.certificates.search')} value={q} onChange={setQ} maxLength={60} /></div>
       {state === 'register' && <button className="btn sm" onClick={() => void openPdf(app.api.certificates.register()).catch((e: Error) => say(e.message, 'bad'))}>{t('admin.certificates.print_the_register')}</button>}
     </div>} title={state === 'pending' ? t('admin.certificates.waiting_for_a_decision') : t('admin.certificates.issue_register')}>
-      {!rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
+      {!list.data ? <NotYet q={list} /> : !rows.length ? <div style={{ padding: 20 }}><EmptyNote icon="card" title={state === 'pending' ? t('admin.certificates.nothing_waiting') : t('admin.certificates.none_issued')} body={t('admin.certificates.empty_body')} /></div> : rows.map((c) => (
         <div key={c.id} className="rw" style={{ display: 'flex', gap: 10, alignItems: 'center', height: 'auto', minHeight: 56, padding: '10px 20px', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 220 }}>
             <b style={{ font: '700 14px/1.3 var(--fb)' }}>{c.duplicate ? t('admin.certificates.duplicate_of', { type: c.typeName }) : c.typeName} · {c.studentName}</b>
@@ -73,7 +73,7 @@ function List({ state, say, onAsk }: { state: 'pending' | 'register'; say: Say; 
     </Card>
     {revoking && (
       <Dialog title={t('admin.certificates.revoke_title', { number: revoking.number ?? '' })} onClose={() => setRevoking(null)} width={480}>
-        <p className="help" style={{ marginTop: 0 }}>{t('admin.certificates.revoke_body')}</p>
+        <p>{t('admin.certificates.revoke_body')}</p>
         <Field placeholder={t('admin.certificates.why_example')} label={t('admin.certificates.why')} value={note} onChange={setNote} maxLength={200} />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
           <button className="btn" onClick={() => setRevoking(null)}>{t('admin.certificates.keep')}</button>
@@ -118,10 +118,10 @@ function AskDialog({ studentId, onClose, onDone }: { studentId: string | null; o
         <StudentPick alsoLeft label={t('admin.certificates.student')} value={student} onChange={setStudent} error={err.studentId} />
         <SelectField label={t('admin.certificates.certificate')} value={chosen?.key ?? ''} error={err.type} onChange={setType} options={offered.map((x) => ({ value: x.key, label: x.fee ? `${x.name} · ${fmtMoney(x.fee)}` : x.name }))} />
         <Field placeholder={t('admin.certificates.for_optional_example')} label={t('admin.certificates.for_optional')} value={purpose} onChange={setPurpose} maxLength={200} />
-        {chosen?.noDues && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.no_dues_note')}</div>}
-        {duplicate && <div className="help" style={{ marginTop: 0 }}>{fee ? t('admin.certificates.duplicate_note_fee', { amount: fmtMoney(fee) }) : t('admin.certificates.duplicate_note')}</div>}
-        {held && !duplicate && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.already_given')}</div>}
-        {leaves && <div className="help" style={{ marginTop: 0 }}>{t('admin.certificates.leavers_note')}</div>}
+        {chosen?.noDues && <div className="help">{t('admin.certificates.no_dues_note')}</div>}
+        {duplicate && <div className="help">{fee ? t('admin.certificates.duplicate_note_fee', { amount: fmtMoney(fee) }) : t('admin.certificates.duplicate_note')}</div>}
+        {held && !duplicate && <div className="help">{t('admin.certificates.already_given')}</div>}
+        {leaves && <div className="help">{t('admin.certificates.leavers_note')}</div>}
         {leaves && <LeavingFields f={leaving} err={err} onChange={(x) => { setLeaving(x); setErr({}); }} />}
         <FormError err={err} />
       </div>
@@ -158,7 +158,7 @@ function Cards({ say }: { say: Say }) { const app = useApp();
           </div>
         )}
         <div style={{ width: 220 }}><DateField label={t('admin.certificates.valid_until_optional')} value={until} onChange={setUntil} /></div>
-        <small className="help" style={{ margin: 0 }}>{t('admin.certificates.cards_help')}</small>
+        <p className="help">{t('admin.certificates.cards_help')}</p>
         <button className="btn pri" style={{ alignSelf: 'flex-start' }} disabled={busy || (who === 'students' && !picked.length)} data-tip={who === 'students' && !picked.length ? t('admin.certificates.pick_a_student_first') : undefined} onClick={() => void print()}>{busy ? t('admin.certificates.making') : t('admin.certificates.print_cards')}</button>
       </div>
     </Card>

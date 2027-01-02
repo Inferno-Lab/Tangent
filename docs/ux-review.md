@@ -97,7 +97,7 @@ records … file: … kind: pickup_people created: 173 skipped 0 updated 0". Mak
 **I. Account and sessions.** Every session reads "Unknown device" (admin and the app's Signed-in devices sheet). Password fields have
 no show/hide on web (the app's sign-in has one). Parse the user agent ("Chrome on Windows") and show last active.
 
-**J. Loading.** Both sides have skeletons that match the final layout (web `Skeleton`, app `SkeletonList`). The 3 s slow captures
+**J. Loading.** Both sides have skeletons that match the final layout (web `Skeleton`; since 1 January 2027 the app's `Skeleton` outlines, one of each page's own). The 3 s slow captures
 confirm it: the skeleton shows at once and swaps without a jump. Gap: nothing guarantees a minimum display, so a fast response can
 flash the skeleton. *Correction to the first report:* the app's Home is not "late" or "nearly empty". Its sections enter as a
 staggered `Rise` (`dashboard_view.dart:482-485`, stagger capped at 5 steps), and Needs you, Coming up, siblings and quick tiles are

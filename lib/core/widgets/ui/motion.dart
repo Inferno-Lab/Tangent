@@ -4,6 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 
+/// Around content that takes a placeholder's place (`ViewStateView`): while it is first built, a [Rise] in it stands still. It would
+/// fade in a second time and slide past the spot its placeholder held.
+class InPlace extends InheritedWidget {
+  const InPlace({required this.arriving, required super.child, super.key});
+
+  /// Whether the content is being built in the placeholder's place now; what a person brings up later rises as it does elsewhere.
+  final bool Function() arriving;
+
+  @override
+  bool updateShouldNotify(InPlace old) => false;
+}
+
 /// Fade-and-rise entrance with a short stagger (first five items); under Reduce motion, the fade alone.
 class Rise extends StatefulWidget {
   const Rise({required this.child, this.index = 0, super.key});
@@ -25,6 +37,10 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    if (context.getInheritedWidgetOfExactType<InPlace>()?.arriving() ?? false) {
+      _c.value = 1;
+      return;
+    }
     // Stagger the first few items only; a long list should not wait on its tail.
     final delay = AppMotion.stagger * widget.index.clamp(0, 5);
     if (delay == Duration.zero) {

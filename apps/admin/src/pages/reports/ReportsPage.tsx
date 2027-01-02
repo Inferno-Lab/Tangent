@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, schoolToday, type ReportData, type ReportQuery } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, Skeleton, useStartsAtTop, confirmFirst, saveFile, printDoc } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Select, SelectField, EmptyState, EmptyNote, currentLanguage, t, busyFor, useStartsAtTop, confirmFirst, saveFile, printDoc, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Ico, useOpenParam } from '../../app/kit';
@@ -30,7 +30,7 @@ export function ReportsPage() {
   const chrome = useShellChrome();
   const { toast, say } = useToast();
   const all = useQuery({ queryKey: ['reports'], queryFn: app.api.reports.list, staleTime: 10 * 60_000 });
-  const { tab, tabs } = usePageTabs('/reports', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, all.data?.filter((r) => r.area === a).length ?? 0])));
+  const { tab, tabs } = usePageTabs('/reports', all.data && Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, all.data.filter((r) => r.area === a).length])));
   // The open report is in the address (?open=<report>), with its filters kept while it is open.
   const [id, setId] = useOpenParam();
   const [q, setQ] = useState<ReportQuery>({});
@@ -115,7 +115,7 @@ export function ReportsPage() {
             </nav>
 
             <div ref={view} className="vc" style={{ gap: 20, minWidth: 0, scrollMarginTop: 12 }}>
-              {!d ? <section className="card"><Skeleton kind="cards" rows={4} /></section> : <>
+              {!d ? <section className="card"><NotYet q={data} kind="cards" rows={4} /></section> : <>
                 <section className="card deep" style={{ padding: '24px 28px', gap: 18 }}>
                   <div className="fx" style={{ gap: 10, flexWrap: 'wrap' }}>
                     <h2 style={{ font: '700 22px/28px var(--fd)', color: 'var(--on-deep)', margin: 0 }}>{d.title}</h2>

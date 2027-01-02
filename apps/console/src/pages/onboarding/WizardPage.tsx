@@ -311,7 +311,7 @@ export function WizardPage() {
           ))}
         </div>
       );
-      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
+      default: return <ReviewStep review={review.data} loading={review.isLoading} error={review.isError && !review.data ? (review.error as Error).message : ''} payloadOk={payload.success} missing={STEPS.slice(0, -1).filter((s) => !WIZARD_OK(s.key as Key)).map((s) => s.label)} rehearsal={rehearsal}
         given={type && <SetByType type={type} mods={mods} country={str(data.basics.country)} curriculum={str(data.basics.board)} changed={data.settings} onChange={(settings) => setData((d) => ({ ...d, settings }))} />} />;
     }
   })();
@@ -319,7 +319,8 @@ export function WizardPage() {
   const last = step === STEPS.length - 1;
   const problems = review.data?.problems ?? [];
   return (
-    <Page title={tr('console.wizard_page.onboard_a_school')} sub={tr('console.wizard_page.short_steps_nothing_is_created', { length: STEPS.length, p1: savedAt ? tr('console.wizard_page.draft_saved') : '' })} toast={toast} back={{ label: tr('console.wizard_page.onboarding'), to: '/onboarding', go: app.go }} loading={!loaded}>
+    <Page title={tr('console.wizard_page.onboard_a_school')} sub={tr('console.wizard_page.short_steps_nothing_is_created', { length: STEPS.length, p1: savedAt ? tr('console.wizard_page.draft_saved') : '' })} toast={toast} back={{ label: tr('console.wizard_page.onboarding'), to: '/onboarding', go: app.go }} loading={!loaded && !saved.isError}
+      error={saved.isError && !saved.data ? { message: (saved.error as Error).message, retry: () => void saved.refetch() } : null}>
       <div className="wiz">
         <nav className="wst" aria-label={tr('console.wizard_page.steps')}>
           {STEPS.map((s, i) => (
@@ -331,7 +332,7 @@ export function WizardPage() {
         <div className={shake.cls} style={{ minWidth: 0 }}>
           <Card title={STEPS[step]!.label} chip={<span className="chip">{step + 1} {tr('console.wizard_page.of')}{' '}{STEPS.length}</span>}>
             <div className="stack">{body}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
+            <div className="tgrow ends" style={{ marginTop: 24 }}>
               <button className="btn" onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}>{tr('console.wizard_page.back')}</button>
               {last ? (
                 <span className="tgrow">
@@ -410,5 +411,5 @@ function PackLine({ country, curriculum, type }: { country: string; curriculum: 
     scale && tr('console.wizard_page.grades', { p0: listOf(scale.map((g) => g.grade)) }), p['grading.passPct'] !== undefined && tr('console.wizard_page.pass_at', { String: String(p['grading.passPct']) }),
     methods && tr('console.wizard_page.paid_by', { p0: listOf(methods.map((m) => m.name), true) }), off && tr('console.wizard_page.closed', { p0: listOf(off) }),
   ].filter(Boolean);
-  return <div className="help" style={{ margin: '0 0 12px' }}>{parts.length ? tr('console.wizard_page.starts_with_everything_can_be', { p0: parts.join('; ') }) : tr('console.wizard_page.starts_with_tangent_s_defaults')}</div>;
+  return <div className="help">{parts.length ? tr('console.wizard_page.starts_with_everything_can_be', { p0: parts.join('; ') }) : tr('console.wizard_page.starts_with_tangent_s_defaults')}</div>;
 }

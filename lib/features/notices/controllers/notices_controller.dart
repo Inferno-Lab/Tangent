@@ -8,13 +8,13 @@ import 'package:tangent/core/utils/app_exception.dart';
 import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui/problems.dart';
-import 'package:tangent/core/utils/schedule.dart';
 import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 
 /// Filter tabs and the categories each one shows.
 const noticeFilters = {
@@ -80,6 +80,15 @@ class NoticeDetailController extends GetxController with Loadable {
   Exam? exam;
 
   @override
+  void onInit() {
+    // The list it was opened from, or Home, holds it whole.
+    final id = Get.parameters['id'];
+    notice = [...?ifOpen<NoticesController>()?.items, ...?ifOpen<DashboardController>()?.snapshot?.notices].firstWhereOrNull((n) => n.id == id);
+    if (notice != null) known();
+    super.onInit();
+  }
+
+  @override
   Future<void> load() => run(() async {
     final id = Get.parameters['id'];
     final items = await Get.find<NoticeRepository>().all();
@@ -97,7 +106,7 @@ class NoticeDetailController extends GetxController with Loadable {
     if (notice != null) {
       await NoticeReads.mark(notice!.id);
       unawaited(Get.find<NoticeRepository>().read(notice!.id).catchError((Object _) {}));
-      if (Get.isRegistered<NoticesController>()) Get.find<NoticesController>().read.add(notice!.id);
+      ifOpen<NoticesController>()?.read.add(notice!.id);
     }
   }, isEmpty: () => notice == null);
 
@@ -119,34 +128,12 @@ class NoticeDetailController extends GetxController with Loadable {
     }
   }
 
-  /// Exam sittings by day, from each paper's date as the school set it.
-  List<(DateTime, List<String>)> get sittings {
-    final e = exam;
-    if (e == null) return const [];
-    if (e.papers.isNotEmpty) {
-      final byDay = <DateTime, List<String>>{};
-      // A paper without its day yet is not on the list of sittings.
-      for (final p in [...e.papers.where((x) => x.date != null)]..sort((a, b) => a.date!.compareTo(b.date!))) {
-        byDay.putIfAbsent(DateUtils.dateOnly(p.date!), () => []).add(p.subject);
-      }
-      return [for (final d in byDay.entries) (d.key, d.value)];
+  /// The exam's papers by day, as the school set them; one without its day yet is on none.
+  List<(DateTime, List<ExamPaper>)> get sittings {
+    final byDay = <DateTime, List<ExamPaper>>{};
+    for (final p in [...?exam?.papers.where((p) => p.date != null)]..sort((a, b) => a.date!.compareTo(b.date!))) {
+      byDay.putIfAbsent(DateUtils.dateOnly(p.date!), () => []).add(p);
     }
-    if (e.subjects.isEmpty) return const [];
-    final days = <DateTime>[];
-    for (var d = DateUtils.dateOnly(e.startDate); !d.isAfter(e.endDate); d = DateTime(d.year, d.month, d.day + 1)) {
-      if (!isClosedDay(d)) days.add(d);
-    }
-    if (days.isEmpty) return const [];
-    final n = e.subjects.length;
-    final used = n < days.length ? n : days.length;
-    final doubles = (n - used).clamp(0, used);
-    final out = <(DateTime, List<String>)>[];
-    var s = 0;
-    for (var i = 0; i < used && s < n; i++) {
-      final take = i == used - 1 ? n - s : (i >= used - doubles ? 2 : 1);
-      out.add((days[i], e.subjects.sublist(s, s + take)));
-      s += take;
-    }
-    return out;
+    return [for (final d in byDay.entries) (d.key, d.value)];
   }
 }

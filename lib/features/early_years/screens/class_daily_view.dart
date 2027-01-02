@@ -44,9 +44,16 @@ class ClassDailyView extends GetView<ClassDailyController> {
           ? null
           : Btn('daily.send', expand: true, icon: PhosphorIconsRegular.paperPlaneTilt, loading: controller.busy.value, onPressed: () => unawaited(controller.send())),
       children: [
-        Rise(child: PageTitle('daily.title', subtitle: children.isEmpty ? null : 'daily.filled_n'.trp({'n': '$filled', 'of': '${children.length}'}))),
+        Rise(child: PageTitle('daily.title', waiting: controller.isLoading, subtitle: children.isEmpty ? null : 'daily.filled_n'.trp({'n': '$filled', 'of': '${children.length}'}))),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            ClassesToCome(controller.chips),
+            const SizedBox(height: 12),
+            const SkeletonBox(height: 56, radius: 16),
+            const SizedBox(height: 12),
+            const ChildrenToCome(7, end: SkeletonBox.stamp(44)),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.daily,

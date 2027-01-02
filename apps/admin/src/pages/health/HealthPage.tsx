@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_HEALTH_KINDS, addDays, fmtDate, itemName, schoolInstant, schoolNow, schoolToday, type AccidentRow, type CheckupPage, type HealthKind, type HealthNoteRow, type MedicineRow } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, NumberField, SelectField, TimeField, busyFor, confirmFirst, t, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Field, NumberField, SelectField, TimeField, busyFor, confirmFirst, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, Attach, StudentPick, dateLabel, stamp, useSetting } from '../../app/kit';
 import { Card, Page, useToast } from '../../app/Page';
@@ -113,7 +113,7 @@ export function NoDialog({ title, run, onClose, onDone }: { title: string; run: 
 function GiveDialog({ row, time, onClose, onDone }: { row: MedicineRow; time: string | null; onClose: () => void; onDone: () => void }) { const app = useApp();
   const [note, setNote] = useState('');
   return <FormDialog title={t('admin.health.give_title', { name: row.studentName })} tag={{ text: `${row.name} · ${row.dose}`, tone: 'v' }} width={460} form={note} label={t('admin.health.given')} onClose={onClose} onDone={onDone} run={() => app.api.health.give(row.id, { time, note })}>
-    {(err) => <><p className="help" style={{ margin: 0 }}>{t('admin.health.give_body')}</p>
+    {(err) => <><p>{t('admin.health.give_body')}</p>
       <AreaField label={t('admin.kit.note_optional')} placeholder={t('admin.health.give_example')} rows={2} maxLength={300} value={note} error={err.note} onChange={setNote} /></>}
   </FormDialog>;
 }
@@ -139,7 +139,7 @@ function MedicineDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
         {f.times.length < 6 && <button type="button" className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setF({ ...f, times: [...f.times, ''] })}>{t('admin.health.add_time')}</button>}
         <AreaField label={t('admin.health.reason')} placeholder={t('admin.health.reason_example')} rows={2} maxLength={300} value={f.reason} error={err.reason} onChange={(reason) => setF({ ...f, reason })} />
         {mustAgree && <><Checkbox label={t('admin.health.consent')} checked={f.consent} onChange={(consent) => setF({ ...f, consent })} />
-          {!f.consent && <p className="help" style={{ margin: 0 }}>{t('admin.health.consent_help')}</p>}</>}
+          {!f.consent && <p className="help">{t('admin.health.consent_help')}</p>}</>}
       </>}
     </FormDialog>
   );
@@ -187,7 +187,7 @@ function Checkups({ rows, writes, open }: { rows: { classId: string; className: 
 function CheckupDialog({ classId, day, writes, onClose, onDone }: { classId: string; day: string; writes: boolean; onClose: () => void; onDone: () => void }) { const app = useApp();
   const [on, setOn] = useState(day);
   const q = useQuery({ queryKey: ['health', 'checkup', classId, on], queryFn: () => app.api.health.checkups(classId, on) });
-  if (!q.data) return <Dialog title={t('admin.health.checkup')} width={760} onClose={onClose}>{q.isError ? <EmptyNote icon="warning" title={t('admin.health.did_not_load')} body={q.error.message} /> : <div className="skc" style={{ height: 240, borderRadius: 12 }} />}</Dialog>;
+  if (!q.data) return <Dialog title={t('admin.health.checkup')} width={760} onClose={onClose}><NotYet q={q} /></Dialog>;
   return <CheckupForm key={on} page={q.data} on={on} setOn={setOn} writes={writes} onClose={onClose} onDone={onDone} />;
 }
 
@@ -204,7 +204,7 @@ function CheckupForm({ page, on, setOn, writes, onClose, onDone }: { page: Check
         <DateField label={t('admin.kit.day')} value={on} max={schoolToday()} disabled={touched.length > 0} error={err.on} onChange={(d) => d && setOn(d)} />
         {!page.students.length ? <EmptyNote icon="health" title={t('admin.health.no_children')} /> : page.students.map((s) => <div key={s.studentId} className="stack" role="group" aria-label={s.name}>
           <div className="lbl">{s.name}</div>
-          {before(s) && <p className="help" style={{ margin: 0 }}>{t('admin.health.before', { date: fmtDate(s.beforeOn!, 'dayYear'), values: before(s) || '' })}</p>}
+          {before(s) && <p className="help" style={{ marginTop: 4 }}>{t('admin.health.before', { date: fmtDate(s.beforeOn!, 'dayYear'), values: before(s) || '' })}</p>}
           <div className="two">{page.items.map((i) => { const v = rows[s.studentId]?.values[i.key] ?? '', set = (x: string) => put(s.studentId, { values: { ...rows[s.studentId]!.values, [i.key]: x } }), label = i.unit ? t('admin.health.item_unit', { name: i.name, unit: i.unit }) : i.name;
             return i.kind === 'choice' ? <SelectField key={i.key} label={label} value={v} disabled={!writes} onChange={set} options={[{ value: '', label: t('admin.kit.not_written') }, ...i.choices]} />
               : i.kind === 'number' ? <NumberField key={i.key} label={label} value={v} disabled={!writes} onChange={set} decimals min={0} max={999} /> : <Field key={i.key} label={label} placeholder={t('admin.health.seen_example')} maxLength={120} value={v} disabled={!writes} onChange={set} />; })}

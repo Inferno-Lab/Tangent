@@ -13,7 +13,7 @@ const TEXT = localizedLabels({
   results: '{exam} results for {class}', publishedBy: 'Sent to be checked by {name}', recheck: 'Recheck {subject} for {name}', reevaluate: 'Mark {name}’s {subject} paper again', recheckOf: '{exam}, {marks}', recheckWhy: '{exam}, {marks}: {reason}', condonation: 'Excuse {name}’s attendance ({pct}%)', correctName: 'Correct {name}’s name', correctNameLocal: 'Correct {name}’s name in the second script', correctDob: 'Correct {name}’s date of birth', correctBloodGroup: 'Correct {name}’s blood group', correctTo: '“{from}” to “{to}”', correctToWhy: '“{from}” to “{to}”: {reason}', payroll: 'Pay for {month}', payrollWho: 'Payslips: {n} · to pay: {net}', syllabus: 'The plan for {class}, {subject}', syllabusWho: 'Topics: {n} · from {name}', condonationWhy: 'Below the {min}% to sit the finals: {reason}',
   daycareFee: 'Daycare, {month}', chequeReturned: 'Cheque returned: {number}', lateFee: 'Late fee: {title}', lostBook: 'Lost book: {title}', damagedBook: 'Damaged book: {title}', libraryFine: 'Library fine: {title}',
   fineWaived: 'Waived: {reason}', paidAtDesk: 'Paid at the desk', addedToFees: 'Added to the fees', byLink: 'By link', recorded: 'Recorded by the office', cancelled: 'Cancelled by the office',
-  creditBack: 'Its credit came from cheque {number}, which was returned.', noCopyLeft: 'The library no longer has a copy.', bookRemoved: 'The book was taken out of the library.',
+  creditBack: 'Its credit came from cheque {number}, which was returned.', noCopyLeft: 'The library no longer has a copy.', bookRemoved: 'The book was taken out of the library.', messageFor: 'Message for {name}',
   dayCount: '{n, plural, one {# day} other {# days}}', timeLimit: 'Time limit', approvedAlone: 'Approved after {days, plural, one {# day} other {# days}} without an answer.',
   noCards: 'None of those classes has a result to print yet.', cardsStopped: 'Making the cards stopped. Try again.',
 });
@@ -31,7 +31,7 @@ const LINES: Partial<Record<ApprovalKind, { title?: Key[]; subtitle?: Key[] }>> 
 export const keep = (key: Key, params: Record<string, string> = {}): string => formatMessage(rawOf(TEXT)[key], params);
 
 /** The lines `keep` writes beside a record (a fee's title, a note), read back by `said`. */
-const KEPT: Key[] = ['daycareFee', 'chequeReturned', 'lateFee', 'lostBook', 'damagedBook', 'libraryFine', 'fineWaived', 'paidAtDesk', 'addedToFees', 'byLink', 'recorded', 'cancelled', 'creditBack', 'timeLimit', 'approvedAlone', 'noCards', 'cardsStopped'];
+const KEPT: Key[] = ['daycareFee', 'chequeReturned', 'lateFee', 'lostBook', 'damagedBook', 'libraryFine', 'fineWaived', 'paidAtDesk', 'addedToFees', 'byLink', 'recorded', 'cancelled', 'creditBack', 'timeLimit', 'approvedAlone', 'noCards', 'cardsStopped', 'messageFor'];
 const KEPT_ENGLISH = KEPT.map((k) => rawOf(TEXT)[k]);
 
 /** A kept line in the reader's language; what a person typed comes back as they typed it. */

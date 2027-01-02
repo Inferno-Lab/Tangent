@@ -18,7 +18,7 @@ export function DailyPage() { const app = useApp();
   const qc = useQueryClient();
   const { toast, say } = useToast();
   const writes = app.user.permissions.includes('daily.write');
-  const { classId, picker, loading } = useClassFilter();
+  const { classId, picker, loading, error } = useClassFilter();
   const [date, setDate] = useState(schoolToday());
   const key = ['daily', classId, date];
   const q = useQuery({ queryKey: key, queryFn: () => app.api.daily.page(classId, date), enabled: !!classId });
@@ -29,10 +29,10 @@ export function DailyPage() { const app = useApp();
   const here = d?.students.filter((s) => s.present !== false) ?? [];
   return (
     <Page title={t('admin.daily.title')} sub={d?.sendAt ? t('admin.daily.sub_at', { time: d.sendAt }) : t('admin.daily.sub')} toast={toast} loading={loading || (q.isLoading && !!classId)}
-      error={q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : null}
+      error={error ?? (q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : null)}
       filters={<div className="fend">{picker}<DateField compact label={t('admin.kit.day')} value={date} max={schoolToday()} min={addDays(schoolToday(), -365)} onChange={(v) => v && setDate(v)} /></div>}
       actions={writes && here.length ? <>
-        {unsent.length > 0 && <button className="btn" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.daily.send_q', { n: unsent.length }), body: t('admin.daily.send_body'), yes: t('admin.kit.send') }, () => send.mutate())}>{t('admin.daily.send')}</button>}
+        {unsent.length > 0 && <button className="btn" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.daily.send_q', { n: unsent.length }), body: t('admin.daily.send_body'), yes: t('admin.kit.send'), danger: false }, () => send.mutate())}>{t('admin.daily.send')}</button>}
         <AddBtn onClick={() => setOpen('all')}>{t('admin.daily.for_everyone')}</AddBtn></> : undefined}
       overlays={<>
         {open === 'all' && d && <EveryoneDialog page={d} here={here} onClose={() => setOpen(null)} onDone={done} />}
@@ -89,7 +89,7 @@ function EveryoneDialog({ page, here, onClose, onDone }: { page: PageData; here:
     <FormDialog title={t('admin.daily.for_everyone')} tag={{ text: page.className, tone: 'v' }} width={600} form={values} ready={Object.keys(given).length > 0} label={t('admin.daily.fill_n', { n: here.length })} onClose={onClose} onDone={onDone}
       run={() => app.api.daily.save({ classId: page.classId, date: page.date, rows: here.map((s) => ({ studentId: s.studentId, values: { ...given, ...Object.fromEntries(Object.entries(s.values).filter(([, v]) => v)) } })) })}>
       {(err) => <>
-        <p className="help" style={{ margin: 0 }}>{t('admin.daily.for_everyone_help')}</p>
+        <p>{t('admin.daily.for_everyone_help')}</p>
         {page.items.length ? <ItemFields items={page.items} value={values} err={err} onChange={setValues} /> : <EmptyNote icon="daily" title={t('admin.daily.no_items')} body={t('admin.daily.no_items_body')} />}
       </>}
     </FormDialog>

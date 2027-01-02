@@ -50,12 +50,15 @@ class DueItem {
 
 /// A child's day at a glance, for the parent strip.
 class ChildToday {
-  const ChildToday({required this.student, required this.schoolClass, this.status, this.period});
+  const ChildToday({required this.student, required this.schoolClass, this.status, this.period, this.fees});
 
   final Student student;
   final SchoolClass schoolClass;
   final AttendanceStatus? status;
   final PeriodSlot? period;
+
+  /// Their fees, where the school bills through Tangent.
+  final FeeAccount? fees;
 }
 
 /// One date on the parent's "Coming up": an event, the next exam or a meeting the family can book.
@@ -93,6 +96,7 @@ class HomeSnapshot {
     this.upcoming = const [],
     this.birthdays = const [],
     this.day = const [],
+    this.week = const [],
   });
 
   final Student student;
@@ -100,6 +104,9 @@ class HomeSnapshot {
   final AttendanceSummary summary;
   final List<AttendanceDay> monthDays;
   final TimetableDay? today;
+
+  /// Every day of the class's timetable.
+  final List<TimetableDay> week;
   final Map<String, String> teacherNames;
   final List<DueItem> due;
   final Exam? nextExam;
@@ -120,6 +127,11 @@ class HomeSnapshot {
 
   List<PeriodSlot> get periods => today?.periods ?? const [];
 
+  String? get classTeacher => teacherNames[schoolClass.classTeacherId];
+
+  /// An event waits for the family's reply.
+  bool get asksReply => due.any((d) => d.kind == DueKind.event);
+
   /// A new school: no timetable, nothing due, no notices, no exam. Home then
   /// welcomes the family and suggests first steps instead of empty sections.
   bool get isNew => periods.isEmpty && due.isEmpty && notices.isEmpty && nextExam == null && day.every((l) => l.text.isEmpty);
@@ -136,7 +148,16 @@ String eventSubject(String category) => switch (category) {
 class DashboardController extends GetxController with Loadable {
   HomeSnapshot? snapshot;
 
-  /// Each card of the child's day the console put on Home, in its order, with what it says today.
+  /// The cards of the child's day the console put on Home, in its order: those this person may open.
+  static List<String> get dayCards {
+    final pages = {for (final p in dayPages()) p.key};
+    return [
+      for (final card in SchoolConfig.home)
+        if (card == 'diary' ? SchoolConfig.has('diary') : const {'learning', 'dailyReport', 'menuToday'}.contains(card) && pages.contains(card)) card,
+    ];
+  }
+
+  /// Each of the [dayCards], with what it says today.
   static Future<List<DayLine>> _day(String studentId, DateTime now) async {
     final early = Get.find<EarlyYearsRepository>();
     final today = dayKey(now);
@@ -151,11 +172,11 @@ class DashboardController extends GetxController with Loadable {
     }
 
     return Future.wait([
-      for (final card in SchoolConfig.home)
-        if (card == 'diary' && SchoolConfig.has('diary'))
+      for (final card in dayCards)
+        if (card == 'diary')
           said(() async => [for (final e in await Get.find<SchoolLifeRepository>().diary(studentId)) if (e.date == today) e.text].join(' · '))
               .then((text) => (icon: AppIcons.diary, title: 'menu.diary', text: text, route: AppRoutes.diary))
-        else if (pages[card] case final p? when const {'learning', 'dailyReport', 'menuToday'}.contains(card))
+        else if (pages[card] case final p?)
           said(() async => switch (card) {
             'learning' => [for (final t in (await early.learning(studentId)).topics) t.title].join(', '),
             'menuToday' => [for (final m in (await early.menu()).on(today)) m.value].join(', '),
@@ -254,7 +275,7 @@ class DashboardController extends GetxController with Loadable {
           }
           final table = l.r[4]! as List<TimetableDay>;
           final period = periodAt(dayOn(table, now)?.periods ?? const [], nowMinutes(now));
-          children.add(ChildToday(student: child, schoolClass: childClass, status: status, period: period));
+          children.add(ChildToday(student: child, schoolClass: childClass, status: status, period: period, fees: fees));
         }
       }
 
@@ -320,6 +341,7 @@ class DashboardController extends GetxController with Loadable {
         summary: AttendanceSummary.from(monthDays),
         monthDays: monthDays,
         today: today,
+        week: days,
         teacherNames: {for (final t in teachers) t.id: t.name},
         due: due,
         nextExam: upcoming.firstOrNull,

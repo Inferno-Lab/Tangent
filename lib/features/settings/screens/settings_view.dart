@@ -19,6 +19,7 @@ import 'package:tangent/core/widgets/app_icons.dart';
 import 'package:tangent/core/widgets/glass_controls.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/toast.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/student.dart';
@@ -345,19 +346,34 @@ class AboutView extends StatefulWidget {
 }
 
 class _AboutViewState extends State<AboutView> {
-  SchoolInfo? _school;
+  // The set-up already says all of it but who runs the school, so the card is there at once.
+  SchoolInfo _school = SchoolInfo(
+    name: AppConfig.schoolName,
+    tagline: AppConfig.schoolTagline,
+    address: SchoolConfig.schoolAddress,
+    phone: SchoolConfig.schoolPhone,
+    email: SchoolConfig.schoolEmail,
+    website: '',
+    principal: '',
+    founded: 0,
+    officeHours: '',
+    about: '',
+  );
+  var _waiting = true;
 
   @override
   void initState() {
     super.initState();
-    unawaited(
-      Get.find<DirectoryRepository>()
-          .school()
-          .then((s) {
-            if (mounted) setState(() => _school = s);
-          })
-          .catchError((Object _) {}),
-    );
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final s = await Get.find<DirectoryRepository>().school().then<SchoolInfo?>((s) => s).catchError((Object _) => null);
+    if (!mounted) return;
+    setState(() {
+      _school = s ?? _school;
+      _waiting = false;
+    });
   }
 
   /// What the school has told us; a new school's blank address or phone leaves its row out.
@@ -369,7 +385,9 @@ class _AboutViewState extends State<AboutView> {
         sub: 'about.maps'.tr,
         onTap: () => openContact(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${s.name}, ${s.address}'})),
       ),
-    if (s.officeHours.isNotEmpty || s.principal.isNotEmpty)
+    if (_waiting)
+      Skeleton([SkeletonRow([context.type.ts], i: 1, lead: Icon(PhosphorIconsRegular.clock, size: 18, color: context.app.ink3))])
+    else if (s.officeHours.isNotEmpty || s.principal.isNotEmpty)
       _Fact(
         icon: PhosphorIconsRegular.clock,
         title: s.officeHours.isNotEmpty ? 'about.office'.trp({'hours': s.officeHours}) : _principal(s),
@@ -400,9 +418,9 @@ class _AboutViewState extends State<AboutView> {
             children: [
               Text('about.for'.trp({'version': AppConfig.version.split('.').take(2).join('.')}), style: context.type.capB),
               const SizedBox(height: 6),
-              Text(s?.name ?? AppConfig.schoolName, style: context.type.h1),
+              Text(s.name, style: context.type.h1),
               const SizedBox(height: 6),
-              Text(s?.tagline ?? AppConfig.schoolTagline, style: context.type.ts.copyWith(color: context.app.ink2)),
+              Text(s.tagline, style: context.type.ts.copyWith(color: context.app.ink2)),
               const SizedBox(height: 20),
             ],
           ),
@@ -410,21 +428,19 @@ class _AboutViewState extends State<AboutView> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-              if (s != null) ...[
-                // The school's own words about itself, unless they are the tagline already shown above.
-                if (s.about.trim().isNotEmpty && s.about.trim() != s.tagline.trim()) ...[
-                  Text(s.about, style: context.type.s),
-                  const SizedBox(height: 16),
-                ],
-                if (_facts(s) case final facts when facts.isNotEmpty)
-                  EduCard(
-                    child: Column(
-                      children: [
-                        for (final (i, f) in facts.indexed) ...[if (i > 0) const Hr(indent: 44), f],
-                      ],
-                    ),
-                  ),
+              // The school's own words about itself, unless they are the tagline already shown above.
+              if (s.about.trim().isNotEmpty && s.about.trim() != s.tagline.trim()) ...[
+                Text(s.about, style: context.type.s),
+                const SizedBox(height: 16),
               ],
+              if (_facts(s) case final facts when facts.isNotEmpty)
+                EduCard(
+                  child: Column(
+                    children: [
+                      for (final (i, f) in facts.indexed) ...[if (i > 0) const Hr(indent: 44), f],
+                    ],
+                  ),
+                ),
               const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -521,7 +537,6 @@ class HelpView extends StatefulWidget {
 class _HelpViewState extends State<HelpView> {
   final _query = TextEditingController();
   var _expanded = 1;
-  SchoolInfo? _school;
   // Help also opens from the sign-in page: signed out it reaches the office with the phone and email the brand gave.
   final _signedIn = Get.find<AuthService>().isLoggedIn;
 
@@ -539,22 +554,8 @@ class _HelpViewState extends State<HelpView> {
     10: ([UserRole.driver], null),
   };
 
-  String get _phone => _school?.phone ?? AppConfig.schoolPhone;
-  String get _email => _school?.email ?? AppConfig.schoolEmail;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_signedIn) return;
-    unawaited(
-      Get.find<DirectoryRepository>()
-          .school()
-          .then((s) {
-            if (mounted) setState(() => _school = s);
-          })
-          .catchError((Object _) {}),
-    );
-  }
+  String get _phone => _signedIn ? SchoolConfig.schoolPhone : AppConfig.schoolPhone;
+  String get _email => _signedIn ? SchoolConfig.schoolEmail : AppConfig.schoolEmail;
 
   @override
   void dispose() {
@@ -586,26 +587,24 @@ class _HelpViewState extends State<HelpView> {
     ];
     final phone = _phone;
     final email = _email;
-    // Signed in, a tile waits for the school's answer; signed out, only the ways the brand gave.
-    final loading = _signedIn && _school == null;
     final ways = [
       if (_signedIn && SchoolConfig.has('chat'))
         (PhosphorIconsRegular.chatCircle, 'help.chat_office', c.ink, c.chalk, _chatOffice),
-      if (phone.isNotEmpty || loading)
+      if (phone.isNotEmpty)
         (
           PhosphorIconsRegular.phone,
           'help.call',
           AppColors.subject('science').fill,
           AppColors.white,
-          () => phone.isEmpty ? null : openContact(Uri(scheme: 'tel', path: phone)),
+          () => openContact(Uri(scheme: 'tel', path: phone)),
         ),
-      if (email.isNotEmpty || loading)
+      if (email.isNotEmpty)
         (
           PhosphorIconsRegular.envelopeSimple,
           'help.email',
           AppColors.subject('maths').fill,
           AppColors.white,
-          () => email.isEmpty ? null : openContact(Uri(scheme: 'mailto', path: email)),
+          () => openContact(Uri(scheme: 'mailto', path: email)),
         ),
     ];
     return PageFrame(

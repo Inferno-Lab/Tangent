@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Dialog, Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage, gradeLabel, setSchoolGrades } from '@tangent/web-ui';
+import { Dialog, Field, FilePick, tintFor, Icon, type IconName, t as tr, EmptyNote, currentLanguage, gradeLabel, setSchoolGrades, ErrorLine } from '@tangent/web-ui';
 import { useApp } from './context';
 import { HttpError, uploadFile } from '@tangent/api-client';
 import { fmtDate, gradeChoices, itemName, listLabel, tx, type ListItem, type SubjectRow } from '@tangent/contracts';
@@ -97,6 +97,7 @@ export function StudentPick({ label, value, onChange, error, alsoLeft }: { label
       {q.trim().length >= 2 && (
         <div className="tgrow" style={{ marginTop: 8 }}>
           {(found.data?.items ?? []).map((s) => <button key={s.id} type="button" className="chip" onClick={() => { onChange({ id: s.id, name: s.name, className: s.className }); setQ(''); }}>{s.name} · {s.className}</button>)}
+          {found.isError && !found.data && <ErrorLine>{(found.error as Error).message}</ErrorLine>}
           {found.data && !found.data.items.length && <EmptyNote icon="search" title={tr('admin.kit.no_student_found')} body={tr('admin.kit.no_student_matches')} />}
         </div>
       )}
@@ -128,7 +129,7 @@ export function Photo({ id, alt, size, video }: { id: string; alt: string; size?
   }, []);
   const q = useQuery({ queryKey: ['file-url', id, 'small'], queryFn: () => app.api.files.small(id), staleTime: 4 * 60_000, enabled: near });
   const box = size ? { width: size, height: size, flex: 'none' } : { width: '100%', aspectRatio: '4 / 3' };
-  if (q.isError) return <span role="img" aria-label={alt} style={{ ...box, display: 'grid', placeItems: 'center', borderRadius: 12, background: 'var(--s2)', color: 'var(--ink3)' }}><Icon name="camera" size={18} /></span>;
+  if (q.isError && !q.data) return <span role="img" aria-label={alt} style={{ ...box, display: 'grid', placeItems: 'center', borderRadius: 12, background: 'var(--s2)', color: 'var(--ink3)' }}><Icon name="camera" size={18} /></span>;
   if (!q.data) return <div ref={at} className="skc" style={{ ...box, borderRadius: 12 }} />;
   const img = q.data.url && <img src={q.data.url} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', borderRadius: 12, display: 'block', background: 'var(--s2)' }} />;
   if (!video && img) return img;
@@ -149,7 +150,7 @@ export function MediaDialog({ id, name, video, onClose }: { id: string; name: st
   const box = { width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 12, display: 'block', background: 'var(--s2)' } as const;
   return (
     <Dialog title={name} onClose={onClose} width={860}>
-      {q.isError || bad ? <EmptyNote icon="camera" title={tr('admin.kit.cannot_be_shown_here')} body={video ? tr('admin.kit.video_cannot_play_here') : tr('admin.kit.open_it_instead')} />
+      {(q.isError && !q.data) || bad ? <EmptyNote icon="camera" title={tr('admin.kit.cannot_be_shown_here')} body={video ? tr('admin.kit.video_cannot_play_here') : tr('admin.kit.open_it_instead')} />
         : !q.data ? <div className="skc" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12 }} />
           : video ? <video src={q.data.url} controls playsInline style={box} onError={() => setBad(true)} /> : <img src={q.data.url} alt={name} style={box} onError={() => setBad(true)} />}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
@@ -201,10 +202,13 @@ export function useFeeHeads(): { value: string; label: string }[] {
 }
 
 /** The school's configuration as the console set it (its lists and rules), shared by every page. */
-export function useSchoolConfig() {
+export const useSchoolConfig = () => useConfig().data;
+function useConfig() {
   const { api } = useApp();
-  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 }).data;
+  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: 60_000 });
 }
+/** The settings are still to come: until then a page would show what most schools do (their stages, their marks), then change. */
+export const useSettingsPending = () => useConfig().isLoading;
 
 /**
  * The languages the school teaches in (classes.mediums), where it has more than one, and a medium's name in the reader's

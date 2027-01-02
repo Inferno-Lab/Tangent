@@ -53,6 +53,23 @@ describe('configuration from the console', () => {
     expect(seen.app.layout.parent.dock).toEqual(['home', 'fees']);
   });
 
+  it('keeps a phone number in full wherever one is typed: the contact, a setting, a fixed setting and the school’s own numbers', async () => {
+    const d = (await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json;
+    const saved = await h.c('PATCH', `/console/v1/schools/${id}/details`, { token: t, body: { contact: { ...d.contact, phone: '098200 11001' }, taxNumber: d.taxNumber, board: d.board } });
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect((await h.c('GET', `/console/v1/schools/${id}`, { token: t })).json.contact.phone).toBe('+919820011001');
+    const set = async (changes: object) => (await patch({ expectedVersion: (await cfg()).json.version, changes })).json.values;
+    expect((await set({ 'school.phone': '98200 11001' }))['school.phone']).toBe('+919820011001');
+    // Written in full it stays as the school writes it on its letterhead.
+    expect((await set({ 'school.phone': '+91 98200 11001' }))['school.phone']).toBe('+91 98200 11001');
+    const fix = (locked: boolean) => h.c('PUT', `/console/v1/schools/${id}/config/locks`, { token: t, body: { key: 'school.phone', locked, value: '98200 11001', note: '' } });
+    expect((await fix(true)).json.locks).toContainEqual({ key: 'school.phone', value: '+919820011001', note: '' });
+    expect((await fix(false)).status).toBe(200);
+    const fields = (await cfg()).json.values['fields.custom'] ?? {};
+    await set({ 'fields.custom': { ...fields, school: [...(fields.school ?? []), { key: 'hotline', label: 'Hotline', kind: 'phone' }] } });
+    expect((await set({ 'school.numbers': { hotline: '98200 11001' } }))['school.numbers']).toMatchObject({ hotline: '+919820011001' });
+  });
+
   it('shows the logo it saved, read back from storage, and the school serves the same logo', async () => {
     expect((await cfg()).json.logoUrl ?? null).toBeNull();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');

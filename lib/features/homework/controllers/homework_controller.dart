@@ -11,6 +11,7 @@ import 'package:tangent/data/models/academics.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:image_picker/image_picker.dart';
 
 class HomeworkController extends GetxController with Loadable {
@@ -113,6 +114,21 @@ class HomeworkDetailController extends GetxController with Loadable {
   String? studentId;
 
   HomeworkSubmission? get mine => studentId == null ? null : item?.forStudent(studentId!);
+
+  @override
+  void onInit() {
+    // The list it was opened from, or Home, holds it whole.
+    final id = Get.parameters['id'];
+    final list = ifOpen<HomeworkController>();
+    final home = ifOpen<DashboardController>()?.snapshot;
+    studentId = Get.find<AuthService>().activeStudentId.value;
+    item = [...?list?.items, ...?home?.due.map((d) => d.homework).nonNulls].firstWhereOrNull((h) => h.id == id);
+    if (item != null) {
+      teacher = list?.teachers[item!.teacherId] ?? home?.teacherNames[item!.teacherId];
+      known();
+    }
+    super.onInit();
+  }
 
   @override
   Future<void> load() async {

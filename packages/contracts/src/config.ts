@@ -734,6 +734,8 @@ export interface SchoolBrand {
   email?: string;
   /** The seed hue (0–359) of the school's colours, from its brand colour, so the sign-in pages wear them before anyone signs in. */
   hue: number;
+  /** The picture beside the admin's sign-in form: a day of lessons, or building blocks where small children's days are written home and there is no timetable. */
+  scene: 'day' | 'blocks';
   /** The app's full palette for each of its themes (hue.ts `hueTokens`), so the app needs no colour arithmetic. */
   palette: Record<AppMode, Record<string, string>>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
@@ -774,6 +776,8 @@ export interface EffectiveConfig {
   timetable?: { keys: string[]; dates: Record<string, string> | null };
   /** The dates from two weeks back to two months ahead the school is closed for students: its week's rules, holidays, staff days (the apps' config only). */
   closed?: string[];
+  /** The school's current year as it writes it ("2026-27"), which may start in any month; empty before it has one (the apps' config only). */
+  year?: string;
   /** The school's own subjects, by the key the app's routes use (the id without `sub_`): their names as the school writes them. */
   subjects?: Record<string, string>;
   privacy: { notice: string; officerName: string; officerEmail: string; officerPhone: string };

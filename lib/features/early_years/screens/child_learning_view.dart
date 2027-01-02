@@ -28,6 +28,12 @@ class ChildLearningView extends GetView<ChildLearningController> {
         const Rise(child: PageTitle('learning.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            for (final cards in const [1, 2, 1]) ...[
+              const SkeletonLabel(top: 16),
+              SkeletonCards(cards, (i) => [SkeletonText(context.type.ts, i.isEven ? .45 : .55), SkeletonText(context.type.cap, .35)]),
+            ],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.learning,

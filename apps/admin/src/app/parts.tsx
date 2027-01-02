@@ -28,12 +28,12 @@ export function FormDialog<T, R>({ title, tag, width = 520, form, ready = true, 
 }
 
 /** The class a page is on: the first one until another is chosen, and the select that chooses. */
-export function useClassFilter(): { classId: string; cls: ClassInfo | undefined; classes: ClassInfo[]; loading: boolean; choose: (id: string) => void; picker: ReactNode } {
+export function useClassFilter(): { classId: string; cls: ClassInfo | undefined; classes: ClassInfo[]; loading: boolean; error: { message: string; retry: () => void } | null; choose: (id: string) => void; picker: ReactNode } {
   const app = useApp();
   const [asked, setAsked] = useState('');
   const all = useQuery({ queryKey: ['classes'], queryFn: app.api.classes });
   const classes = all.data ?? [], cls = classes.find((c) => c.id === asked) ?? classes[0];
-  return { classId: cls?.id ?? '', cls, classes, loading: all.isLoading, choose: setAsked,
+  return { classId: cls?.id ?? '', cls, classes, loading: all.isLoading, error: all.isError && !all.data ? { message: all.error.message, retry: () => void all.refetch() } : null, choose: setAsked,
     picker: classes.length > 1 ? <Select compact aria-label={t('admin.kit.class')} value={cls?.id ?? ''} onChange={setAsked} options={classes.map((c) => ({ value: c.id, label: c.name }))} /> : null };
 }
 

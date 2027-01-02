@@ -34,11 +34,11 @@ class ResultsView extends GetView<ResultsController> {
       return PageFrame(
         leading: const BackGlass(),
         actions: [
-          if (controller.exams.isNotEmpty)
+          if (controller.exams.isNotEmpty || controller.isLoading)
             // An exam's name can be long ("Half-Yearly Examination"): it shortens before the row runs off a small phone.
             Flexible(
               child: GlassPress(
-                onTap: () => unawaited(_pickExam(context)),
+                onTap: controller.isLoading ? null : () => unawaited(_pickExam(context)),
                 child: Glass(
                   height: 44,
                   radius: 22,
@@ -47,7 +47,10 @@ class ResultsView extends GetView<ResultsController> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(child: Text(controller.exam?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ts(color: context.app.onDeep, height: 1))),
+                      if (controller.isLoading)
+                        Sweep(child: SkeletonText(AppText.ts(height: 1), 136, color: context.app.onDeep.withValues(alpha: .2)))
+                      else
+                        Flexible(child: Text(controller.exam?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ts(color: context.app.onDeep, height: 1))),
                       const SizedBox(width: 6),
                       Icon(PhosphorIconsBold.caretDown, size: 13, color: context.app.onDeep),
                     ],
@@ -56,27 +59,60 @@ class ResultsView extends GetView<ResultsController> {
               ),
             ),
           // Offered only with a report card to download: never a button that does nothing.
-          if (result != null)
+          if (result != null || controller.isLoading)
             GlassIconButton(
               icon: PhosphorIconsRegular.downloadSimple,
               label: 'results.download'.tr,
-              onTap: () => unawaited(openFromServer((s) => s.post('/results/${result.examId}/${result.studentId}/link', {}))),
+              onTap: result == null ? null : () => unawaited(openFromServer((s) => s.post('/results/${result.examId}/${result.studentId}/link', {}))),
             ),
         ],
         onRefresh: controller.load,
         children: [
-          // As the ParentResults board: the score as a ring with marks and rank on the school's deep colour.
-          Builder(
-            builder: (context) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PageTitle('results.title'),
-                if (result != null) ...[const SizedBox(height: 16), _Score(controller: controller, result: result)],
-              ],
-            ),
-          ),
+          const PageTitle('results.title'),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const SkeletonBox.round(104),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SkeletonText(context.type.capB, .5),
+                        const SizedBox(height: 4),
+                        SkeletonText(context.type.h2, .8),
+                        const SizedBox(height: 8),
+                        const SkeletonChips([96, 64], height: 29, gap: 6),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              EduCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('results.by_subject'.tr, style: context.type.h3),
+                    for (var i = 0; i < 6; i++) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          SizedBox(width: 116, child: SkeletonText(context.type.b, i.isEven ? .7 : .5)),
+                          const SizedBox(width: 12),
+                          const Expanded(child: SkeletonBox(height: 10)),
+                          const SizedBox(width: 12),
+                          SizedBox(width: 64, child: SkeletonText(context.type.ts, .7, align: AlignmentDirectional.centerEnd)),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -86,6 +122,9 @@ class ResultsView extends GetView<ResultsController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 16),
+                // As the ParentResults board: the score as a ring with marks and rank on the school's deep colour.
+                if (result != null) ...[_Score(controller: controller, result: result), const SizedBox(height: 20)],
                 for (final y in controller.years) Padding(padding: const EdgeInsets.only(bottom: 12), child: YearResultCard(year: y)),
                 if (result != null) _Body(controller: controller, result: result),
               ],

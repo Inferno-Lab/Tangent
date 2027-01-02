@@ -730,7 +730,7 @@ function ListItemsEditor({ value, saved, languages, max, disabled, onChange }: {
           <div key={it.key} style={{ marginTop: 6 }}>
             <div className="fend" style={{ opacity: off ? 0.6 : 1 }}>
               <div style={{ flex: '1 1 240px', minWidth: 0 }}><Field placeholder={tr('ui.settings.item_example')} label={i === 0 ? tr('ui.settings.name') : ''} aria-label={tr('ui.settings.item', { p0: i + 1 })} value={it.name} maxLength={40} disabled={disabled} onChange={(v) => put(i, { name: v })} /></div>
-              <div style={{ width: 100 }}><Field placeholder={tr('ui.settings.code_example')} label={i === 0 ? tr('ui.settings.code') : ''} aria-label={`${tr('ui.settings.code')} ${i + 1}`} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
+              <div style={{ width: 116 }}><Field placeholder={tr('ui.settings.code_example')} label={i === 0 ? tr('ui.settings.code') : ''} aria-label={`${tr('ui.settings.code')} ${i + 1}`} value={it.code ?? ''} maxLength={8} disabled={disabled} onChange={(v) => put(i, { code: v || undefined })} /></div>
               {languages.length > 0 && <button type="button" className="btn sm" aria-expanded={open === i} disabled={disabled} onClick={() => setOpen(open === i ? null : i)}>{tr('ui.settings.other_languages')}</button>}
               {saved && !saved.has(it.key)
                 ? <button type="button" className="btn sm" disabled={disabled || value.length <= 1} onClick={() => onChange(value.filter((_, j) => j !== i))}>{tr('ui.settings.remove')}</button>

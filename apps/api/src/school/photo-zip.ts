@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, Injectable, Post, type OnModuleInit } from '@nestjs/common';
 import { tx } from '@tangent/contracts';
-import { enqueue, newId, zipEntries, type Job } from '@tangent/db';
+import { MAX_ATTEMPTS, enqueue, newId, zipEntries, type Job } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { z } from 'zod';
 import { Core, CurrentUser, Require, RequireModule } from '../auth/guards.js';
@@ -16,6 +17,8 @@ export interface PhotoImportRow { id: string; status: 'waiting' | 'running' | 'd
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const typeOf = (b: Buffer) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b.subarray(1, 4).toString('latin1') === 'PNG' ? 'image/png'
   : b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp' : null);
+
+type Found<F extends (...x: never[]) => unknown> = NonNullable<Awaited<ReturnType<F>>>;
 
 /**
  * Students' photos and documents from one zip (Moving in): each file is named by the student's admission number, in any folder.
@@ -53,10 +56,11 @@ export class PhotoZipService implements OnModuleInit {
   private async run(job: Job): Promise<string> {
     const s = await this.hubs.schoolPool(job.schoolId ?? '');
     if (!s) return 'School not found.';
-    const imp = (await s.pool.query<{ id: string; file_id: string; created_at: Date }>('select id, file_id, created_at from photo_imports where id = $1', [String(job.payload.importId)])).rows[0];
+    const imp = (await s.pool.query<{ id: string; file_id: string; created_at: Date; status: string }>('select id, file_id, created_at, status from photo_imports where id = $1', [String(job.payload.importId)])).rows[0];
     if (!imp) return 'Nothing to do.';
     const fail = async (why: string) => { await s.pool.query("update photo_imports set status = 'failed', error = $2, done_at = now() where id = $1", [imp.id, why]); return why; };
-    const f = (await s.pool.query<{ status: string; storage_key: string }>('select status, storage_key from files where id = $1', [imp.file_id])).rows[0];
+    const f = (await s.pool.query<{ status: string; storage_key: string }>('select status, storage_key from files where id = $1 and deleted_at is null', [imp.file_id])).rows[0];
+    if (!f && imp.status === 'done') return 'Nothing to do.';
     if (!f || f.status === 'infected') return fail(tx('The zip is gone, or the virus check found a problem in it.'));
     // The zip is read only once its virus check is done (the photos in it were checked with it).
     if (f.status !== 'clean') {
@@ -64,19 +68,38 @@ export class PhotoZipService implements OnModuleInit {
       await enqueue(this.hubs.hub.o.pool as never, 'people.photoZip', s.id, { importId: imp.id, retry: Date.now() }, new Date(Date.now() + 60_000));
       return 'Waiting for the virus check.';
     }
-    await s.pool.query("update photo_imports set status = 'running' where id = $1", [imp.id]);
     const r = await this.hubs.hub.resolve('storage', s.id, s.slug);
+    // The zip holds a whole school's photos: once read it goes, each photo is kept under its own student.
+    const drop = async () => { await r.adapter.storage!.remove(r.ctx, f.storage_key); await s.pool.query('update files set deleted_at = now() where id = $1', [imp.file_id]); };
+    // Read to the end by a run whose zip would not go.
+    if (imp.status === 'done') { await drop(); return 'The zip is removed.'; }
+    await s.pool.query("update photo_imports set status = 'running', error = null, done_at = null where id = $1", [imp.id]);
+    try { return await this.read(imp, s, r, f.storage_key, drop, fail); } catch (e) {
+      // The queue tries again; after the last try the page says so, and the zip does not stay behind.
+      if (job.attempts >= MAX_ATTEMPTS && (await s.pool.query("select 1 from photo_imports where id = $1 and status = 'running'", [imp.id])).rowCount) {
+        await fail(tx('Something went wrong while the zip was being read. Send it again.'));
+        await drop().catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
+  private async read(imp: { id: string; created_at: Date }, s: Found<HubService['schoolPool']>, r: Found<HubService['hub']['resolve']>, zipKey: string, drop: () => Promise<void>, fail: (why: string) => Promise<string>): Promise<string> {
+    const zip = await r.adapter.storage!.get(r.ctx, zipKey);
     let entries: ReturnType<typeof zipEntries>;
-    try { entries = zipEntries(await r.adapter.storage!.get(r.ctx, f.storage_key), { entry: 15 * MB }); } catch { return fail(tx('This is not a zip Tangent can read.')); }
+    try { entries = zipEntries(zip, { entry: 15 * MB }); } catch { await drop(); return fail(tx('This is not a zip Tangent can read.')); }
     // Photos and PDFs: folders, hidden files and the Mac's copies are left out. Each is inflated only when its turn comes.
     const photos = entries.filter((e) => e.size && !/(^|\/)(__MACOSX|\.)/.test(e.name) && /\.(jpe?g|png|webp|pdf)$/i.test(e.name));
     const students = new Map((await s.pool.query<{ id: string; admission_no: string }>("select id, admission_no from students where admission_no <> ''")).rows.map((x) => [norm(x.admission_no), x.id]));
     await s.pool.query('update photo_imports set total = $2 where id = $1', [imp.id, photos.length]);
+    // Each file's id comes from its place in the zip, so a run that starts again files nothing twice.
+    const idOf = (place: number) => `fil_${createHash('sha256').update(`${imp.id}/${place}`).digest('hex').slice(0, 20)}`;
+    const filed = new Set((await s.pool.query<{ id: string }>("select id from files where kind in ('student_photo', 'student_document') and created_at >= $1", [imp.created_at])).rows.map((x) => x.id));
     const unmatched: string[] = [];
     let matched = 0;
     let done = 0;
     const ids = new Map(students);
-    for (const entry of photos) {
+    for (const [place, entry] of photos.entries()) {
       const name = entry.name;
       const base = name.split('/').pop()!.replace(/\.[^.]+$/, '');
       let data: Buffer;
@@ -88,11 +111,13 @@ export class PhotoZipService implements OnModuleInit {
         const student = k ? ids.get(norm(words.slice(0, k).join(''))) : undefined;
         if (!student || data.subarray(0, 5).toString('latin1') !== '%PDF-' || data.length > 15 * MB) unmatched.push(!student ? base : `${base} (${data.length > 15 * MB ? tx('over 15 MB') : tx('not a PDF')})`);
         else {
-          const id = newId('fil');
+          const id = idOf(place);
           const label = words.slice(k).join(' ') || base;
-          await r.adapter.storage!.put(r.ctx, `schools/${s.slug}/student_document/${id}/${base.replace(/[^\w.-]+/g, '_').slice(-80)}.pdf`, data, 'application/pdf');
-          await s.pool.query("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ($1,'student_document',$2,$3,'application/pdf',$4,$5,'clean')",
-            [id, student, `${label}.pdf`, data.length, `schools/${s.slug}/student_document/${id}/${base.replace(/[^\w.-]+/g, '_').slice(-80)}.pdf`]);
+          if (!filed.has(id)) {
+            const key = `schools/${s.slug}/student_document/${id}/${base.replace(/[^\w.-]+/g, '_').slice(-80)}.pdf`;
+            await r.adapter.storage!.put(r.ctx, key, data, 'application/pdf');
+            await s.pool.query("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ($1,'student_document',$2,$3,'application/pdf',$4,$5,'clean')", [id, student, `${label}.pdf`, data.length, key]);
+          }
           matched++;
         }
         if (++done % 20 === 0) await s.pool.query('update photo_imports set done = $2, matched = $3 where id = $1', [imp.id, done, matched]);
@@ -102,18 +127,22 @@ export class PhotoZipService implements OnModuleInit {
       const mime = typeOf(data);
       if (!student || !mime || data.length > 5 * MB) unmatched.push(!student ? base : `${base} (${!mime ? tx('not a photo') : tx('over 5 MB')})`);
       else {
-        const id = newId('fil');
-        const key = `schools/${s.slug}/student_photo/${id}/${name.split('/').pop()!.replace(/[^\w.-]+/g, '_').slice(-80)}`;
-        await r.adapter.storage!.put(r.ctx, key, data, mime);
-        await s.pool.query("insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ($1,'student_photo',$2,$3,$4,$5,$6,'clean')", [id, student, name.split('/').pop(), mime, data.length, key]);
-        // The new photo replaces the old (kept deleted, as when the office approves a family's photo).
-        await s.pool.query("update files set deleted_at = now() where kind = 'student_photo' and owner_id = $1 and id <> $2 and deleted_at is null", [student, id]);
+        const id = idOf(place);
+        if (!filed.has(id)) {
+          const key = `schools/${s.slug}/student_photo/${id}/${name.split('/').pop()!.replace(/[^\w.-]+/g, '_').slice(-80)}`;
+          await r.adapter.storage!.put(r.ctx, key, data, mime);
+          // The new photo replaces the old (kept deleted, as when the office approves a family's photo), both in one step.
+          await s.pool.query(
+            `with old as (update files set deleted_at = now() where kind = 'student_photo' and owner_id = $2 and deleted_at is null)
+             insert into files (id, kind, owner_id, name, mime, bytes, storage_key, status) values ($1,'student_photo',$2,$3,$4,$5,$6,'clean')`, [id, student, name.split('/').pop(), mime, data.length, key]);
+        }
         students.delete(norm(base));
         matched++;
       }
       if (++done % 20 === 0) await s.pool.query('update photo_imports set done = $2, matched = $3 where id = $1', [imp.id, done, matched]);
     }
     await s.pool.query("update photo_imports set status = 'done', done = $2, matched = $3, unmatched = $4, done_at = now() where id = $1", [imp.id, done, matched, JSON.stringify(unmatched.slice(0, 500))]);
+    await drop();
     const pdfs = photos.filter((e) => /\.pdf$/i.test(e.name)).length;
     return `${matched} of ${photos.length} ${!pdfs ? 'photos' : pdfs === photos.length ? 'documents' : 'photos and documents'} matched.`;
   }

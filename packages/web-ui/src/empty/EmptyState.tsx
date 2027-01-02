@@ -8,28 +8,27 @@ export type EmptyScene = keyof typeof SCENES;
 // Inside the scene the kit's text colours are the page's ink (on the web --t1..--t3 are motion timings): set on .hue, never on
 // :host, where they replaced the host's own timings and its entrance never played.
 // The page's spectrum classes cannot reach into the shadow root, so the scene carries its own (else every block is the brand
-// colour). The boards' grey panels behind the words are dropped: the words sit on the card itself.
+// colour).
 // They read the page's own spectrum variables (hue.css), which the shadow root inherits: the scene follows a theme switch and
 // prints light like the rest of the page.
 const SPECTRUM = SPECTRUM_COLOURS.map((c) => `.sp-${c}{--c:var(--sp-${c}-c);--cs:var(--sp-${c}-cs);--ci:var(--sp-${c}-ci)}`).join('');
-// The scene card in the Nest look: a hairline and the old 28px corners; it rises and lifts from the host (empty.css). Every scene
-// is the one empty-page size (--es-min, empty.css), its composition in the middle, whatever its board drew.
+// The scene card in the Nest look: the old 28px corners, on the school's own soft colour. Every scene is the one empty-page size (--es-min, empty.css),
+// its composition in the middle, whatever its board drew.
 // A board's own min-height (380 to 460px) gives way to it; a split-panel scene (a side list beside the words) stretches to it.
-const CARD = '.es{border-radius:28px;box-shadow:inset 0 0 0 1px var(--line);min-height:var(--es-min)!important;display:flex;flex-direction:column;justify-content:center}.es>.lay[style*="padding:0"]{flex:1}.es>.lay[style*="padding:0"]>.sc:first-child{padding-top:36px!important}';
-// The picture says nothing in words: a name or a figure in it read as the school's own records. Each piece of text is drawn as a soft
-// bar as wide as the word, in the word's own colour, and a counting figure as a short one.
+const CARD = '.es{border-radius:28px;min-height:var(--es-min)!important;display:flex;flex-direction:column;justify-content:center}.es>.lay[style*="padding:0"]{flex:1}.es>.lay[style*="padding:0"]>.sc:first-child{padding-top:36px!important}';
+// The picture says nothing in words: a name or a figure in it read as the school's own records. Each piece of text is drawn as a bar
+// as wide as the word, in the school's colour: a grey one on white is what a page looks like while it loads.
 const BARS =
-  '.wd,.sc .ct{display:inline-block;vertical-align:middle;max-width:100%;height:min(.62em,20px);line-height:1;border-radius:1em;overflow:hidden;white-space:nowrap;background:currentColor;-webkit-text-fill-color:transparent;opacity:.16}.sc .ct{width:2ch}.sc .ct::after{content:none}.av .wd{display:none}.sc .kv{align-items:center}.sc .c{min-width:0}.sc .c>small{max-width:100%}.sc .per,.sc>.hd{min-width:0}.sc .bub{max-width:85%}';
-const HOST = SPECTRUM + CARD + BARS + '[style*="background:var(--s2)"]:not(.ring){background:none!important}' + ':host{display:block;--fade:var(--t1) var(--es)}.hue{--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2);background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
-  // On a phone the picture stacks over the words and shrinks to the card (the boards drew only the wide layout; a four-column picture
-  // ran out of the card's right edge on Flags, Billing, Requests and Certificates).
-  '.lay,.lay>*{min-width:0}@media (max-width:760px){.lay{grid-template-columns:minmax(0,1fr)!important;padding:28px 20px!important;gap:24px!important}.sc{max-width:100%;overflow:hidden}.sc [style*="repeat(4,"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sc [style*="repeat(6,"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}.sc .c b{overflow-wrap:anywhere}}' +
+  '.wd{display:inline-block;vertical-align:middle;max-width:100%;height:min(.62em,20px);line-height:1;border-radius:1em;overflow:hidden;white-space:nowrap;background:var(--line2);-webkit-text-fill-color:transparent}:is(b,.big,.huge) .wd{background:var(--mark)}:is(.tag,.stamp,.blk,.per,.solid,.me,.btn,.toast) .wd{background:currentColor;opacity:.75}:is(.av,.crest,.seat) .wd{display:none}.sc .kv{align-items:center}.sc .c{min-width:0}.sc .c>small{max-width:100%}.sc .per,.sc>.hd{min-width:0}.sc .bub{max-width:85%}';
+const HOST = SPECTRUM + CARD + BARS + ':host{display:block;--fade:var(--t1) var(--es)}.hue{--t1:var(--ink);--t2:var(--ink2);--t3:var(--ink3);--shadow:var(--sh2);background:none;font-family:var(--fb)}.nolink .lk,.noact .acts .btn{display:none!important}' +
+  // On a phone the picture stacks over the words.
+  '.lay,.lay>*{min-width:0}@media (max-width:760px){.lay{grid-template-columns:minmax(0,1fr)!important;padding:28px 20px!important;gap:24px!important}}' +
   // The close button sits on the words' own box (the popup when the scene floats one), never out on the far card corner.
-  '.float{position:relative}.x{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:34px;height:34px;border-radius:999px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--s2);color:var(--ink2);transition:background var(--fade),color var(--fade)}.x:hover{background:var(--line);color:var(--ink)}.x:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.float:has(.x) .ew{padding-inline-end:28px}';
+  '.float{position:relative}.x{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:34px;height:34px;border-radius:999px;border:0;display:grid;place-items:center;cursor:pointer;background:var(--pap);color:var(--ink2);transition:background var(--fade),color var(--fade)}.x:hover{color:var(--ink)}.x:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.float:has(.x) .ew{padding-inline-end:28px}';
 
 /**
  * A page with nothing in it yet (Tangent Hue, design/hue/EMPTY-STATES.md): the approved composition for that page, its words
- * and one main button, with the scene moving in a 10 s loop (still under reduced motion). Show it only when the data is truly
+ * and one main button, beside a still picture of what the page does. Show it only when the data is truly
  * empty: loading, errors and a filter with no match keep their own states. Without `onAction` (no permission) the button is
  * left out; `label` renames it where this product's next step differs from the board's.
  */
@@ -45,7 +44,7 @@ export function EmptyState({ scene, onAction, onLink, label, onClose }: { scene:
     const text = document.createTreeWalker(root.querySelector('.es')!, NodeFilter.SHOW_TEXT), drawn: Text[] = [];
     while (text.nextNode()) {
       const n = text.currentNode as Text;
-      if (n.data.trim() && !n.parentElement!.closest('.ew,.acts,.ct')) drawn.push(n);
+      if (n.data.trim() && !n.parentElement!.closest('.ew,.acts')) drawn.push(n);
     }
     for (const n of drawn) {
       const bar = document.createElement('span');

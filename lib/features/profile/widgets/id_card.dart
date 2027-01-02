@@ -8,6 +8,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 
 /// The school ID card on Profile: a deep tone of the person's colour under fine lines like a printed card's, the photo large,
@@ -56,6 +57,57 @@ class IdBadge extends StatefulWidget {
 
   @override
   State<IdBadge> createState() => _IdBadgeState();
+}
+
+/// The card while it loads, in the card's own shape: the school's line, the photo, and the name and facts beside it.
+class IdBadgeToCome extends StatelessWidget {
+  const IdBadgeToCome({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: AspectRatio(
+        aspectRatio: _size.aspectRatio,
+        child: FittedBox(
+          child: MediaQuery.withNoTextScaling(
+            child: SizedBox.fromSize(
+              size: _size,
+              child: SkeletonBlock([
+                const Row(children: [SkeletonBox(width: 26, height: 26), SizedBox(width: 8), SkeletonBox(width: 148), Spacer(), SkeletonBox(width: 44, height: 12)]),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SkeletonBox(width: 96, radius: AppRadius.md),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SkeletonText(AppText.h2(height: 1.1), .8),
+                            const SizedBox(height: 4),
+                            SkeletonText(AppText.s(height: 1.3), .6),
+                            const Spacer(),
+                            SkeletonText(AppText.tiny(), .4),
+                            const SizedBox(height: 2),
+                            SkeletonText(AppText.ts(), .55),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SkeletonText(AppText.capB(), .3),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _IdBadgeState extends State<IdBadge> with TickerProviderStateMixin {
@@ -211,7 +263,7 @@ class _IdBadgeState extends State<IdBadge> with TickerProviderStateMixin {
           children: [
             Expanded(
               child: Text(
-                front ? '${'profile.year'.tr} ${widget.year}' : 'profile.if_found'.tr,
+                !front ? 'profile.if_found'.tr : widget.year.isEmpty ? '' : '${'profile.year'.tr} ${widget.year}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.capB(color: on.withValues(alpha: .84)),

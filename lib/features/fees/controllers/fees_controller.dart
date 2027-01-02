@@ -18,6 +18,7 @@ import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/models/student.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 
 Map<String, Object?> receiptArgs(Receipt r, FeesController controller) => {
   'receipt': r,
@@ -69,6 +70,14 @@ class FeesController extends GetxController with Loadable {
     if (id == null) {
       await run(() async {}, isEmpty: () => true);
       return;
+    }
+    // Home has every child's fees already: the page opens with them.
+    final held = ifOpen<DashboardController>()?.snapshot?.children.firstWhereOrNull((c) => c.student.id == id);
+    if (held != null && student?.id != id && (held.fees?.installments ?? const []).isNotEmpty) {
+      student = held.student;
+      schoolClass = held.schoolClass;
+      account = held.fees;
+      known();
     }
     await run(() async {
       final directory = Get.find<DirectoryRepository>();

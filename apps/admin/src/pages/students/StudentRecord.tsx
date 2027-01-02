@@ -154,7 +154,7 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
   return (
     <Dialog title={t('admin.student_record.guardians_of', { name: s.name })} onClose={onClose} width={620} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.student_record.each_guardian_signs_in_to')}</p>
+        <p>{t('admin.student_record.each_guardian_signs_in_to')}</p>
         {list.map((g, i) => (
           <div key={g.key} className="card" style={{ padding: 16, display: 'grid', gap: 10 }}>
             <div className="two">
@@ -187,7 +187,7 @@ export function GuardiansDialog({ s, onClose, onDone }: { s: StudentDetail; onCl
           </div>
         ))}
         {list.length < 4 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setList([...list, { key: `new-${Date.now()}`, id: '', custom: {}, name: '', phone: '', email: '', relation: listOptions(rels).find((r) => r.key === 'parent')?.key ?? listOptions(rels)[0]?.key ?? '', canCollect: true, isPrimary: false, language: '', getsMessages: true, getsBills: false, channelsOff: [] }])}>{t('admin.student_record.add_a_guardian')}</button>}
-        {!list.some((g) => g.getsMessages) && <p className="help" style={{ margin: 0 }}>{t('admin.student_record.nobody_gets_messages')}</p>}
+        {!list.some((g) => g.getsMessages) && <p className="help">{t('admin.student_record.nobody_gets_messages')}</p>}
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button className="btn" onClick={onClose}>{t('admin.student_record.cancel')}</button>
@@ -270,7 +270,7 @@ export function AwayDialog({ s, onClose, onDone }: { s: StudentDetail; onClose: 
   return (
     <Dialog title={t('admin.student_record.record_leave_for', { name: s.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.student_record.the_roll_call_starts_with')}</p>
+        <p>{t('admin.student_record.the_roll_call_starts_with')}</p>
         <SelectField label={t('admin.student_record.how_long')} value={f.halfDay} onChange={(h) => put({ halfDay: h as typeof f.halfDay })}
           options={[{ value: '', label: t('admin.student_record.whole_days') }, { value: 'am', label: t('admin.student_record.a_morning') }, { value: 'pm', label: t('admin.student_record.an_afternoon') }]} />
         <div className="two">

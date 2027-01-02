@@ -1,6 +1,8 @@
 @Tags(['school'])
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -8,6 +10,9 @@ import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/app_exception.dart';
+import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/utils/status.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/data/datasources/remote_datasource.dart';
 import 'package:tangent/data/models/academics.dart';
@@ -130,6 +135,22 @@ void main() {
     await real(tester, () => Get.find<HomeworkRepository>().submit(homeworkId: set.id, studentId: child, fileName: '', answer: 'Read it; the summary is in my notebook.'));
     await real(tester, homework.load);
     expect(homework.items.firstWhere((item) => item.id == set.id).forStudent(child)?.status, HomeworkStatus.submitted);
+  });
+
+  // Their day done, Home opened with the outline of a lesson's card, and everything under it jumped up when none came.
+  testWidgets('a teacher’s Home knows from the last time when their lessons of each day end', (tester) async {
+    await tester.pumpWidget(testApp(home: const SizedBox.shrink()));
+    await real(tester, () => signIn(UserRole.teacher));
+    addTearDown(() => Clock.source = DateTime.now);
+    final c = TeacherHomeController();
+    expect(c.lastLessonEnds, isNull, reason: 'a phone that never read them');
+    await real(tester, c.load);
+    final mine = [for (final t in c.taught) for (final d in t.timetable) for (final p in d.periods) if (p.teacherId == c.teacher!.id) (d.day, minutesOf(p.end))];
+    for (var day = DateTime(2027, 1, 4); day.day < 11; day = DateTime(2027, 1, day.day + 1)) {
+      Clock.source = () => day;
+      final ends = [for (final (key, end) in mine) if (key == weekdayKey(day)) end];
+      expect(TeacherHomeController().lastLessonEnds, ends.isEmpty ? 0 : ends.reduce(math.max), reason: '$day');
+    }
   });
 
   testWidgets('a teacher sets homework for the subjects the school lets them, their own first', (tester) async {

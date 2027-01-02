@@ -57,6 +57,10 @@ describe('the school changes its own settings', () => {
     const v = await view();
     expect(v.json.values['library.finePerDay']).toBe(2);
     expect(v.json.locks.map((l: any) => l.key)).toContain('library.finePerDay');
+    // Why it cannot change is said in the reader's language, like every other answer.
+    const said = async (lang: string) => (await h.call('PATCH', '/v1/settings', { token: principal, body: { expectedVersion: v.json.version, changes: { 'library.finePerDay': 5 } }, headers: { 'accept-language': lang } })).json.message;
+    expect(await said('en')).toContain('Tangent has fixed this setting for your school.');
+    expect(await said('hi')).toContain('यह सेटिंग Tangent ने आपके स्कूल के लिए तय कर दी है।');
     expect((await change({ 'library.finePerDay': 5 })).status).toBe(400);
     await h.entitle({ locks: [], overrides: {} });
   });
@@ -126,6 +130,20 @@ describe('the school changes its own settings', () => {
       await h.registry.query("update schools set country = 'IN' where slug = $1", [h.slug]);
       await h.entitle({});
     }
+  });
+});
+
+describe('the school’s own numbers', () => {
+  it('keeps the office phone, and a phone field of its own, in full however it was typed', async () => {
+    const fields = (await view()).json.values['fields.custom'] ?? {};
+    const own = { ...fields, school: [...(fields.school ?? []), { key: 'hotline', label: 'Hotline', kind: 'phone' }] };
+    expect((await change({ 'fields.custom': own, 'school.phone': '98450 04100' })).status).toBe(200);
+    const r = await change({ 'school.numbers': { hotline: '098450 04101' } });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const now = (await view()).json.values;
+    expect([now['school.phone'], now['school.numbers'].hotline]).toEqual(['+919845004100', '+919845004101']);
+    // Its fields were set before this change: a number that cannot be one is still refused.
+    expect((await change({ 'school.numbers': { hotline: '12' } })).status).toBe(400);
   });
 });
 

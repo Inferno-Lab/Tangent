@@ -13,7 +13,7 @@ const write = (file, text) => { if (!CHECK) fs.writeFileSync(file, text); else i
 const FONTS = 'https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&amp;family=Poppins:wght@400;500;600;700;800&amp;family=Baloo+Bhai+2:wght@400..800&amp;display=swap';
 
 // name, page, x, y, w, h, title, { dark: [name, x, y, title], live }
-const W = 1440, G = 1520, P = 470, EW = 2190, EG = 2270;
+const W = 1440, G = 1520, P = 470;
 export const BOARDS = [
   ['Main', 'system', 0, 0, W, 960, 'Tangent Hue · the idea', { live: 1 }],
   ['Colour', 'system', G, 0, W, 960, 'Colour · one seed, every token'],
@@ -85,10 +85,6 @@ export const BOARDS = [
   ['RvRepFees', 'review', G, 5700, W, 960, 'Reports · Fees'],
   ['RvRepLearning', 'review', 2 * G, 5700, W, 960, 'Reports · Learning'],
   ['RvRepPeople', 'review', 3 * G, 5700, W, 960, 'Reports · People'],
-  ['EmptyApp1', 'empty-app', 0, 0, EW, 964, 'Parent · every day', { dark: ['EmptyApp1Dark', 4 * EG, 0, 'Parent · every day, dark'] }],
-  ['EmptyApp2', 'empty-app', EG, 0, EW, 964, 'Parent · school life'],
-  ['EmptyApp3', 'empty-app', 2 * EG, 0, EW, 964, 'Parent · bus, books, leave, alerts, search'],
-  ['EmptyApp4', 'empty-app', 3 * EG, 0, EW, 964, 'Teacher'],
 ];
 const NOTES = {
   t_found: [0, -260, 'Foundations', 4480, 'system'], t_parts: [0, 1040, 'Parts', 4480, 'system'],
@@ -102,16 +98,9 @@ const NOTES = {
   t_rv2: [0, 1740, 'Console: database changes and every integrations tab', 7520, 'review'],
   t_rv4: [0, 5440, 'Admin: reports', 7520, 'review'],
   t_rv3: [0, 3640, 'Console: webhooks, test inbox, cells, health and billing', 7520, 'review'],
-  t_ep: [0, -260, 'Empty states · parent and teacher app', 11000, 'empty-app'],
 };
 
-// empty states: [[es:icon|Page|where]] label ... [[/es]]; [[t:classes|heading|text|button|link?]] words; phone: [[ph:title|p or t|tab|back]] header extras [[sheet]] content [[/ph]]
-const TABS = {
-  p: [['@home', 'Home'], ['@notices', 'Notices'], ['@fees', 'Fees'], ['@messages', 'Chat'], ['@profile', 'Profile']],
-  t: [['@home', 'Home'], ['@classes', 'Classes'], ['@homework', 'Homework'], ['@messages', 'Chat'], ['@profile', 'Profile']],
-};
-const WHO = { p: '<span class="chip ond"><span class="av sm sp sp-rose">MT</span>Maya[[ib:caret-down]]</span>', t: '<span class="chip ond"><span class="av sm sp sp-blue">EO</span>Ms Ortiz[[ib:caret-down]]</span>' };
-let tabs = '';
+// empty states: [[es:icon|Page|where]] label ... [[/es]]; [[t:classes|heading|text|button|link?]] words
 // the Icons board lists the map itself, so the board and the code can never disagree
 const iconCells = (o, k) => Object.entries(o).map(([m, n]) => `<div class="icc">${k === 'b' ? `[[ib:@${m}]]` : `[[i:@${m}]][[if:@${m}]]`}<b>${m}</b><small>${n}</small></div>`).join('');
 const macros = (s) => s
@@ -119,13 +108,7 @@ const macros = (s) => s
   // [[es:@icon|…]] names a scene after its icon; [[es:@icon.key|…]] gives a tab its own scene under that icon
   .replace(/\[\[es:(@?[\w-]+)(?:\.\w+)?\|([^|\]]+)\|([^\]]+)\]\]/g, (_, ic, page, where) => `<div class="es-item"><div class="es-where">[[ib:${ic}]]<b>${page}</b><span>${where}</span></div>`)
   .replace(/\[\[\/es\]\]/g, '</div>')
-  .replace(/\[\[t:([\w ]*)\|([^|\]]+)\|([^|\]]+)\|([^|\]]+)(?:\|([^\]]+))?\]\]/g, (_, cls, h, p, b, l) => `<div class="ew ${cls}"><h2>${h}</h2><p>${p}</p><div class="acts"><button class="btn pri lg">${b}</button>${l ? `<a class="lk" href="#">${l}</a>` : ''}</div></div>`)
-  .replace(/\[\[ph:([^|\]]+)\|([pt])\|(-?\d)\|([01])\]\]|\[\[sheet\]\]|\[\[\/ph\]\]/g, (m, title, role, tab, back) => {
-    if (m === '[[sheet]]') return '</header><div class="sheet rise"><div class="pb" style="padding:18px 18px 20px;gap:16px">';
-    if (m === '[[/ph]]') return `</div></div><nav class="tabs">${tabs}</nav></div>`;
-    tabs = TABS[role].map(([ic, n], i) => `<a${i === +tab ? ' class="on"' : ''}>[[i${i === +tab ? 'f' : ''}:${ic}]]${n}</a>`).join('');
-    return `<div class="hue s-emerald phone"><div class="stat"><span>9:41</span><span class="rw" style="gap:6px">[[if:cell-signal-full]][[if:wifi-high]][[if:battery-full]]</span></div><header class="phead" style="padding-bottom:44px"><div class="ptop">${back === '1' ? '<button class="pib ond" aria-label="Back">[[ib:caret-left]]</button>' : ''}<h1>${title}</h1><span class="sp"></span>${WHO[role]}</div>`;
-  });
+  .replace(/\[\[t:([\w ]*)\|([^|\]]+)\|([^|\]]+)\|([^|\]]+)(?:\|([^\]]+))?\]\]/g, (_, cls, h, p, b, l) => `<div class="ew ${cls}"><h2>${h}</h2><p>${p}</p><div class="acts"><button class="btn pri lg">${b}</button>${l ? `<a class="lk" href="#">${l}</a>` : ''}</div></div>`);
 
 // @fees means "the icon for fees" in icon-map.mjs; data-k (r, f, b) lets qa.mjs check the weight rules
 const named = (n) => { if (n[0] !== '@') return n; const v = PAGES[n.slice(1)] ?? UI[n.slice(1)] ?? GLYPHS[n.slice(1)]; if (!v) throw new Error(`no icon meaning "${n}"`); return v; };
@@ -184,7 +167,7 @@ for (const [name, page, x, y, w, h0, title, o = {}] of BOARDS) {
 files['hue.css'] = tokensCss() + fs.readFileSync(`${HERE}base.css`, 'utf8') + fs.readFileSync(`${HERE}base2.css`, 'utf8') + fs.readFileSync(`${HERE}empty.css`, 'utf8') + fs.readFileSync(`${HERE}redesign.css`, 'utf8');
 files['canvas.json'] = JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: '2026-11-09T19:30:00Z' }, title: 'Tangent design system', launch: { view: 'canvas', page: 'system' },
-  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'empty-app', name: 'Empty states · app' }, { id: 'redesign', name: 'Redesigns · December 2026' }, { id: 'review', name: 'For review · More, console, reports' }],
+  pages: [{ id: 'system', name: 'The system' }, { id: 'admin', name: 'School admin' }, { id: 'console', name: 'Tangent console' }, { id: 'app', name: 'Parent and teacher app' }, { id: 'empty-admin', name: 'Empty states · admin' }, { id: 'empty-console', name: 'Empty states · console' }, { id: 'redesign', name: 'Redesigns · December 2026' }, { id: 'review', name: 'For review · More, console, reports' }],
   boards: cv.boards, order: cv.order,
   notes: Object.fromEntries(Object.entries(NOTES).map(([k, [x, y, text, maxW, page]]) => [k, { x, y, text, kind: 'title1', maxW, page }])),
   designSystems: [],
@@ -255,7 +238,7 @@ const AFTER = {
 };
 const parts = ['base.css', 'base2.css', 'redesign.css'].map((n) => fs.readFileSync(`${HERE}${n}`, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/([^{}]+)\{([^{}]*)\}/g, (all, sel, body) => {
-    const s = sel.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const s = sel.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean).map((x) => {
       if (!x.startsWith('.hue')) return null;
       if (x === '.hue') return null;
       // the canvas wears the product's dark neutrals through .nestd; the product has them already

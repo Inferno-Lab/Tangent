@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CAPABILITIES, CAPABILITY_LABELS, DELIVERY_STATUSES, INTEGRATION_PROVIDERS, providerDef, type Capability, type ConnectionRow, type DeliveryRow, type HookEventRow, type IntegrationsView, type RouteRow, type SchoolRow, type TemplateRow } from '@tangent/contracts';
-import { Field, Select, Icon, type IconName, EmptyState, EmptyNote, t as tr, busyFor, Skeleton } from '@tangent/web-ui';
+import { Field, Select, Icon, type IconName, EmptyState, EmptyNote, t as tr, busyFor, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { ago, count } from '../../app/format';
 import { CAP_ICON, CopyButton, MESSAGE_KEYS, STATE_TAG, capOf, type Say } from './IntegrationsDialogs';
@@ -231,7 +231,7 @@ export function Activity({ schools, write, say }: { schools: SchoolRow[]; write:
         <div className="kpis">
           {TODAY.map((p) => (
             <div key={p.key} className="kpi"><span className="lbl"><span className="dot" style={css({ '--c': p.c })}></span> {tr(`console.integrations_hb.fate_${p.key}`)}</span>
-              <b className={`num ${p.key === 'failed' && sum(p.of) > 0 ? 'down' : ''}`}>{count(sum(p.of))}</b><small>{p.key === 'failed' && q.data?.failedMost ? tr('console.integrations_hb.failed_through', { n: count(q.data.failedMost.n), name: q.data.failedMost.name }) : tr(`console.integrations_hb.fate_${p.key}_note`)}</small></div>
+              <b className={`num ${p.key === 'failed' && sum(p.of) > 0 ? 'down' : ''}`}>{q.data ? count(sum(p.of)) : '–'}</b><small>{p.key === 'failed' && q.data?.failedMost ? tr('console.integrations_hb.failed_through', { n: count(q.data.failedMost.n), name: q.data.failedMost.name }) : tr(`console.integrations_hb.fate_${p.key}_note`)}</small></div>
           ))}
         </div>
       </section>
@@ -242,12 +242,12 @@ export function Activity({ schools, write, say }: { schools: SchoolRow[]; write:
         <Select style={{ width: 180 }} aria-label={tr('console.integrations_page.channel')} value={channel} onChange={setChannel} options={[{ value: '', label: tr('console.integrations_page.every_channel') }, ...(['sms', 'whatsapp', 'email', 'push'] as const).map((k) => ({ value: k, label: CAPABILITY_LABELS[k] }))]} />
         <Select style={{ width: 150 }} aria-label={tr('console.integrations_page.status')} value={status} onChange={setStatus} options={[{ value: '', label: tr('console.integrations_page.any_status') }, ...DELIVERY_STATUSES.map((s) => ({ value: s, label: tr(`console.integrations_hb.fate_${FATE[s].key}`) }))]} />
         <span className="sp"></span>
-        <span className="note">{tr('console.integrations_page.n_shown', { n: rows.length })}</span>
+        {q.data && <span className="note">{tr('console.integrations_page.n_shown', { n: rows.length })}</span>}
       </div>
 
       <section className="card flush">
-        {q.isError ? <div style={{ padding: 24 }}><EmptyNote icon="alert" title={tr('console.integrations_hb.could_not_load')} body={(q.error as Error).message} /></div>
-          : !rows.length ? <div style={{ padding: 24 }}>{q.isLoading ? <Skeleton kind="rows" rows={3} /> : filtered ? <EmptyNote icon="search" title={tr('console.integrations_page.no_messages_match')} body={tr('console.integrations_page.try_another_school_channel_or')} /> : <EmptyState scene="activity" onAction={() => app.go('/integrations/inbox')} />}</div> : (
+        {!q.data ? <NotYet q={q} />
+          : !rows.length ? <div style={{ padding: 24 }}>{filtered ? <EmptyNote icon="search" title={tr('console.integrations_page.no_messages_match')} body={tr('console.integrations_page.try_another_school_channel_or')} /> : <EmptyState scene="activity" onAction={() => app.go('/integrations/inbox')} />}</div> : (
             <div className="tscroll"><div style={css({ '--cols': '110px 140px minmax(0,1.15fr) minmax(0,1.8fr) 130px 90px', minWidth: 900 })} className={shown.length > 25 ? 'lscroll' : undefined}>
               <div className="trow h"><span>{tr('console.integrations_hb.what_became_of_it')}</span><span>{tr('console.integrations_page.school')}</span><span>{tr('console.integrations_page.to')}</span><span>{tr('console.integrations_page.message')}</span><span>{tr('console.integrations_page.through')}</span><span></span></div>
               {shown.map((m, i) => (
@@ -318,7 +318,7 @@ export function Webhooks({ v, say }: { v: IntegrationsView; say: Say }) {
         </section>
         <section className="card flush">
           <div className="ch" style={{ padding: '20px 24px 8px' }}><h2>{tr('console.integrations_hb.its_last_calls')}</h2><small>{tr('console.integrations_hb.newest_first')}</small></div>
-          {events.isLoading ? <div style={{ padding: '0 24px 24px' }}><Skeleton kind="rows" rows={3} /></div>
+          {!events.data ? <NotYet q={events} rows={3} />
             : !calls.length ? <div style={{ padding: '0 24px 24px' }}><EmptyNote icon="link" title={tr('console.integrations_page.nothing_received_yet')} body={tr('console.integrations_page.calls_the_provider_makes_to')} /></div> : (
               <div style={css({ '--cols': '110px minmax(0,1fr) 110px' })}>
                 {calls.map((e, i) => (
@@ -373,7 +373,7 @@ export function TestInbox({ schools, write, onAllow }: { schools: SchoolRow[]; w
         <span className="note"><span className="dot" style={css({ '--c': 'var(--ok)' })}></span> {tr('console.integrations_hb.new_ones_appear')}</span>
       </div>
 
-      {msgs.isLoading ? <section className="card"><Skeleton kind="rows" rows={4} /></section>
+      {!msgs.data ? <section className="card"><NotYet q={msgs} rows={4} /></section>
         : !rows.length ? (school || channel || words ? <section className="card"><EmptyNote icon="inbox" title={tr('console.integrations_page.nothing_for_this_school_yet')} body={tr('console.integrations_page.its_sign_in_codes_receipts')} /></section>
           : <div><EmptyState scene="inbox" onAction={() => app.go('/integrations')} /></div>) : (
           <div className="split" data-even style={css({ '--sc': '440px minmax(0,1fr)' })}>

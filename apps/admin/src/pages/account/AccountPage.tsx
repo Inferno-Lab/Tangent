@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { uploadFile } from '@tangent/api-client';
 import { fmtDate, tx } from '@tangent/contracts';
-import { EmptyNote, Field, FilePick, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError } from '@tangent/web-ui';
+import { EmptyNote, Field, FilePick, LanguageField, Segmented, confirmFirst, useShake, useTheme, useToast, t, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useGivesSecrets } from '../../app/GiveSignIns';
 import { Avatar, problem, useSchoolConfig } from '../../app/kit';
@@ -76,8 +76,7 @@ export function AccountPage() {
         </Card>
         <Card span="s12" title={t('admin.account_page.where_you_are_signed_in')}
           chip={others > 0 ? <button className="btn sm" disabled={everywhere.isPending} onClick={() => confirmFirst({ title: t('admin.account_page.sign_out_everywhere_q'), body: t('admin.account_page.every_device_signs_in_again'), yes: t('admin.account_page.sign_out_on_every_device') }, () => everywhere.mutate())}>{t('admin.account_page.sign_out_on_every_device')}</button> : undefined}>
-          {sessions.isError && <div className="emsg" role="alert">{(sessions.error as Error).message}</div>}
-          {sessions.data?.length === 0 && <EmptyNote icon="phone" title={t('admin.account_page.no_devices')} body={t('admin.account_page.devices_appear_here')} />}
+          {!sessions.data ? <NotYet q={sessions} rows={3} /> : !sessions.data.length && <EmptyNote icon="phone" title={t('admin.account_page.no_devices')} body={t('admin.account_page.devices_appear_here')} />}
           {(sessions.data ?? []).map((s) => (
             <div key={s.id} className="kv" style={{ alignItems: 'center' }}>
               <span style={{ minWidth: 0 }}>

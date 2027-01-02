@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { amountText, currencySymbol, fmtMoney, readAmount, schoolToday, taxYearOf, taxYearSpan, type ConcessionRow, type FeeCredit, type InvoiceRow } from '@tangent/contracts';
-import { EmptyNote, FormError, NumberField, SelectField, Skeleton, t } from '@tangent/web-ui';
+import { EmptyNote, FormError, NumberField, SelectField, t, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, dateLabel, openPdf, problem } from '../../app/kit';
 import { useShellChrome } from '../../app/Layout';
@@ -21,7 +21,7 @@ export function StudentFees({ id, say }: { id: string; say: (m: string, tone?: '
   return (
     <div style={{ marginTop: 16 }}>
       <h3>{t('admin.student_fees.fees')}</h3>
-      {q.isLoading ? <Skeleton kind="rows" rows={3} /> : !q.data?.length ? <EmptyNote icon="fees" title={t('admin.student_fees.no_bills')} body={t('admin.student_fees.no_bills_body')} /> : (
+      {!q.data ? <NotYet q={q} rows={3} /> : !q.data.length ? <EmptyNote icon="fees" title={t('admin.student_fees.no_bills')} body={t('admin.student_fees.no_bills_body')} /> : (
         <div className="lscroll" style={{ maxHeight: 280 }}>
           {q.data.map((i) => (
             <div className="kv" key={i.id}>

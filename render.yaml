@@ -33,9 +33,10 @@ services:
       - key: BOOTSTRAP_PASSWORD
         generateValue: true
       # The console's second step is an authenticator app: you add one at your first sign-in (a fixed DEMO_CODE works only on a
-      # developer's machine). One proxy sits in front of the service, so the client is the address it saw.
+      # developer's machine). Two proxies sit in front of the service, Cloudflare and then Render's own, so the client is the address
+      # the first of them saw. With 1, every sign-in and request limit counted Cloudflare's addresses, shared between visitors.
       - key: TRUST_PROXY
-        value: "1"
+        value: "2"
       # Marks the service as the test track: the free test hosting target is allowed.
       - key: ALLOW_DEMO
         value: "true"

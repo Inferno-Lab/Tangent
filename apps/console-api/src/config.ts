@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Pat
 import { activeFeatures, activeModules, catalogueName, changeEntitlement, featureOn, moduleByKey, resolveConfig, validateSettingsChanges } from '@tangent/config-engine';
 import {
   AppSignIn, ConfigPatch, DEFAULT_APP_SIGN_IN, easyPin, PERMISSIONS, PackApply, RoleDefSave, SETTINGS_META, SchoolSettingsSchema, SettingLockPut, packSettings, packVersion, type PackGiven, type PackPart, type SchoolType,
-  type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig, type SignInGiven } from '@tangent/contracts';
+  type ActionRow, type ChangeRequestRow, type ConfigTemplateRow, type ConfigVersionRow, type CustomFieldsSetting, type EffectiveConfig, type EntitlementDoc, type RoleDef, type SchoolConfig, type SignInGiven } from '@tangent/contracts';
 import { ListInUse, movedOn, RoleError, StaleSettings, deleteRole, newId, readSettings, recordSettingsVersion, saveRole, writeSettings, type pg } from '@tangent/db';
 import { ApiError, ZodPipe, notFound } from '@tangent/nest-kit';
 import { hashPassword, randomCode, readablePassword } from '@tangent/security';
@@ -198,16 +198,23 @@ export class ConfigService implements OnModuleInit {
     });
   }
 
+  /** The values as they are kept, checked by the school's country and the fields of its own it has now. */
+  private async checked(schoolId: string, sets: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const country = (await this.db.pool.query<{ country: string }>('select country from schools where id = $1', [schoolId])).rows[0]?.country ?? '';
+    const own = (await this.school(schoolId, (p) => this.values(p))).values['fields.custom'] as CustomFieldsSetting | undefined;
+    const r = validateSettingsChanges(sets, [], country, own);
+    if (!r.ok) throw new ApiError('validation', r.problems[0]!.message, { fields: Object.fromEntries(r.problems.map((p) => [p.key, p.message])) });
+    return r.values;
+  }
+
   /** Applies a change in one transaction, refuses a stale version, and records it as a version that can be rolled back. */
   async apply(schoolId: string, by: string, patch: { expectedVersion?: number; changes: Record<string, unknown>; note?: string }): Promise<SchoolConfig> {
     const sets = Object.fromEntries(Object.entries(patch.changes).filter(([, v]) => v !== null));
     const resets = Object.keys(patch.changes).filter((k) => patch.changes[k] === null);
-    const country = (await this.db.pool.query<{ country: string }>('select country from schools where id = $1', [schoolId])).rows[0]?.country ?? '';
-    const checked = validateSettingsChanges(sets, [], country);
-    if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: Object.fromEntries(checked.problems.map((p) => [p.key, p.message])) });
+    const values = await this.checked(schoolId, sets);
     const unknown = resets.find((k) => !(k in SETTINGS_META));
     if (unknown) throw new ApiError('validation', 'That setting does not exist.', { fields: { [unknown]: 'That setting does not exist.' } });
-    const after = await this.school(schoolId, (p) => writeSettings(p, { changes: { ...checked.values, ...Object.fromEntries(resets.map((k) => [k, null])) }, expectedVersion: patch.expectedVersion, note: patch.note, actorId: null, actorName: `Tangent · ${by}` }))
+    const after = await this.school(schoolId, (p) => writeSettings(p, { changes: { ...values, ...Object.fromEntries(resets.map((k) => [k, null])) }, expectedVersion: patch.expectedVersion, note: patch.note, actorId: null, actorName: `Tangent · ${by}` }))
       .catch((e) => {
         if (e instanceof ListInUse) {
           const m = `${e.names.join(', ')} is still used by ${e.count} ${e.count === 1 ? 'record' : 'records'}. Keep it, or change those records first.`;
@@ -235,10 +242,9 @@ export class ConfigService implements OnModuleInit {
     delete overrides[body.key];
     delete notes[body.key];
     if (body.locked) {
-      const checked = validateSettingsChanges({ [body.key]: body.value }, []);
-      if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: { [body.key]: checked.problems[0]!.message } });
+      const values = await this.checked(schoolId, { [body.key]: body.value });
       locks.push(body.key);
-      overrides[body.key] = checked.values[body.key];
+      overrides[body.key] = values[body.key];
       if (body.note) notes[body.key] = body.note;
     }
     const { plan: _plan, ...doc } = { ...ent, locks, overrides, lockNotes: notes, version: ent.version + 1 };

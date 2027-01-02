@@ -11,6 +11,7 @@ import 'package:tangent/data/models/campus.dart';
 import 'package:tangent/data/repositories/campus_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
 
 /// The event's start as hours and minutes, or null when it has none of its own: no time, or midnight (a holiday, all day).
 ({int h, int m})? _start(SchoolEvent e) {
@@ -73,6 +74,9 @@ class EventsController extends GetxController with Loadable {
     final today = DateUtils.dateOnly(Clock.now());
     return e.needsRsvp && !today.isAfter(e.date) && (e.rsvpBy == null || !today.isAfter(e.rsvpBy!));
   }
+
+  /// As far as Home knows: an event waits for the family's reply, which makes its card taller.
+  bool get mayReply => ifOpen<DashboardController>()?.snapshot?.asksReply ?? false;
 
   int going(SchoolEvent e) {
     final others = e.rsvps.where((r) => r.userId != _me && r.status == RsvpStatus.going).length;

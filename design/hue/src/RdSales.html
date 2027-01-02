@@ -2,56 +2,56 @@
   <div class="sidew"><dc-import name="Sidebar" app="console" active="Sales" theme="dark" seed="cobalt" web="1" hint-size="248px,940px"></dc-import></div>
   <main class="main">
     <header class="top">
-      <div><h1>Sales</h1><p>Schools on their way in, and contracts coming up for renewal</p></div>
+      <div><h1>Sales</h1><p>12 open deals, worth $183,400 a year</p></div>
       <span class="sp"></span>
+      <button class="btn">Lost · 5</button>
       <button class="btn pri">[[ib:plus]]Add a deal</button>
     </header>
-    <nav class="seg" aria-label="Sales"><span class="on">Deals <em>14</em></span><span>Renewals <em>3</em></span></nav>
+    <nav class="seg" aria-label="Sales"><span class="on">Deals <em>12</em></span><span>Renewals</span></nav>
 
-    <section class="card deep" style="padding:24px 28px;gap:20px">
-      <div class="kpis">
-        <div class="kpi"><span class="lbl">Open deals</span><b class="num">14</b><small>9,860 students between them</small></div>
-        <div class="kpi"><span class="lbl">Worth a year</span><b class="num">$214,600</b><small>at the plans they are on</small></div>
-        <div class="kpi"><span class="lbl">Agreed, not set up</span><b class="num">2</b><small>$31,200 a year waiting</small></div>
-        <div class="kpi"><span class="lbl">Next steps today or late</span><b class="num down">3</b><small>the first: call Westbrook</small></div>
-      </div>
-    </section>
+    <div class="fend"><span class="inp ph" style="width:340px">[[i:magnifying-glass]]Find a school or a contact</span><span class="inp sel" style="width:180px">Every country[[ib:caret-down]]</span><span class="inp sel" style="width:150px">Every plan[[ib:caret-down]]</span><button class="btn" style="font:700 13px var(--ft);padding-inline:16px">Due now <b class="num down">3</b></button></div>
 
-    <div class="fend"><span class="inp ph" style="width:300px">[[i:magnifying-glass]]Find a school or a contact</span><span class="inp sel" style="width:170px">Every country[[ib:caret-down]]</span><span class="inp sel" style="width:150px">Any plan[[ib:caret-down]]</span><span class="sp"></span><span class="note">Lost this year: <b class="num" style="color:var(--t1)">5</b> · <a href="#" style="color:var(--brand-ink);font-weight:700">See why</a></span></div>
-
-    <div class="board" style="--cn:4;--kh:560px">
+    <div class="board worth" style="--cn:4">
       <section class="kcol">
-        <div class="kh"><div class="rw"><b>First contact</b><span class="sp"></span><span class="tag xs num">5</span></div><small class="num">$58,400 a year</small></div>
+        <div class="kh"><h2>First contact</h2><b class="num">5</b><p class="num">$58,400<small>a year</small></p></div>
         <div class="kb">
-          <div class="kc"><span class="av sm sp sp-teal">BA</span><span class="grow"><b>Bayside Academy</b><small>1,240 students · Kenya</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs bad">Call · yesterday</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-indigo">PH</span><span class="grow"><b>Pinehurst High</b><small>860 students · India</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs">Email · 9 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-amber">GV</span><span class="grow"><b>Green Valley School</b><small>2,100 students · India</small><span class="tags"><span class="tag xs">Not known yet</span><span class="tag xs">Visit · 12 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-rose">SM</span><span class="grow"><b>St Mark's College</b><small>1,480 students · UAE</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs">Demo booked · 15 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-green">CW</span><span class="grow"><b>Cedarwood Primary</b><small>420 students · Kenya</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs">No next step</span></span></span></div>
+          <ul>
+            <li class="kc"><span class="kco"><span><span><b>Bayside Academy</b><span class="kr"><small>1,240 students</small><small class="num">$20,100</small></span></span><span class="kr"><small class="do">Call the principal</small><small class="num down">Yesterday</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Pinehurst High</b><span class="kr"><small>860 students</small><small class="num">$10,300</small></span></span><span class="kr"><small class="do">Send the brochure</small><small class="num">9 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Green Valley School</b><span class="kr"><small>2,100 students</small></span></span><span class="kr"><small class="do">Visit the campus</small><small class="num">12 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>St Mark's College</b><span class="kr"><small>1,480 students</small><small class="num">$23,900</small></span></span><span class="kr"><small class="do">Book a demo</small><small class="num">15 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Cedarwood Primary</b><span class="kr"><small>420 students</small><small class="num">$4,100</small></span></span><span class="kr"><small>No next step</small></span></span></span></li>
+          </ul>
         </div>
       </section>
       <section class="kcol">
-        <div class="kh"><div class="rw"><b>Demo</b><span class="sp"></span><span class="tag xs num">4</span></div><small class="num">$71,900 a year</small></div>
+        <div class="kh"><h2>Demo</h2><b class="num">4</b><p class="num">$71,900<small>a year</small></p></div>
         <div class="kb">
-          <div class="kc on"><span class="av sm sp sp-blue">WC</span><span class="grow"><b>Westbrook College</b><small>1,760 students · India</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs bad">Call · today</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-violet">EH</span><span class="grow"><b>Elmhurst School</b><small>990 students · India</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs">Second demo · 10 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-cyan">LS</span><span class="grow"><b>Lighthouse School</b><small>1,320 students · UAE</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs">Send prices · 8 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-orange">AG</span><span class="grow"><b>Ashgrove Academy</b><small>700 students · Kenya</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs">Follow up · 18 Dec</span></span></span></div>
+          <ul>
+            <li class="kc"><span class="kco"><span><span><b>Westbrook College</b><span class="kr"><small>1,760 students</small><small class="num">$28,500</small></span></span><span class="kr"><small class="do">Call after the demo</small><small class="num due">Today</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Lighthouse School</b><span class="kr"><small>1,320 students</small><small class="num">$21,400</small></span></span><span class="kr"><small class="do">Send prices</small><small class="num">8 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Elmhurst School</b><span class="kr"><small>990 students</small><small class="num">$13,900</small></span></span><span class="kr"><small class="do">Second demo with the teachers</small><small class="num">10 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Ashgrove Academy</b><span class="kr"><small>700 students</small><small class="num">$8,100</small></span></span><span class="kr"><small class="do">Follow up</small><small class="num">18 Dec</small></span></span></span></li>
+          </ul>
         </div>
       </section>
       <section class="kcol">
-        <div class="kh"><div class="rw"><b>Proposal</b><span class="sp"></span><span class="tag xs num">3</span></div><small class="num">$53,100 a year</small></div>
+        <div class="kh"><h2>Proposal</h2><b class="num">3</b><p class="num">$53,100<small>a year</small></p></div>
         <div class="kb">
-          <div class="kc"><span class="av sm sp sp-lime">OR</span><span class="grow"><b>Oak Ridge International</b><small>2,300 students · UAE</small><span class="tags"><span class="tag xs">Large</span><span class="tag xs">10% off</span><span class="tag xs bad">Reply · 2 days late</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-pink">RH</span><span class="grow"><b>Rosehill School</b><small>640 students · India</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs">Board meets · 14 Dec</span></span></span></div>
-          <div class="kc"><span class="av sm sp sp-teal">SV</span><span class="grow"><b>Silver Oak School</b><small>880 students · India</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs">Call · 11 Dec</span></span></span></div>
+          <ul>
+            <li class="kc"><span class="kco"><span><span><b>Oak Ridge International</b><span class="kr"><small>2,300 students</small><small class="num">$33,700</small></span></span><span class="kr"><small class="do">Ask for their reply</small><small class="num down">2 days late</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Silver Oak School</b><span class="kr"><small>880 students</small><small class="num">$12,100</small></span></span><span class="kr"><small class="do">Call about the start date</small><small class="num">11 Dec</small></span></span></span></li>
+            <li class="kc"><span class="kco"><span><span><b>Rosehill School</b><span class="kr"><small>640 students</small><small class="num">$7,300</small></span></span><span class="kr"><small class="do">Their board meets</small><small class="num">14 Dec</small></span></span></span></li>
+          </ul>
         </div>
       </section>
       <section class="kcol">
-        <div class="kh"><div class="rw"><b>Agreed</b><span class="sp"></span><span class="tag xs num">2</span></div><small class="num">$31,200 a year · set them up</small></div>
+        <div class="kh"><h2>Agreed</h2><b class="num">2</b><p class="num">$31,200<small>a year</small><small>2 to set up</small></p></div>
         <div class="kb">
-          <div class="kc"><span class="av sm sp sp-indigo">NV</span><span class="grow"><b>New Vista School</b><small>1,100 students · India</small><span class="tags"><span class="tag xs">Plus</span><span class="tag xs ok">Starts 1 Jan</span></span><button class="btn sm ton" style="margin-top:10px">Set it up</button></span></div>
-          <div class="kc"><span class="av sm sp sp-amber">HM</span><span class="grow"><b>Highmoor School</b><small>540 students · Kenya</small><span class="tags"><span class="tag xs">Core</span><span class="tag xs ok">Starts 6 Jan</span></span><button class="btn sm ton" style="margin-top:10px">Set it up</button></span></div>
+          <ul>
+            <li class="kc"><span class="kco"><span><span><b>New Vista School</b><span class="kr"><small>1,100 students</small><small class="num">$23,400</small></span></span><span class="kr"><small class="do">They start</small><small class="num">1 Jan</small></span></span></span><button class="btn sm ton">Set it up</button></li>
+            <li class="kc"><span class="kco"><span><span><b>Highmoor School</b><span class="kr"><small>540 students</small><small class="num">$7,800</small></span></span><span class="kr"><small class="do">They start</small><small class="num">6 Jan</small></span></span></span><button class="btn sm ton">Set it up</button></li>
+          </ul>
         </div>
       </section>
     </div>

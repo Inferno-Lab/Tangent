@@ -23,6 +23,9 @@ class SchoolMenuView extends GetView<SchoolMenuController> {
         const Rise(child: PageTitle('meals.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            for (var i = 0; i < 4; i++) ...[const SkeletonLabel(top: 16, width: 120), const EduCard(padding: EdgeInsets.all(16), child: LinesToCome(2))],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.menu,

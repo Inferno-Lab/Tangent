@@ -71,7 +71,8 @@ export class SettingsService {
     const own = checkSchoolChanges(patch.changes, { locks: ent.locks ?? [], overrides: ent.overrides ?? {} }, user.permissions);
     if (own.length) throw new ApiError('validation', own[0]!.message, { fields: Object.fromEntries(own.map((p) => [p.key, p.message])) });
     const sets = Object.fromEntries(Object.entries(patch.changes).filter(([, v]) => v !== null));
-    const checked = validateSettingsChanges(sets, [], t.info.country);
+    const now = (await this.effective(t)).settings as Record<string, unknown>;
+    const checked = validateSettingsChanges(sets, [], t.info.country, now['fields.custom'] as CustomFieldsSetting | undefined);
     if (!checked.ok) throw new ApiError('validation', checked.problems[0]!.message, { fields: Object.fromEntries(checked.problems.map((p) => [p.key, p.message])) });
     const changes = { ...checked.values, ...Object.fromEntries(Object.keys(patch.changes).filter((k) => patch.changes[k] === null).map((k) => [k, null])) };
     const risky = Object.keys(changes).filter((k) => SETTINGS_META[k as keyof typeof SETTINGS_META]?.risky);
@@ -82,7 +83,6 @@ export class SettingsService {
       const id = newId('apr');
       const labels = risky.map((k) => rawOf(SETTINGS_META)[k as keyof typeof SETTINGS_META].label).join(', ');
       // As each setting is now, so the person who decides sees what changes (the change itself is checked again then).
-      const now = (await this.effective(t)).settings as Record<string, unknown>;
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, now[k] ?? null]));
       await t.pool.query(
         "insert into approvals (id, kind, title, subtitle, requester_name, requested_by, payload, status) values ($1,'settings',$2,$3,$4,$5,$6,'pending')",
@@ -168,11 +168,18 @@ export class SettingsService {
     return (date) => why(date) !== null;
   }
 
-  /** The dates from two weeks back to two months ahead the school is closed for students, for the apps' calendars and Home. */
+  /** The first day a family's attendance goes back to: the school year's, and early in a new year the last four months. */
+  async attendanceFrom(t: TenantCtx): Promise<string> {
+    const began = (await t.pool.query<{ d: string }>('select starts_on::text d from academic_years where current limit 1')).rows[0]?.d;
+    const back = addDays(schoolToday(), -120);
+    return began && began < back ? began : back;
+  }
+
+  /** The dates the school is closed for students, as far back as attendance goes and two months ahead, for the apps' calendars and Home. */
   async closedDates(t: TenantCtx): Promise<string[]> {
     const closed = await this.closed(t);
     const out: string[] = [];
-    for (let d = addDays(schoolToday(), -14); d <= addDays(schoolToday(), 60); d = addDays(d, 1)) if (closed(d)) out.push(d);
+    for (let d = await this.attendanceFrom(t); d <= addDays(schoolToday(), 60); d = addDays(d, 1)) if (closed(d)) out.push(d);
     return out;
   }
 

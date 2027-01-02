@@ -90,7 +90,8 @@ describe('who does the work', () => {
   it('lets the class teacher take the daily roll call and a subject teacher only read it, as the school sets', async () => {
     const maths = await h.login(h.people.mathsTeacher.email);
     const cls = await h.classId(h.people.mathsTeacher.classes![0]!);
-    const day = await h.openDay(-1);
+    // Today: the days before it are saved already, and a saved roll is the approver's to change.
+    const day = await h.openDay(0);
     const roll = (await as(maths, 'GET', `/v1/attendance/day?classId=${cls}&date=${day}`)).json;
     const marks = roll.marks.map((m: any) => ({ studentId: m.studentId, status: 'present' }));
     expect((await as(maths, 'PUT', '/v1/attendance/day', { classId: cls, date: day, marks })).status).toBe(403);

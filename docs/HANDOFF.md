@@ -18,7 +18,7 @@ The owner (Kaushal) runs Tangent. In order, over several sessions:
 6. Then: build everything still marked "coming soon" and fix the admin and console UI bugs (overlapping or cut-off things, no scrollbars). Done in the second session (section 12).
 7. Then two rounds of UI bug reports: empty spaces, dropdowns clipped behind cards, the browser's dropdown, heavy toggles, charts without tooltips, glow effects, slow scrolling, the collapsed menu that could not be expanded; then distorted timetable tabs, columns ending unevenly (Reports, Events), laggy scroll areas and table headings that scroll away. Fixed in shared code, with scan scripts so they stay fixed (section 13). The owner's rule from this round: **never fix empty space by making a card bigger**.
 
-Standing rules from the owner: no Chalk & Glass in admin/console; admin and console are one consistent language; the login has an animation and **vibrating errors**; empty pages have artwork; smooth animation everywhere; no themed metaphors beyond the references the owner picked (see `design/README.md`).
+Standing rules from the owner: no Chalk & Glass in admin/console; admin and console are one consistent language; the login has an animation and **vibrating errors**; empty pages have a picture, and it stands still; smooth animation everywhere else; no themed metaphors beyond the references the owner picked (see `design/README.md`).
 
 What "the entire plan" means in practice: the plan's build order (section 24) has 11 steps and describes a production system for 500 schools on AWS. That cannot be finished in one go. What was built is the **free test track slice of steps 0–2, 8 and parts of 3–5**: a working multi-tenant backend, the school admin for the core jobs, a complete console, provisioning from the console, and a free hosted deployment. Section 9 lists precisely what is left.
 
@@ -115,7 +115,7 @@ Commands are in the README. Practical notes learned the hard way:
 
 - Unit: contracts, config engine (layers, locks, contrast), security, db (migrator, seed invariants), api-client (refresh, sign-out), web-ui helpers, registry.
 - API: `apps/api/test` and `apps/console-api/test` run against a real PostgreSQL. The API tests start one for the run (`apps/api/test/global-setup.ts`); each file copies ready-made registry and school databases (`ensureTemplate`/`cloneDatabase` in `packages/db/src/dev.ts`), so files run four at a time and none migrates or seeds a school from nothing.
-- Pages: `tools/check-pages.mjs` loads each admin and console page once per size and theme, several at a time, and runs the audit and, with `--scans`, the layout scans of section 13 (`tools/lib/scans.mjs`; `--scans gaps` runs one). `--changed` checks only the pages a change reaches.
+- Pages: `tools/check-pages.mjs` loads each admin and console page once per size and theme, several at a time, and runs the audit and, with `--scans`, the layout scans of section 13 (`tools/lib/scans.mjs`; `--scans gaps` runs one). `--changed` checks only the pages a change reaches. `--slow` loads each page twice with its answers let in one at a time (the first asked first, then the last) and fails one that says something is empty, "No …" or 0 and then takes it back: on a fast machine that flash is a frame nobody sees, on a school's own line it is a wrong answer.
 - When they run (AGENTS.md, How work ships): the narrowest check while working; `pnpm check` before every push (the pre-push hook: only what the change reaches); everything on the pull request in CI (`.github/workflows/ci.yml`: rules, platform, Flutter, flows and every page, side by side, the browser jobs against the built apps the server serves, as on Render). `main` merges only on a green `CI passed`.
 - **Not covered:** pixel comparison against the canvas (pages show real data, boards show sample data), real devices, iOS, screen readers beyond labels and roles, load.
 
@@ -138,7 +138,7 @@ One Render web service `tangent` (free, Singapore, auto-deploys from `main`; wor
 | `BOOTSTRAP_EMAIL`, `BOOTSTRAP_PASSWORD` | The first console super admin (created only when no console user exists). Changing the password later does nothing; use My account. A production server refuses to start without a console user unless the password is your own and at least 12 characters, and alerts while the first super admin still has the one written in the code. |
 | `DEMO_CODE` | The six-digit second step for console sign-in on a developer's machine and in tests. A production server ignores it: every console account uses an authenticator app. |
 | `ALLOW_DEMO=true` | Marks the console as the test track: the free test hosting target. Schools have no demo code. |
-| `TRUST_PROXY` | How many proxies sit in front of the server (default 1), or their addresses, or `false`. Never `true`: the client would choose its own address for every sign-in limit. |
+| `TRUST_PROXY` | How many proxies sit in front of the server (default 1; the live service has 2, Cloudflare and then Render’s own), or their addresses, or `false`. Never `true`: the client would choose its own address for every sign-in limit. |
 | `BACKUP_KEY` | Seals school backups; without it a key is derived from `SECRETS_KEY`. |
 | `API_REGISTRY_DATABASE_URL` | Optional registry login for the school API without the console's tables (`tools/registry-api-role.sql`). |
 | `ALLOW_PRIVATE_HOSTS` | Private hosts a typed-in integration address may reach. |
@@ -257,6 +257,9 @@ Also fixed: the timetable's "Not placed yet" rows showed no subject (`u.n` inste
 New scan scripts (need running servers, like the audit):
 
 - `--scans gaps`: side-by-side columns ending more than 16 px apart, blank inside cards, content stopping short of the right edge, holes under the last card (informational: a short page has space under it).
+- `--scans holes`: a row of a grid that ends half empty, on the page and inside its popups.
+- `--scans fields`: fields side by side that start or end apart, a tick or button out of level with the box beside it, rows of a form unevenly apart, a popup's title on its first field, a note that touches what is above it, a hint nearer the next field than its own, an example cut short in its field.
+- `--scans longdata`: every name, email and link made long: text running out of its card, a tooltip off its element, rows of a scrolling list pressed onto one another.
 - `--scans fit`: segmented knobs off their tab, text wrapping inside a pill, text outside its box, `undefined`/`NaN`/`null` or a dangling `·` shown as text.
 - `--scans scroll`: frame times while each scroll area scrolls, and column titles that scroll away.
 
@@ -437,8 +440,8 @@ What the founders see and how to use it is in `docs/console-vault-and-cockpit-pl
   (vault, vault bin, revenue, owed, costs, school health, deals, renewals); icons `vault`, `gauge`, `briefcase`.
 - **Checks**: `apps/console-api/test/vault-cockpit.test.ts` (17: permissions, sealing at rest, versions and conflicts, TOTP,
   files and their limit, the bin, import and the locked copy round trip, revenue and owed sums, part payments, credit notes,
-  disputes, deals and their twins, renewals); four browser flows (`ONLY="vault"`, `"cockpit"`, `"sales adds"`,
-  `"part of a payment"`).
+  disputes, deals and their twins, renewals); five browser flows (`ONLY="vault"`, `"cockpit"`, `"sales adds"`,
+  `"a deal is dragged"`, `"part of a payment"`).
 - **Fixed on the way**: `.nest .ghost{display:none}` in `web-ui/src/empty.css` (left from an old empty-state placeholder) hid
   every `btn ghost` button: the vault's show and copy, a school's Config tab lock buttons, and settings lists' move and remove
   buttons. Removed, and `rules.test.ts` ("never hides a class a button wears") fails if a stylesheet hides a class buttons

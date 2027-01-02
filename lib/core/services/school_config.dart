@@ -131,6 +131,9 @@ abstract final class SchoolConfig {
     return null;
   }
 
+  /// Whether families may ask in the app about [area] ('health': tell of an allergy, ask for a medicine; 'daycare': a place).
+  static bool familiesAsk(String area) => _s('$area.familiesAsk', true);
+
   /// Whether a family may type how much of its fees it pays in the app (fees.anyAmount); off, each fee is paid whole.
   /// So too where the server does not say: an older one would leave the typed amount out and charge the whole fee.
   static bool get anyAmount => _s('fees.anyAmount', false);
@@ -156,6 +159,9 @@ abstract final class SchoolConfig {
   static String get schoolAddress => '${(_json['school'] as Map?)?['address'] ?? ''}';
   static String get schoolPhone => '${(_json['school'] as Map?)?['phone'] ?? ''}';
   static String get schoolEmail => '${(_json['school'] as Map?)?['email'] ?? ''}';
+
+  /// The school's current year as it writes it ("2026–27"), which may start in any month; empty before it has one.
+  static String get schoolYear => '${_json['year'] ?? ''}'.replaceAll('-', '–');
 
   static String get privacyNotice => '${(_json['privacy'] as Map?)?['notice'] ?? ''}';
   static String get privacyOfficer => '${(_json['privacy'] as Map?)?['officerName'] ?? ''}';
@@ -228,6 +234,9 @@ abstract final class SchoolConfig {
     final i = const ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(_s('calendar.weekStarts', 'mon'));
     return i < 0 ? DateTime.monday : i + 1;
   }
+
+  /// How far into the school's week a day is, 0 on its first: also the blanks before a month's first day.
+  static int dayOfWeek(DateTime d) => (d.weekday - weekStarts) % 7;
 
   /// Grades from the lowest percentage that earns each, highest first.
   static List<(String, double)> get gradingScale => [

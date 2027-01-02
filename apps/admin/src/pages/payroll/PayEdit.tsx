@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoney, itemName, schoolToday, tx, workPay, type PayHead, type PayRule, type StaffPay, type StaffRow } from '@tangent/contracts';
-import { Checkbox, Dialog, EmptyNote, Field, FormError, NumberField, t, useShake } from '@tangent/web-ui';
+import { Checkbox, Dialog, EmptyNote, Field, FormError, NumberField, t, useShake, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { problem, useSetting } from '../../app/kit';
 
@@ -10,7 +10,7 @@ export function StaffPayDialog({ person, onClose, onDone }: { person: StaffRow; 
   const app = useApp();
   const q = useQuery({ queryKey: ['payroll-pay'], queryFn: () => app.api.payroll.pays() });
   const pay = q.data?.find((p) => p.userId === person.id);
-  if (q.isError) return <Dialog title={t('admin.payroll.pay_of', { name: person.name })} onClose={onClose} width={640}><EmptyNote icon="warning" title={t('admin.payroll.did_not_load')} body={(q.error as Error).message} /></Dialog>;
+  if (!q.data) return <Dialog title={t('admin.payroll.pay_of', { name: person.name })} onClose={onClose} width={640}><NotYet q={q} /></Dialog>;
   if (!pay) return null;
   return <PayEdit pay={pay} onClose={onClose} onDone={() => onDone(t('admin.payroll.pay_saved', { name: person.name }))} />;
 }
@@ -53,7 +53,7 @@ export function PayEdit({ pay, onClose, onDone }: { pay: StaffPay; onClose: () =
           <Field label={tx(code)} placeholder={t('admin.payroll.code_example')} value={bank.bankCode} maxLength={20} onChange={(v) => setBank((b) => ({ ...b, bankCode: v }))} error={err.bankCode} />
         </div>
         <Field label={t('admin.payroll.bank')} placeholder={t('admin.payroll.bank_example')} value={bank.bank} maxLength={60} onChange={(v) => setBank((b) => ({ ...b, bank: v }))} error={err.bank} />
-        <p className="help" style={{ margin: 0 }}>{t('admin.payroll.preview', { gross: fmtMoney(w.gross), off: fmtMoney(w.deductions), net: fmtMoney(w.net) })}</p>
+        <p className="help">{t('admin.payroll.preview', { gross: fmtMoney(w.gross), off: fmtMoney(w.deductions), net: fmtMoney(w.net) })}</p>
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn" onClick={onClose}>{t('admin.payroll.cancel')}</button>

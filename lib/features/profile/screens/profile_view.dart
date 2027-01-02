@@ -5,11 +5,12 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:tangent/core/config/app_config.dart';
 import 'package:tangent/core/services/auth_service.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
-import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/loadable.dart';
 import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/states.dart';
@@ -25,6 +26,7 @@ import 'package:tangent/features/profile/widgets/id_card.dart';
 import 'package:tangent/features/profile/widgets/photo_button.dart';
 import 'package:tangent/features/profile/widgets/profile_sections.dart';
 import 'package:tangent/features/settings/screens/settings_view.dart' show signOut;
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 /// Profile as the approved canvas: who you are, your children (a parent), the school ID card on the page, a few figures,
 /// your account and the app, then signing out. The card and the figures keep their size while a child is switched, so
@@ -51,7 +53,18 @@ class ProfileView extends GetView<ProfileController> {
         children: [
           _Header(user: user, controller: controller),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              if (role == UserRole.parent) const _ChildPicker(),
+              const SizedBox(height: 16),
+              const IdBadgeToCome(),
+              if (role != UserRole.driver) role == UserRole.teacher ? const TeacherFigures() : const ChildFigures(),
+              if (role == UserRole.student) ...[
+                SectionLabel('profile.guardian_title'.tr),
+                EduCard(child: SkeletonRow([context.type.ts, context.type.cap], lead: const SkeletonBox.round(32))),
+              ],
+              if (role == UserRole.parent && SchoolConfig.hasFeature('people.corrections')) CorrectionLink(controller: controller),
+              if (user != null) AccountCard(onSignOut: () {}),
+            ]),
             state: view,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -86,9 +99,6 @@ class ProfileView extends GetView<ProfileController> {
   Widget _card(BuildContext context, UserRole? role, AppUser? user) {
     final student = controller.student;
     final teacher = controller.teacher;
-    final now = Clock.now();
-    final start = now.month >= 6 ? now.year : now.year - 1;
-    final year = '$start–${(start + 1) % 100}';
     if (student != null) {
       final family = [for (final k in Get.find<DashboardController>().snapshot?.children ?? const <ChildToday>[]) k.student.name];
       final id = student.admissionNo.isNotEmpty ? student.admissionNo : '${(controller.schoolClass?.label ?? '').replaceAll(' ', '')}-${student.rollNo}';
@@ -99,7 +109,7 @@ class ProfileView extends GetView<ProfileController> {
         name: student.name,
         line: [if (controller.schoolClass != null) classLine(controller.schoolClass!.label), 'fees.roll'.trp({'n': student.rollNo})].join(' · '),
         fields: [('profile.id_number'.tr, id), ('profile.blood'.tr, student.bloodGroup), ('profile.house'.tr, student.house)],
-        year: year,
+        year: SchoolConfig.schoolYear,
         code: controller.pickupCode ?? id,
         codeTitle: controller.pickupCode == null ? 'profile.id_number'.tr : 'profile.pickup_code'.tr,
         back: [
@@ -133,7 +143,7 @@ class ProfileView extends GetView<ProfileController> {
         since,
         ('profile.phone'.tr, t.phone),
       ],
-      year: year,
+      year: SchoolConfig.schoolYear,
       code: '',
       codeTitle: '',
       back: [
@@ -162,15 +172,20 @@ class _Header extends StatelessWidget {
     final u = user;
     if (u == null) return const SizedBox.shrink();
     final role = u.role;
-    final teacher = controller.teacher;
-    final kids = Get.find<DashboardController>().snapshot?.children ?? const <ChildToday>[];
+    // What Home already knows of them, until this page's own answer is in.
+    final home = ifOpen<DashboardController>()?.snapshot;
+    final teacher = controller.teacher ?? ifOpen<TeacherHomeController>()?.teacher;
+    final schoolClass = controller.schoolClass ?? home?.schoolClass;
+    final kids = home?.children ?? const <ChildToday>[];
     final line = switch (role) {
+      UserRole.teacher when teacher == null && controller.isLoading => null,
+      UserRole.student when schoolClass == null && controller.isLoading => null,
       UserRole.parent => kids.isEmpty
           ? 'profile.parent'.tr
           : 'profile.parent_of'.trp({'names': kids.map((k) => k.student.name.split(' ').first).join(', ')}),
       UserRole.teacher => (teacher?.subject ?? '').isEmpty ? 'profile.teacher'.tr : 'profile.teacher_of'.trp({'subject': subjectName(teacher!.subject)}),
       UserRole.driver => 'transport.driver'.tr,
-      _ => controller.schoolClass == null ? '' : classLine(controller.schoolClass!.label),
+      _ => schoolClass == null ? '' : classLine(schoolClass.label),
     };
     return Row(
       children: [
@@ -191,7 +206,10 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(u.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.type.h2),
-              if (line.isNotEmpty) Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.s.copyWith(color: c.ink3)),
+              if (line == null)
+                Sweep(child: SkeletonText(context.type.s, 120))
+              else if (line.isNotEmpty)
+                Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.s.copyWith(color: c.ink3)),
             ],
           ),
         ),

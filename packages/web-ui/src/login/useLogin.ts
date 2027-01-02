@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { rollDigits } from '../digits';
 import { markStyle } from '../shell/Sidebar';
 import { catalogueLanguages, chooseLanguage, currentLanguage, t as tr } from '../i18n';
 import { firstName, languageOf } from '@tangent/contracts';
+import type { LoginScene } from './LoginArt';
 
 const EYE_ON = 'show';
 const EYE_OFF = 'hide';
@@ -28,6 +28,8 @@ export interface LoginController {
   logoText?: string;
   /** The school's logo image, when it has one: shown instead of the letters. */
   logoUrl?: string | null;
+  /** The left side's picture for this school; nothing until the school is known. The console has its own. */
+  scene?: Exclude<LoginScene, 'fleet'>;
   /** The school's privacy notice and grievance officer, behind "Privacy". */
   privacy?: { notice: string; officerName: string; officerEmail: string; officerPhone: string };
   /** Step one. Resolves to the code challenge, or to nothing when the school has two-step sign-in off. */
@@ -48,8 +50,9 @@ export interface LoginController {
 const failure = (e: unknown): LoginFailure => (e && typeof e === 'object' && 'message' in e ? (e as LoginFailure) : { message: tr('ui.use_login.something_went_wrong_try_again') });
 
 /** Everything the sign-in page does: the two steps, the errors that shake, and the console's test-track helpers. */
-export function useLogin(c: LoginController, themeCls: string) {
+export function useLogin(c: LoginController) {
   const cons = c.product === 'console';
+  const scene: LoginScene | undefined = cons ? 'fleet' : c.scene;
   const [step, setStep] = useState<'cred' | 'otp' | 'ok'>('cred');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [email, setEmail] = useState(c.initialEmail ?? '');
@@ -186,16 +189,12 @@ export function useLogin(c: LoginController, themeCls: string) {
   const boxes = [0, 1, 2, 3, 4, 5].map((i) => ({ v: code[i] || '', c: `${i === code.length && code.length < 6 ? 'cur ' : ''}${i < code.length ? 'f' : ''}` }));
 
   return {
-    themeCls, rmCls: '', isAdmin: !cons, showPw: true, panelCls: cons ? 'cons' : '', shk: shake ? `shk${shake}` : '', nope: '',
+    isAdmin: !cons, showPw: true, shk: shake ? `shk${shake}` : '',
     brand: c.schoolName, mark: (c.logoText || c.schoolName.slice(0, 1)).toUpperCase(), markStyle: markStyle(c.color), logoUrl: c.logoUrl ?? null,
     privacyOpen, privacy: c.privacy, togglePrivacy: () => setPrivacyOpen((o) => !o),
     // Tangent's own sign-in (the console, or the admin before a school is known) shows the Tangent icon; a school's shows its initial.
     tangent: c.product === 'console' || c.schoolName === 'Tangent',
-    cardA: cons ? tr('ui.use_login.schools_live') : tr('ui.use_login.attendance_today'), aD: rollDigits(cons ? '312' : '94.2'), aU: cons ? '' : '%',
-    cardB: cons ? tr('ui.use_login.release_2026_10_3') : tr('ui.use_login.notices_this_month'), bN: cons ? tr('ui.use_login.wave_3') : '28', bU: cons ? tr('ui.use_login.of_6') : '', bChip: cons ? tr('ui.use_login.healthy') : '+6', bChip2: cons ? tr('ui.use_login.141_updated') : tr('ui.use_login.92_have_read'),
-    toastT: cons ? tr('ui.use_login.wave_3_passed_every_check') : tr('ui.use_login.attendance_sent_for_8_a'),
-    headline: cons ? tr('ui.use_login.run_every_school_from_one') : tr('ui.use_login.everything_the_school_office_needs'),
-    subline: cons ? tr('ui.use_login.releases_cells_support_and_billing') : tr('ui.use_login.attendance_notices_and_every'),
+    scene,
     // One language (the console, or an admin with no other catalogue yet) needs no picker.
     langs: langs.length < 2 ? [] : langs.map((code) => ({ n: languageOf(code).own, code, on: code === currentLanguage() ? 'on' : '', pick: () => chooseLanguage(code) })),
     isCred: step === 'cred', isOtp: step === 'otp', isOk: step === 'ok',

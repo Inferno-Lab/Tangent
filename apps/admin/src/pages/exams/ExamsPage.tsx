@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, listLabel, listOptions, schoolToday, type ExamRow, type ListItem } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, Skeleton, FormError, Icon } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, Field, NumberField, Segmented, Select, SelectField, TimeField, currentLanguage, useShake, useMore, EmptyState, t, EmptyNote, useUnsaved, FormError, Icon, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { AddBtn, Avatar, dateLabel, openPdf, problem, useOpenParam, useSetting, useTaughtSubjects } from '../../app/kit';
@@ -106,7 +106,7 @@ function SeatingDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   };
   return (
     <Dialog title={t('admin.exams_page.seating_plan')} onClose={onClose} width={620} shake={shake.cls}>
-      {!opts.data ? <Skeleton kind="form" rows={3} /> : !sittings.length ? <EmptyNote icon="calendar" title={t('admin.exams_page.no_sittings')} body={t('admin.exams_page.no_sittings_body')} />
+      {!opts.data ? <NotYet q={opts} kind="form" rows={3} /> : !sittings.length ? <EmptyNote icon="calendar" title={t('admin.exams_page.no_sittings')} body={t('admin.exams_page.no_sittings_body')} />
         : !opts.data.rooms.length ? <EmptyNote icon="grid" title={t('admin.exams_page.no_rooms')} body={t('admin.exams_page.no_rooms_body')} /> : (
         <div className="stack">
           <SelectField label={t('admin.exams_page.sitting')} value={`${sitting!.date} ${sitting!.startsAt}`} onChange={(v) => { setAt(v); setErr({}); }}
@@ -293,15 +293,15 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
           <Dialog title={t('admin.exams_page.levels_for', { name: levelsFor.name, subject: sub.name })} onClose={() => setLevelsFor(null)} width={460}>
             <div className="stack">
               {sub.criteria.map((cr) => <NumberField key={cr.key} label={t('admin.exams_page.criterion_up_to', { name: cr.name, max: cr.max })} min={0} max={cr.max} value={c.criteria?.[cr.key] ?? ''} onChange={(v) => put(cr.key, v)} />)}
-              <p className="help" style={{ margin: 0 }}>{t('admin.exams_page.levels_total', { total, most, max: sub.maxMarks })}</p>
+              <p className="help">{t('admin.exams_page.levels_total', { total, most, max: sub.maxMarks })}</p>
               <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setLevelsFor(null)}>{t('admin.exams_page.done')}</button></div>
             </div>
           </Dialog>
         );
       })()}
-      {!m || !ex ? <Skeleton kind="table" rows={6} /> : (
+      {!m || !ex ? <NotYet q={marks} kind="table" rows={6} /> : (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', margin: '4px 0 12px' }}>
+          <div className="tgrow ends" style={{ margin: '4px 0 12px' }}>
             <Segmented value={tab} onChange={setTab} label={t('admin.exams_page.exam_view')} options={[{ value: 'marks', label: t('admin.exams_page.marks_2') }, { value: 'results', label: t('admin.exams_page.results') }, { value: 'remarks', label: t('admin.exams_page.remarks') }]} />
             <span className="tgrow">
               <span className="chip">{ex.entered} {t('admin.exams_page.of')}{' '}{ex.expected} {t('admin.exams_page.marks_entered_2')}</span>
@@ -362,7 +362,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
               ))}
             </div>
           ) : (
-            !results.data ? <Skeleton kind="table" rows={5} /> : results.data.rows.length === 0 ? <div style={{ padding: 16 }}><EmptyNote icon="exams" title={t('admin.exams_page.no_results_yet')} body={t('admin.exams_page.results_appear_here_as_marks')} /></div> : (
+            !results.data ? <NotYet q={results} kind="table" /> : results.data.rows.length === 0 ? <div style={{ padding: 16 }}><EmptyNote icon="exams" title={t('admin.exams_page.no_results_yet')} body={t('admin.exams_page.results_appear_here_as_marks')} /></div> : (
               <>
                 <div className="tgrow" style={{ marginBottom: 10 }}><span className="chip v">{t('admin.exams_page.average')}{' '}{results.data.average}%</span><span className="chip g">{results.data.passPct}{t('admin.exams_page.passed')}</span><span className="chip">{t('admin.exams_page.n_students', { n: results.data.rows.length })}</span></div>
                 <div className="lscroll" style={{ maxHeight: 'min(46dvh,400px)', border: '1px solid var(--line)', borderRadius: 16 }}>
@@ -382,7 +382,7 @@ function ExamSheet({ id, onClose, onChange, onChanged, onRemoved }: { id: string
             )
           )}
           {err && <div className="emsg" role="alert" style={{ marginTop: 10 }}>{err}</div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="tgrow ends" style={{ marginTop: 16 }}>
             {editable ? (confirm === 'remove'
               ? <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="help">{t('admin.exams_page.remove_this_exam_and_its')}</span><button className="btn dngf sm" onClick={() => remove.mutate()}>{t('admin.exams_page.yes_remove')}</button><button className="btn sm" onClick={() => setConfirm(null)}>{t('admin.exams_page.keep')}</button></span>
               : <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn dng" onClick={() => setConfirm('remove')}>{t('admin.exams_page.remove_exam')}</button><button className="btn" onClick={() => onChange(ex)}>{t('admin.exams_page.change_exam')}</button></span>)

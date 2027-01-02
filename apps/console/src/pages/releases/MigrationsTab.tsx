@@ -56,7 +56,7 @@ export function MigrationsTab({ tabs }: { tabs: React.ReactNode }) {
   const open = (id: string) => app.go(`/schools/${id}/technical`);
   return (
     <Page title={t('console.migrations_tab.releases')} sub={t('console.migrations_tab.sub')} tabs={tabs} toast={toast} loading={q.isLoading}
-      error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}>
+      error={q.isError && !q.data ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}>
       {rows.length === 0 ? (
         <div><EmptyState scene="migrations" onAction={() => app.go('/releases')} /></div>
       ) : (

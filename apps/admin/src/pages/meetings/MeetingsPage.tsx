@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_RELATIONSHIPS, MEETING_MODES, MeetingInput, fmtDate, itemName, listOptions, schoolToday, type ListItem, type MeetingRegister, type MeetingRow, type MeetingSlotRow } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, EmptyNote, Field, NumberField, Segmented, SelectField, TimeField, useShake, t, EmptyState, busyFor, confirmFirst, rowFill, tintFor, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { useShellChrome } from '../../app/Layout';
 import { Page, useToast } from '../../app/Page';
@@ -109,7 +109,7 @@ function Day({ meeting: m, canManage, classNames, onEdit, say }: { meeting: Meet
         {canManage && <button className="btn" onClick={onEdit}>{t('admin.meetings.change')}</button>}
       </div>
       {register && <RegisterDialog meeting={m} onClose={() => setRegister(false)} onDone={(msg) => { setRegister(false); say(msg); }} />}
-      {!teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
+      {!q.data ? <NotYet q={q} rows={8} /> : !teachers.length ? <EmptyNote icon="calendarAdd" title={t('admin.meetings.no_times')} /> : <>
         <div className="fx" style={{ gap: 18, fontSize: 13, color: 'var(--t2)', flexWrap: 'wrap' }}>
           {legend.map(([k, label]) => <span key={k} className="fx" style={{ gap: 8 }}><i className={`slot ${k}`} style={{ minHeight: 14, width: 22, padding: 0, borderRadius: 5 }} />{label}</span>)}
         </div>
@@ -159,8 +159,8 @@ function RegisterDialog({ meeting: m, onClose, onDone }: { meeting: MeetingRow; 
     <Dialog title={t('admin.meetings.who_came_title', { title: m.title })} onClose={onClose} width={640} shake={shake.cls}>
       <div className="stack">
         {(reg?.classes.length ?? 0) > 1 && <SelectField label={t('admin.meetings.class')} value={reg!.classId ?? ''} onChange={pick} options={reg!.classes.map((c) => ({ value: c.id, label: c.name }))} />}
-        {q.isLoading ? null : !reg?.students.length ? <EmptyNote icon="people" title={t('admin.meetings.no_children')} /> : <>
-          <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.register_counts', { came: reg.students.filter((s) => !['', 'no'].includes(mark(s))).length, booked: reg.students.filter((s) => s.booked).length, n: reg.students.length })}</div>
+        {!q.data ? <NotYet q={q} /> : !reg?.students.length ? <EmptyNote icon="people" title={t('admin.meetings.no_children')} /> : <>
+          <div className="help">{t('admin.meetings.register_counts', { came: reg.students.filter((s) => !['', 'no'].includes(mark(s))).length, booked: reg.students.filter((s) => s.booked).length, n: reg.students.length })}</div>
           <div className="lscroll" style={{ maxHeight: '52vh' }}>
             <div className="two">{reg.students.map((s) => (
               <SelectField key={s.studentId} label={s.booked ? t('admin.meetings.reg_booked', { roll: s.rollNo, name: s.name }) : t('admin.meetings.reg_row', { roll: s.rollNo, name: s.name })}
@@ -221,7 +221,7 @@ function MeetingDialog({ meeting, onClose, onDone }: { meeting: MeetingRow | nul
           {err.teacherIds && <div className="emsg">{err.teacherIds}</div>}
         </div>
         <Segmented label={t('admin.meetings.state')} value={f.status} onChange={(v) => put({ status: v })} options={(['draft', 'open', 'closed'] as const).map((s) => ({ value: s, label: STATE[s].label }))} />
-        {(meeting?.booked ?? 0) > 0 && <div className="help" style={{ marginTop: 0 }}>{t('admin.meetings.booked_locked')}</div>}
+        {(meeting?.booked ?? 0) > 0 && <div className="help">{t('admin.meetings.booked_locked')}</div>}
         <FormError err={err} />
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

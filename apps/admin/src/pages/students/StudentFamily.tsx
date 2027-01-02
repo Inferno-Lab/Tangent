@@ -52,7 +52,7 @@ export function StudentFamily({ s, say }: { s: StudentDetail; say: (m: string, t
       </div>
       <Presence>{open && (
         <Dialog title={t('admin.student_family.link_title', { name: s.name })} onClose={() => setOpen(false)} width={520} shake={shake.cls}>
-          <p className="help">{t('admin.student_family.link_help')}</p>
+          <p>{t('admin.student_family.link_help')}</p>
           <StudentPick label={t('admin.student_family.brother_or_sister')} value={pick} onChange={setPick} error={err.otherId} />
           <FormError err={err} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>

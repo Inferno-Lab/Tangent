@@ -38,12 +38,22 @@
 @media (max-width:640px){.nest .two{grid-template-columns:minmax(0,1fr)}}
 /* Fields side by side line up: each field's label, box and message take one shared row of the line (subgrid), so a label that
    wraps to two lines moves its neighbours' labels, never its own box below theirs. A field without a label puts its box on the
-   box row. (tools/lib/scans.mjs ‘fields’ fails a page or popup where they do not.) */
-.nest .two>:not(.fld):has(>.fld:only-child){display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3;gap:0;min-width:0}
-.nest .two>.fld,.nest .two>:not(.fld):has(>.fld:only-child)>.fld{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3;row-gap:0;gap:0;align-content:start;min-width:0}
-.nest .two>.fld>label,.nest .two>*>.fld:only-child>label{grid-row:1;align-self:end;margin-bottom:8px}
-.nest .two>.fld>label+*,.nest .two>.fld>:first-child:not(label),.nest .two>*>.fld:only-child>label+*,.nest .two>*>.fld:only-child>:first-child:not(label){grid-row:2}
-.nest .two>.fld>label+*+*,.nest .two>.fld>:first-child:not(label)+*,.nest .two>*>.fld:only-child>label+*+*,.nest .two>*>.fld:only-child>:first-child:not(label)+*{grid-row:3;margin-top:8px}
+   box row, and a tick stands level with it. A fourth row is the 16px to the next line, as between single fields: a gap would leave half of itself beside an empty
+   message row. What is no single field (a note, a group of fields) ends above it. (tools/lib/scans.mjs ‘fields’ fails a page or
+   popup where they do not line up, or stand unevenly.) */
+.nest .two:has(>.fld,>*>.fld:only-child){row-gap:16px}
+.nest .two>.fld:has(>.two){display:block}
+@media (min-width:641px){
+  .nest .two:has(>.fld,>*>.fld:only-child){grid-auto-rows:auto auto auto 16px;row-gap:0;margin-bottom:-16px}
+  .nest .two:has(>.fld,>*>.fld:only-child)>*{grid-row:span 4;margin-bottom:16px;min-width:0}
+  .nest .two>.fld:not(:has(>.two)),.nest .two>:not(.fld):has(>.fld:only-child),.nest .two>:not(.fld):has(>.fld:only-child)>.fld{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 4;gap:0;align-content:start;min-width:0}
+  .nest .two:has(>.fld,>*>.fld:only-child)>:is(.fld:not(:has(>.two)),:not(.fld):has(>.fld:only-child)){margin-bottom:0}
+  .nest .two>.fld>label:not(.hwc),.nest .two>*>.fld:only-child>label:not(.hwc){grid-row:1;align-self:end;margin-bottom:8px}
+  .nest .two>.fld>label:not(.hwc)+*,.nest .two>.fld>:is(.hwc,:not(label)):first-child,.nest .two>*>.fld:only-child>label+*,.nest .two>*>.fld:only-child>:first-child:not(label){grid-row:2}
+  .nest .two>.fld>.hwc{align-self:center}
+  .nest .two>.fld>label+*+*,.nest .two>.fld>:is(.hwc,:not(label)):first-child+*,.nest .two>*>.fld:only-child>label+*+*,.nest .two>*>.fld:only-child>:first-child:not(label)+*{grid-row:3;margin-top:8px}
+  .nest .two>.fld>.two+.two{margin-top:16px}
+}
 /* A field with controls beside it (a row number, a tick, small buttons, a preview): the field's label, box and message take
    rows of their own, and everything beside it sits on the box's row, level with the box however the label wraps or a message
    shows under it. The page sets the columns (grid-template-columns). On a phone the controls go on their own line under it.
@@ -80,8 +90,8 @@
 .nest .kv>:is(span,div,b):is(:not([class]),.tgrow):not(:first-child):has(.btn,.st){min-width:min-content}
 .nest .kv>:not(:first-child) .btn,.nest .kv>:not(:first-child) .st{overflow-wrap:break-word}
 .nest .kv>:is(span,b):not(:first-child):has(>.btn){flex-wrap:wrap;justify-content:flex-end}
-/* A label never breaks inside a word to make room for its value; the address under it may. */
-.nest .kv>:first-child{min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
+/* A label never breaks inside a word to make room for its value; the address under it may. (A lone bold is the value of a plain label.) */
+.nest .kv>:first-child:not(b:only-child){min-width:min-content;overflow-wrap:break-word}.nest .kv>:first-child small{overflow-wrap:anywhere}
 /* A row whose value is a set of controls: on a phone every one of them goes under its label. */
 @media (max-width:600px){.nest .kv.stk{flex-direction:column;align-items:stretch}.nest .kv.stk>b{margin-inline-start:0;justify-content:flex-start!important}}
 .nest .mono{font:600 12px/1.6 ui-monospace,Consolas,monospace}
@@ -89,6 +99,8 @@
 /* Columns that EvenRows lines up keep their own heights; it trims the taller list instead of stretching anything. */
 .nest [data-even]{align-items:start!important}
 .nest .tgrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* A row with two ends (what removes and what saves, a list's count and its pages): its last part stays at the end when the row breaks. */
+.nest .ends>:last-child:not(:first-child){margin-inline-start:auto}
 /* A list and the action that ends it (roles and "New role"): the list scrolls in its row, the action never wraps away from it. */
 /* A setting that is a whole structure, folded to one line (SettingRow): its value in words, Change at the end. */
 .nest .sset{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:16px}
@@ -105,10 +117,13 @@
 /* A chip wider than its whole row wraps its words, never runs out of the card (which clips it). */
 .nest :is(.tgrow,.kv b)>.chip{max-width:100%;height:auto;min-height:26px;padding-block:4px;white-space:normal;overflow-wrap:break-word}
 .nest .opt{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:18px;border:1.5px solid var(--line2);background:var(--s1);cursor:pointer;text-align:start;width:100%;transition:border-color var(--t2) var(--es),background var(--t2) var(--es),transform var(--t3) var(--e)}
-.nest .opt:hover{transform:translateY(-2px)}
+.nest .opt:hover:enabled{transform:translateY(-2px)}
+.nest .opt:disabled{cursor:default}
 .nest .opt.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--s1))}
 .nest .opt b{display:block;font:700 15px var(--fb)}
 .nest .opt small{display:block;font:500 13px/1.45 var(--fb);color:var(--ink3);margin-top:2px}
+/* choices two to a row: an odd one at the end takes the whole row */
+.nest .two>.opt:last-child:nth-child(odd){grid-column:1/-1}
 .nest .opt .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);flex:none;display:grid;place-items:center;margin-top:1px;transition:border-color var(--t2) var(--es),background var(--t2) var(--es)}
 .nest .opt.on .rd{border-color:var(--brand);background:var(--brand)}
 .nest .opt .rd svg{width:12px;height:12px;color:var(--on-brand);opacity:0;transition:opacity var(--t2) var(--es)}
@@ -128,8 +143,9 @@
 .nest .stp .tm{font:700 12px var(--fb);color:var(--ink3);padding-top:8px;display:flex;gap:8px;align-items:center}
 .nest .fld + .fld,.nest .fld + .two,.nest .two + .fld,.nest .two + .two,.nest .stack > * + *{margin-top:16px}
 .nest .two .fld{margin-top:0}
-/* A help line never touches what it explains: below a button, a card's title row, a list or a table, and above a field. */
-.nest :is(.btn,.ch,.tgrow,.scroll-x,table,.inp,.fld)+:is(.help,small.help){margin-top:8px}
+/* A help line never touches what it explains: below a button, a card's title row, a list or a table, and above a field.
+   Inside a field the field's own gap does it: both together put a hint nearer the next field than its own. */
+.nest :is(.btn,.ch,.tgrow,.scroll-x,table,.inp,.fld)+:is(.help,small.help):not(.fld>*){margin-top:8px}
 .nest :is(.help,small.help)+.inp{margin-top:4px}
 /* Fields side by side (a grid or flex row) line up at the top: the stacking margin above is for fields in a column. */
 .nest :is([style*="display: grid"],[style*="display: flex"],[style*="display:grid"],[style*="display:flex"],.grid,.tgrow,.fx,.g)>:is(.fld,.two)+:is(.fld,.two){margin-top:0}
@@ -163,6 +179,8 @@
 .nest .fp:hover:not(:disabled){border-color:var(--brand);transform:translateY(-1px)}
 .nest .fp.on{background:var(--brand-soft);border-color:transparent;color:var(--brand-ink)}
 .nest .fp:disabled{opacity:.45;cursor:not-allowed}
+/* among the fields of a filter row it is as tall as they are */
+.nest .hb .fbar>.fp{height:42px}
 /* A filter pill: a choice that can be on or off. */
 /* A list that EvenRows may cap keeps room for its scrollbar, so capping it never rewraps the text and moves the line again. */
 .nest [data-even-scroll]{scrollbar-gutter:stable;transition:none}
@@ -387,6 +405,10 @@
 .nest .drw .xbtn:hover{transform:rotate(90deg);background:var(--s2)}
 .nest .drw .db{flex:1;overflow:auto;padding:4px 24px 24px;display:flex;flex-direction:column;gap:20px}
 .nest .drw .db h3{margin:0 0 10px;font:700 15px var(--fd);letter-spacing:-.01em}
+/* A part of a popup's form has a heading of its own, never as big as the popup's title, and nearer what it heads than what it follows. */
+.nest .dlg .stack>h3{margin:24px 0 0;font:700 15px var(--fd);letter-spacing:-.01em}
+.nest .dlg .stack>h3:first-child{margin-top:0}
+.nest .dlg .stack>h3+*{margin-top:10px}
 
 /* Board pages on a narrow window. A page rebuilt from an approved board (inside .hb) keeps the board's layout where it fits; the
    boards are drawn at desktop width, so here rows of cards stack (their columns are set on the page, hence !important), a
@@ -395,22 +417,76 @@
 /* the last card of a row of cards spans what its row leaves empty (rowFill); two to a row, an odd last one takes the row */
 .nest .hb .ccs>*{grid-column:var(--fill,auto)}
 .nest .hb .tscroll>*{min-width:var(--tmin,680px)}
-/* A board keeps readable columns however many stages the school has (Admissions); more than fit scroll sideways. */
-.nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(220px,1fr));overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
+/* A board keeps readable columns however many stages the school has (Admissions); more than fit scroll sideways, out to the
+   page's own edges (its 32px sides) so a column never stops at a line nobody can see. */
+.nest .hb .board{overflow-x:auto;scrollbar-width:thin;margin-inline:-32px;padding:0 24px 4px}
+/* A card is pressed or lifted: nothing on it is text to select, and its own menu waits until the pointer or the keyboard is on it. */
+.nest .hb .kc{transition:border-color var(--t2) var(--es),opacity var(--t2) var(--es)}
+@starting-style{.nest .hb .kc{opacity:0}}
+.nest .hb .kc[data-on]{border-color:var(--brand)}
+.nest .hb .kco{cursor:pointer}
+.nest .hb .board:not([data-held]) button.kco:hover{background:var(--s2)}
+.nest .hb .kc:has(>.kcm) .kco{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nest .hb .kcm{position:absolute;inset-block-start:6px;inset-inline-end:6px;width:32px;height:32px;border:0;border-radius:999px;display:grid;place-items:center;background:var(--s1);color:var(--ink2);cursor:pointer;transition:opacity var(--t1) var(--es),background var(--t1) var(--es)}
+.nest .hb .kcm:hover,.nest .hb .kcm[aria-expanded=true]{background:var(--s3);color:var(--ink)}
+@media (hover:hover){.nest .hb .kc:not(:hover,:focus-within) .kcm{opacity:0}}
+.nest .hb .board[data-held] .kcm{opacity:0}
+/* a long name wraps before the menu's button, which on a touch screen always shows, with room for a finger */
+.nest .hb .kc:has(>.kcm) .kco b{padding-inline-end:28px}
+@media (hover:none){.nest .hb .kcm::before{content:"";position:absolute;inset:-4px}}
+.nest .popm.kmn{max-width:300px}
+.nest .popm.kmn p{margin:0;padding:8px 12px 6px;font:600 12px/16px var(--fb);color:var(--ink2)}
+.nest .popm.kmn button{height:auto;min-height:40px;padding-block:8px}
+.nest .popm.kmn button small{display:block;margin:2px 0 0;font:500 12px/16px var(--fb);opacity:1;color:var(--ink2)}
+.nest .popm.kmn button[aria-disabled]{color:var(--ink3);cursor:default}
+/* A card in hand (Board.tsx): its old place waits as an outline, every stage that can take it shows its well, the one under the
+   pointer fills, and one that cannot fades. Only the card in hand moves. */
+.nest .hb .kb{transition:background var(--t2) var(--es),box-shadow var(--t2) var(--es)}
+.nest .hb .kcol{transition:opacity var(--t2) var(--es)}
+.nest .hb .kcol[data-to=yes] .kb{background:var(--bd)}
+.nest .hb .kcol[data-over] .kb{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
+.nest .hb .kcol[data-to=no]{opacity:.4}
+.nest .hb .kc[data-away]{background:none;border:1.5px dashed var(--line2)}
+.nest .hb .kc[data-away]>*{visibility:hidden}
+.nest .kgl{position:fixed;inset:0;z-index:60;pointer-events:none}
+/* Landing, it goes under whatever the move has opened. */
+.nest .kgl[data-landing]{z-index:49}
+.nest:has(>.kgl:not([data-landing])) *{cursor:grabbing!important}
+.nest .kgh{position:absolute;inset:0 auto auto 0;will-change:transform}
+.nest .kgh[data-landing]{transition:transform var(--t2) var(--e),opacity var(--t2) var(--es)}
+.nest .kgh[data-landing=gone]{opacity:0}
+.nest .kgh .kc{box-shadow:var(--sh3);border-color:var(--brand);transform:translateY(-4px);transition:transform var(--t2) var(--e),box-shadow var(--t2) var(--es)}
+@starting-style{.nest .kgh .kc{transform:none;box-shadow:none;opacity:1}}
+.nest .kgh[data-landing] .kc{transform:none;box-shadow:none;border-color:var(--line)}
+.nest .kgt{position:absolute;bottom:calc(100% + 8px);inset-inline-start:0;display:flex;align-items:center;gap:6px;width:max-content;max-width:280px;padding:6px 12px;border-radius:14px;background:var(--deep);color:var(--on-deep);font:700 13px/18px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t1) var(--es) both}
+.nest .kgt .ic{flex:none}
+.nest .kgl[data-landing] :is(.kgt,.kout){opacity:0;transition:opacity var(--t2) var(--es)}
+.nest .kout{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));inset-inline:0;margin-inline:auto;width:min(420px,calc(100% - 32px));min-height:72px;display:grid;place-items:center;border-radius:24px;background:var(--s1);color:var(--bad-i);font:700 15px/22px var(--fb);border:2px dashed var(--line2);box-shadow:var(--sh3);pointer-events:auto;transition:background var(--t2) var(--es),border-color var(--t2) var(--es),transform var(--t2) var(--e),opacity var(--t2) var(--es)}
+@starting-style{.nest .kout{opacity:0;transform:translateY(16px)}}
+/* A toast stands where the strip comes up: it steps aside while a card is held. */
+.nest:has(>.kgl:not([data-landing])) .toast{opacity:0;pointer-events:none}
+.nest .kout[data-over]{background:var(--bad-s);border:2px solid var(--bad)}
+@media (max-width:900px){.nest .kout{bottom:calc(92px + env(safe-area-inset-bottom))}}
 @media (max-width:1100px){
   .nest .hb .ccs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .nest .hb .ccs>*{grid-column:auto}
   .nest .hb .ccs>:last-child:nth-child(odd){grid-column:1/-1}
-  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(240px,1fr))}
+  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),minmax(232px,1fr))}
 }
 @media (max-width:900px){
   .nest .hb .g,.nest .hb .split,.nest .hb .steps{grid-template-columns:minmax(0,1fr)!important}
-  .nest .hb .funnel{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
   .nest .hb .months{grid-template-columns:repeat(3,minmax(0,1fr))}
   /* a list beside its detail fills the detail's height; stacked above it, it keeps a height of its own */
   .nest .hb .split>.card>.lscroll{flex:none!important;max-height:440px!important}
 }
 @media (max-width:600px){
+  /* one stage at a time, the next one showing at the edge; held still while a card is carried along it */
+  .nest .hb .board{grid-template-columns:repeat(var(--cn,5),84%);scroll-snap-type:x mandatory}
+  .nest .hb .board[data-held]{scroll-snap-type:none}
+  .nest .hb .kcol{scroll-snap-align:center}
+  .nest .hb .fbar{gap:8px}
+  .nest .hb .fbar>.sp{display:none}
+  .nest .hb .fbar>.btn.sm{padding-inline:14px}
   .nest .hb .ccs,.nest .hb .months{grid-template-columns:minmax(0,1fr)}
   .nest .hb .months{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
   .nest .hb .kpis{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
@@ -455,14 +531,14 @@
 .nest .hb .ch .lnk{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px}
 .nest .hb .ch .lnk .i{width:14px;height:14px}
 /* a link or a column title's button: 18px of text, 28px to press */
-.nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
+.nest .mn a[href]:not(.btn,.kv,.nv,.chip,.tab,.kf),.nest .crumb a,.nest .trow.h button,.nest .sortb{padding-block:5px;margin-block:-5px}
 .nest .trow.h button,.nest .sortb{padding-inline:0;min-width:24px}
 /* A row that is done with folds shut (foldAway in Presence.tsx): its height, padding and rule go to nothing as it fades. */
 .nest .folding{overflow:hidden;opacity:0;pointer-events:none;min-height:0!important;padding-block:0!important;border-width:0!important;transition:height var(--t2) var(--e),opacity var(--t2) var(--es),padding var(--t2) var(--e),border-width var(--t2) var(--e)}
 /* A KPI divides itself from the one beside it, so one that stands alone (a number under its label) draws no line at its edge. */
 .nest .hb :not(.kpis)>.kpi{border:0}
 /* six tiles in a card of 650px leave a word like "WhatsApp" 60px: the tiles give their padding back as the row narrows */
-@container (max-width:760px){.nest .hb .kpis .kpi{padding-inline:12px}.nest .hb .kpis .kpi:first-child{padding-inline-start:0}}
+@media (min-width:601px){@container (max-width:760px){.nest .hb .kpis .kpi{padding-inline:12px}.nest .hb .kpis .kpi:first-child{padding-inline-start:0}}}
 /* The offline notice: a pill at the top of the window, over the page, never in its flow. */
 .nest .offbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:140;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--s1);font:700 13px var(--fb);box-shadow:var(--sh2);animation:nFade var(--t2) var(--es) both}
 /* Pressed: every control that answers a press says so for 120ms (buttons, ticks and switches already did). Colour and a small

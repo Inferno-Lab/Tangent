@@ -38,7 +38,7 @@ function ReleasesList({ tabs, toast, say }: { tabs: React.ReactNode; toast: Retu
   const rows = list.data ?? [];
   const canWrite = app.can('releases.write');
   return (
-    <Page title={t('console.releases_page.releases')} sub={t('console.releases_page.a_release_signs_schools_off')} toast={toast} loading={list.isLoading} error={list.isError ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
+    <Page title={t('console.releases_page.releases')} sub={t('console.releases_page.a_release_signs_schools_off')} toast={toast} loading={list.isLoading} error={list.isError && !list.data ? { message: (list.error as Error).message, retry: () => void list.refetch() } : null}
       tabs={tabs} actions={<>{canWrite && <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" />{t('console.releases_page.new_release')}</button>}</>}
       overlays={<>
         {creating && <CreateDialog onClose={() => setCreating(false)} onDone={() => { setCreating(false); refresh(); say(t('console.releases_page.release_created_start_it_when')); }} />}

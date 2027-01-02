@@ -41,7 +41,7 @@ for (const t of [C.REPORT_SOURCES, C.TAX_NUMBERS, C.IMPORT_KINDS, C.SETUP_KINDS,
 for (const r of [C.MARK_MEANING_LABELS, C.CATEGORY_TONE_LABELS, C.PAYMENT_KIND_LABELS, C.STEP_LABELS, C.ACTION_LABELS, C.CAPABILITY_LABELS, E.APP_ROLE_LABELS]) Object.values(C.rawOf(r)).forEach(add);
 // What a school starts with: its lists (marks, leave types, relationships…), steps and roles read in each person's language until it renames them.
 const START = C.SchoolSettingsSchema.parse({ 'school.name': 'School', 'school.shortName': 'School', 'brand.color': '#6A4CF5' });
-const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArray(v) && typeof v.key === 'string') { add(v.name); add(v.description); } Object.values(v).forEach(named); };
+const named = (v) => { if (!v || typeof v !== 'object') return; if (!Array.isArray(v) && typeof v.key === 'string') { add(v.name); add(v.description); if (Array.isArray(v.choices)) v.choices.forEach(add); } Object.values(v).forEach(named); };
 [START, C.ROLE_TEMPLATES, C.DEFAULT_STEP, C.DEFAULT_WORKFLOWS, ...Object.entries(C).filter(([k]) => /^DEFAULT_|PACK/.test(k)).map(([, v]) => v)].forEach((v) => named(C.rawOf(Object(v))));
 // What each type of school starts with beyond that: its marks, papers, certificates, wings and roles.
 for (const s of [C.TYPE_ROLES, ...C.rawOf(C.SCHOOL_TYPES).flatMap((t) => [t.settings, ...Object.values(t.countries)])]) named(C.rawOf(Object(s)));
@@ -57,7 +57,7 @@ for (const p of C.rawOf(C.PERMISSION_CATALOG)) add(p.area);
 // Each board's outcome words ("Compartment", "Detained"): read out in the reader's language.
 for (const c of C.rawOf(C.CURRICULA)) for (const st of c.settings['exams.structures'] ?? []) Object.values(st.words ?? {}).forEach(add);
 for (const k of Object.keys(C.COUNTRY_PACKS)) for (const x of C.COUNTRY_PACKS[k]['classes.subjectKinds'] ?? []) add(x.name);
-for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', ...Object.values(C.ADMISSION_ENDS).flatMap((x) => [x.name, x.hint]), START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
+for (const s of [START['letters.family'], START['letters.student'], ...START['admissions.sources'], ...START['admissions.declineReasons'], 'Form received', 'Entrance test booked', 'Seat offered; the family is told', ...Object.values(C.ADMISSION_ENDS).flatMap((x) => [x.name, x.hint]), START['tax.name'], START['tax.numberLabel'], ...['cash', 'upi', 'card', 'netbanking', 'cheque'].map((m) => `Paid by ${m}`), 'Leave answered', 'Certificate issued', 'Gate pass answered', 'Visitor answered', 'Tuition', 'Transport', 'Library', 'Certificates', 'Late fine', 'Walk in', 'Cash', 'UPI', 'Card', 'Net banking', 'Cheque']) add(s);
 // The usual wording of each message to families and staff (sent in each person's language).
 for (const e of C.rawOf(C.MESSAGE_EVENTS)) add(e.text);
 // The report engine: its tabs, and the registers each country's pack ships (their titles, notes and column names).

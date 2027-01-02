@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { breachNotice, schoolToday, type ComplianceRow } from '@tangent/contracts';
-import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, Skeleton, saveFile, FormError, problem, ErrorLine } from '@tangent/web-ui';
+import { AreaField, DateField, Dialog, Field, FilePick, SelectField, useShake, EmptyState, Icon, t, saveFile, FormError, problem, ErrorLine, NotYet } from '@tangent/web-ui';
 import { Card, Page, useToast } from '../../app/Page';
 import { useApp } from '../../app/context';
 import { ago, when } from '../../app/format';
@@ -38,7 +38,7 @@ export function CompliancePage() {
   const download = (r: ComplianceRow) => void app.api.compliance.file(r.id).then((b) => saveFile(b, r.fileName ?? 'agreement'), (e: Error) => say(e.message, 'bad'));
   return (
     <Page title={t('console.compliance_page.compliance')} sub={t('console.compliance_page.agreements_with_each_school_and')} toast={toast} loading={q.isLoading}
-      error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
+      error={q.isError && !q.data ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
       tabs={tabs} actions={<>{canWrite && tab === 'agreements' && <button className="btn pri" onClick={() => setAdding('dpa')}><Icon name="plus" />{t('console.compliance_page.add_an_agreement')}</button>}{canWrite && tab === 'breaches' && <button className="btn pri" onClick={() => setAdding('breach')}><Icon name="plus" />{t('console.compliance_page.log_a_breach')}</button>}</>}
       overlays={<>
         {adding && <Add kind={adding} onClose={() => setAdding(null)} onDone={(m) => { setAdding(null); refresh(); say(m); }} />}
@@ -58,19 +58,19 @@ export function CompliancePage() {
         </Card>
       )}
       {tab === 'processors' && (
-        <Card title={t('console.compliance_page.who_else_handles_the_data')} chip={<span className="chip">{q.data?.subprocessors.length ?? 0}</span>}>
+        <Card title={t('console.compliance_page.who_else_handles_the_data')} chip={q.data && <span className="chip">{q.data.subprocessors.length}</span>}>
           <div className="help" style={{ marginTop: 0 }}>{t('console.compliance_page.every_provider_with_a_live')}</div>
           {(q.data?.subprocessors ?? []).length === 0 && <EmptyState scene="processors" onAction={() => app.go('/integrations')} />}
           {(q.data?.subprocessors ?? []).map((x, i) => <div className="kv" key={`${x.name}${i}`}><span><b style={{ color: 'var(--ink)', textAlign: 'start' }}>{x.name}</b><br /><small style={{ color: 'var(--ink3)' }}>{x.purpose} · {x.serves}</small></span><b style={{ whiteSpace: 'nowrap', flex: 'none' }}>{x.region}</b></div>)}
         </Card>
       )}
       {tab === 'requests' && (
-        <Card title={t('console.compliance_page.data_requests_at_every_school')} chip={<span className="chip">{t('console.compliance_page.n_open', { n: requests.data?.length ?? 0 })}</span>}>
+        <Card title={t('console.compliance_page.data_requests_at_every_school')} chip={requests.data && <span className="chip">{t('console.compliance_page.n_open', { n: requests.data.length })}</span>}>
           <div className="help" style={{ marginTop: 0 }}>{t('console.compliance_page.asked_for_by_families_and')}</div>
           {!app.can('audit.read') ? <div className="help">{t('console.compliance_page.your_role_does_not_include')}</div>
-            : requests.isLoading ? <Skeleton kind="rows" rows={3} />
-              : !(requests.data ?? []).length ? <EmptyState scene="datarequests" onAction={() => app.go('/schools')} />
-                : requests.data!.map((r) => (
+            : !requests.data ? <NotYet q={requests} rows={3} />
+              : !requests.data.length ? <EmptyState scene="datarequests" onAction={() => app.go('/schools')} />
+                : requests.data.map((r) => (
                   <div key={`${r.schoolId}${r.id}`} className="kv" style={{ alignItems: 'flex-start' }}>
                     <span><b style={{ color: 'var(--ink)' }}>{r.subjectName}</b> · {r.kind}<br /><small style={{ color: 'var(--ink3)' }}><a href={url(`/schools/${r.schoolId}/data`)} onClick={(e) => { e.preventDefault(); app.go(`/schools/${r.schoolId}/data`); }} style={{ color: 'inherit', fontWeight: 700 }}>{r.schoolName}</a> · {r.requestedBy || t('console.compliance_page.the_office')} · {ago(r.createdAt)}</small></span>
                     <b>{when(r.createdAt)}</b>

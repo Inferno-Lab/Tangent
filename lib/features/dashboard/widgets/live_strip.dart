@@ -9,6 +9,7 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/schedule.dart';
+import 'package:tangent/core/widgets/skeleton.dart';
 import 'package:tangent/core/widgets/ui.dart';
 import 'package:tangent/data/models/academics.dart';
 
@@ -223,6 +224,43 @@ class _LiveStripState extends State<LiveStrip> with SingleTickerProviderStateMix
   }
 
   String _who(PeriodSlot p) => [widget.teacherNames[p.teacherId] ?? '', roomLabel(p.room)].where((x) => x.isNotEmpty).join(' · ');
+}
+
+/// The strip while Home loads. A closed day has no lessons, so no line of them.
+class LiveStripToCome extends StatelessWidget {
+  const LiveStripToCome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = isClosedDay(Clock.now());
+    return SkeletonBlock(
+      color: context.app.deep,
+      radius: BorderRadius.circular(AppRadius.sheet),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      [
+        Row(
+          children: [
+            const SkeletonBox.round(60),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [SkeletonText(AppText.cap(), .4), SkeletonText(AppText.h3(), .7), SkeletonText(AppText.cap(), .9), if (closed) SkeletonText(AppText.cap(), .3)],
+              ),
+            ),
+          ],
+        ),
+        if (closed)
+          const SizedBox(height: 10)
+        else ...const [
+          SizedBox(height: 12),
+          Padding(padding: EdgeInsets.symmetric(vertical: 2), child: SkeletonBox(height: 8, radius: AppRadius.hair)),
+          SizedBox(height: 8),
+        ],
+        SkeletonText(AppText.tiny(), .35),
+      ],
+    );
+  }
 }
 
 /// The day's lessons as one thin line, each in its subject's colour: done ones faded, the one on now thicker, now marked.

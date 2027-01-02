@@ -157,6 +157,7 @@ export class MeController {
   @Get('config')
   async config(@Tenant() t: TenantCtx, @CurrentUser() u: AuthedUser): Promise<EffectiveConfig> {
     const subjects = (await t.pool.query<{ id: string; name: string }>('select id, name from subjects')).rows;
+    const year = (await t.pool.query<{ label: string }>('select label from academic_years where current limit 1')).rows[0]?.label ?? '';
     const cfg = await this.settings.effective(t, u.permissions);
     // A family is offered a Pay button only once the school's payments are connected: before that it could only fail. The
     // office keeps the feature (its Online payments page shows what came in earlier).
@@ -166,7 +167,7 @@ export class MeController {
       else if (!u.permissions.includes('fees.read')) cfg.features = cfg.features.filter((f) => f !== 'fees.onlinePayment');
     }
     const words = Object.fromEntries(Object.keys(cfg.vocab).map((l) => [l, ownWords(l, cfg.vocab, l === 'en' ? {} : catalogue('ui', l).messages)]));
-    return { ...cfg, words, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
+    return { ...cfg, words, settings: readLists(cfg.settings), timetable: await this.settings.timetableDays(t), closed: await this.settings.closedDates(t), year, subjects: Object.fromEntries(subjects.map((s) => [s.id.replace(/^sub_/, ''), s.name])) };
   }
 
   /** The school's logo as a browser's tab shows it: on a white tile, or its letters on its colour while it has none. */
@@ -192,7 +193,7 @@ export class MeController {
     return {
       ...cfg.school, logoUrl: await this.files.logoUrl(t), logoId: await this.settings.value<string>(t, 'brand.logoFileId', ''),
       splash: { ground: await this.settings.value<SplashGround>(t, 'app.splashGround', 'school'), tagline: await this.settings.value<boolean>(t, 'app.splashTagline', true), poweredBy: await this.settings.value<boolean>(t, 'app.splashPoweredBy', true) }, hue, palette: { light: appTokens(hue, 'light'), dark: appTokens(hue, 'dark'), amoled: appTokens(hue, 'amoled') },
-      privacy: cfg.privacy,
+      privacy: cfg.privacy, scene: cfg.modules.includes('daily') && !cfg.modules.includes('timetable') ? 'blocks' : 'day',
       signIn: await this.settings.signInRules(t),
       roles: AppRoles.safeParse(await this.settings.value<unknown>(t, 'app.roles', undefined)).data ?? ['parent', 'teacher'],
       askRole: await this.settings.value<boolean>(t, 'app.askRole', false),

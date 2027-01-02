@@ -2,12 +2,12 @@ import type pg from 'pg';
 import { newId } from './ids.js';
 
 /** Per-school background work: reminders, late fines, file checks, reconciliation, erasure. Lives in the registry's job_queue. */
-export const JOB_KINDS = ['daily.send', 'inspection.due', 'admissions.followups', 'fees.reminders', 'fees.lateFines', 'files.scan', 'payments.reconcile', 'retention.erase', 'notices.publish', 'transport.poll', 'approvals.timeLimits', 'transport.documents', 'staff.documents', 'people.photoZip', 'reports.scheduled', 'meetings.remind', 'library.overdue', 'attendance.remind', 'students.birthdays', 'exams.yearCards'] as const;
+export const JOB_KINDS = ['daily.send', 'inspection.due', 'admissions.followups', 'fees.reminders', 'fees.lateFines', 'files.scan', 'payments.reconcile', 'retention.erase', 'retention.again', 'notices.publish', 'transport.poll', 'approvals.timeLimits', 'transport.documents', 'staff.documents', 'people.photoZip', 'reports.scheduled', 'meetings.remind', 'library.overdue', 'attendance.remind', 'students.birthdays', 'exams.yearCards'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export interface Job { id: string; schoolId: string | null; kind: JobKind; payload: Record<string, unknown>; attempts: number }
 
-const MAX_ATTEMPTS = 3;
+export const MAX_ATTEMPTS = 3;
 const LEASE_SECONDS = 300;
 
 /**

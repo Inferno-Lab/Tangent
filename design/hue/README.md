@@ -18,8 +18,7 @@ The approved design system for the Flutter app, the school admin and the console
 | `preview/preview.html` | A small local renderer for the boards (`preview.html?f=Today&w=1440`). |
 | `qa.mjs` | Renders boards in Playwright, records heights, flags overflow, clipping and wrapping, writes contact sheets to `shots/` (ignored). |
 | `contrast.mjs` | Checks every text/background pair against WCAG AA for each seed, light and dark. |
-| `empty.css` | The empty-state kit: words block, scene parts, the six motion beats, the one-column fallback and reduced motion. |
-| `anim.mjs` | Captures a board at three moments of the 10 s loop (`node anim.mjs Board x y w h`) to check motion. |
+| `empty.css` | The empty-state kit: words block, the parts of a still scene, its colours and the one-column fallback. |
 | `icon-map.mjs` | **One meaning, one icon**: every page, module and tab (`PAGES`), the small symbols and statuses (`GLYPHS`) and the four sizes. Boards say `[[i:@fees]]`; nothing else picks a page icon. |
 | `packages/web-ui/src/icons.ts`, `lib/core/widgets/app_icons.dart` | Generated from `icon-map.mjs` by `build.mjs`: the web set (`IC`, `GLYPH`, `ICON_SIZE`) and the app set (`AppIcons`). The Hue build copies them in; never edit them. |
 | `icons.mjs`, `chk.mjs` | Icon paths read from the vendored `packages/phosphor_flutter` fonts; `node chk.mjs name…` checks names exist. |
@@ -77,6 +76,6 @@ One family: **Phosphor** (`packages/phosphor_flutter`, 256 grid), already shippe
 
 ## Boards
 
-The first set, by surface (later boards, `Rd*`, `Rv*`, `*More*`, `EmptyAdmin6`–`8`, `EmptyConsole5`–`6`, are in `src/`, and `BOARDS` in `build.mjs` lists them all). System: Main, Colour, Type, Components (+ dark), AppKit, Icons (drawn from `icon-map.mjs`). Admin: Today (+ dark), Students, Fees, Attendance, Timetable, SignIn, Sidebar. Console: Fleet (+ dark), School, Modules. App: ParentHome (+ dark), ParentFees, ParentResults, TeacherHome (+ dark), RollCall, EmptyHome. Empty states: EmptyFrame (the kit), EmptyAdmin1–5 (+ dark), EmptyConsole1–4 (+ dark), EmptyApp1–4 (+ dark); see [EMPTY-STATES.md](EMPTY-STATES.md).
+The first set, by surface (later boards, `Rd*`, `Rv*`, `*More*`, `EmptyAdmin6`–`8`, `EmptyConsole5`–`6`, are in `src/`, and `BOARDS` in `build.mjs` lists them all). System: Main, Colour, Type, Components (+ dark), AppKit, Icons (drawn from `icon-map.mjs`). Admin: Today (+ dark), Students, Fees, Attendance, Timetable, SignIn, Sidebar. Console: Fleet (+ dark), School, Modules. App: ParentHome (+ dark), ParentFees, ParentResults, TeacherHome (+ dark), RollCall, EmptyHome. Empty states: EmptyFrame (the kit), EmptyAdmin1–5 (+ dark), EmptyConsole1–4 (+ dark); the app draws its own (`lib/core/widgets/empty_kit.dart`); see [EMPTY-STATES.md](EMPTY-STATES.md).
 
 Examples must be neutral and international (owner's rule). The empty-state boards follow it; the first system, admin, console and app boards above still show the old Indian demo school (names, ₹, lakh, Hindi and Marathi) and should be made neutral before or while building.

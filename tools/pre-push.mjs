@@ -60,7 +60,7 @@ if (any(/^(lib|test|assets|packages\/phosphor_flutter)\/|^pubspec\.(yaml|lock)$|
     run('app sessions', 'node', ['tools/dataset/app-sessions.mjs']);
     run('flutter test', 'flutter', ['test']);
     run('preschool app sessions', 'node', ['tools/dataset/app-sessions.mjs'], { env: { ...process.env, SCHOOL: 'little-lanterns' } });
-    run('flutter test (the preschool)', 'flutter', ['test', '--dart-define=TEST_SCHOOL=little-lanterns', 'test/preschool_test.dart']);
+    run('flutter test (the preschool)', 'flutter', ['test', '--dart-define=TEST_SCHOOL=little-lanterns', 'test/preschool_test.dart', 'test/loading_parent_test.dart', 'test/loading_teacher_test.dart']);
   } else {
     run('flutter test (no school running)', 'flutter', ['test', '--exclude-tags', 'school']);
     steps.push('· app tests that read a school: no local server (bash tools/dev-reset.sh starts one); CI runs them');

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtMoneyShort, fmtMoney, type StudentDetail } from '@tangent/contracts';
-import { EmptyNote, Dialog, EmptyState, Icon, Roll, Select, rollDigits, t, busyFor } from '@tangent/web-ui';
+import { EmptyNote, Dialog, EmptyState, Icon, Roll, Select, rollDigits, t, busyFor, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Page, useToast } from '../../app/Page';
 import { Face, StudentPick, paidOnEarlierBills } from '../../app/kit';
@@ -50,10 +50,9 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
   // From a student's record (?collect=<student>): their payment opens straight away.
   useEffect(() => { if (asked && asked !== '1' && canPay) { open.mutate(asked); history.replaceState(null, '', window.location.pathname); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const err = [summary, overdue].find((q) => q.isError && !q.data);
   return (
     <Page title={t('admin.fees_page.fees')} sub={s ? (s.due ? t('admin.fees_page.of_what_is_due_has', { monthLabel: s.monthLabel, pct: s.pct }) : t('admin.fees_page.nothing_due_in', { monthLabel: s.monthLabel })) : t('admin.fees_page.collections_and_dues')} toast={toast} loading={summary.isLoading}
-      error={err ? { message: (err.error as Error).message, retry: () => void err.refetch() } : null}
+      error={summary.isError && !summary.data ? { message: (summary.error as Error).message, retry: () => void summary.refetch() } : null}
       tabs={tabs} filters={<Select compact aria-label={t('admin.fees_page.period')} value={period} onChange={(v) => setPeriod(v as typeof period)} options={[{ value: 'month', label: t('admin.fees_page.this_month') }, { value: 'term', label: t('admin.fees_page.this_term') }, { value: 'year', label: t('admin.fees_page.this_year') }]} />} actions={<>{checks.waiting > 0 && <button className="btn" onClick={() => app.go('/fees/online?show=checks')}>{t('admin.fees_page.upi_to_check', { n: checks.waiting })}</button>}{canPay && <button className="btn pri" onClick={() => setPicking(true)}>{t('admin.fees_page.collect_a_fee')}</button>}</>}
       overlays={<>
         {paying && <CollectFeeDialog student={paying} onClose={() => setPaying(null)} onDone={(m) => { setPaying(null); refresh(); say(m); }} />}
@@ -122,8 +121,8 @@ function Overview({ tabs }: { tabs: React.ReactNode }) { const app = useApp();
             </section>
           </div>
           <section className="card flush">
-            <div className="ch" style={{ padding: '20px 20px 8px' }}><h2>{t('admin.fees_page.overdue')}</h2><small>{t('admin.fees_page.n_families', { n: overdue.data?.total ?? 0 })} {t('admin.fees_page.largest_first')}</small></div>
-            {rows.length === 0 && !overdue.isLoading ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="checkCircle" title={t('admin.fees_page.nobody_is_overdue_families_with')} /></div> : (
+            <div className="ch" style={{ padding: '20px 20px 8px' }}><h2>{t('admin.fees_page.overdue')}</h2>{overdue.data && <small>{t('admin.fees_page.n_families', { n: overdue.data.total })} {t('admin.fees_page.largest_first')}</small>}</div>
+            {!overdue.data ? <NotYet q={overdue} kind="table" /> : !rows.length ? <div style={{ padding: '0 20px 20px' }}><EmptyNote icon="checkCircle" title={t('admin.fees_page.nobody_is_overdue_families_with')} /></div> : (
               <div className="scroll-x" data-fill="">
                 <div style={{ minWidth: 700 }}>
                   <div className="trow h" style={{ '--cols': 'minmax(0,1.6fr) 70px minmax(0,1.2fr) 110px 110px' } as React.CSSProperties}><span>{t('admin.fees_page.student')}</span><span>{t('admin.fees_page.class')}</span><span>{t('admin.fees_page.parent')}</span><span className="r">{t('admin.fees_page.amount')}</span><span /></div>

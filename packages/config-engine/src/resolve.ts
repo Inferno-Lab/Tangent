@@ -4,9 +4,11 @@ import {
   TIGHTEN,
   formatMessage,
   formatProblem,
+  fullPhone,
   keepStandardFields,
   checkCustom,
   type CustomFieldsSetting,
+  type CustomValues,
   importKind,
   wordsFor,
   settingOwner,
@@ -155,13 +157,13 @@ export const maySeeSettings = (moduleKey: string, permissions: readonly string[]
 export function checkSchoolChanges(changes: Record<string, unknown>, entitlement: Pick<EntitlementDoc, 'locks' | 'overrides'>, permissions: readonly string[]): SettingsProblem[] {
   const problems: SettingsProblem[] = [];
   for (const [key, value] of Object.entries(changes)) {
-    if (!(key in SETTINGS_META)) problems.push({ key, message: 'That setting does not exist.' });
-    else if (settingOwner(key) === 'tangent') problems.push({ key, message: 'Tangent sets this for your school. Ask Tangent to change it.' });
-    else if (!maySetting(key, permissions)) problems.push({ key, message: 'You are not allowed to change this setting.' });
+    if (!(key in SETTINGS_META)) problems.push({ key, message: tx('That setting does not exist.') });
+    else if (settingOwner(key) === 'tangent') problems.push({ key, message: tx('Tangent sets this for your school. Ask Tangent to change it.') });
+    else if (!maySetting(key, permissions)) problems.push({ key, message: tx('You are not allowed to change this setting.') });
     else if (entitlement.locks.includes(key)) {
       const floor = entitlement.overrides[key];
-      if (!TIGHTEN[key as keyof typeof TIGHTEN]) problems.push({ key, message: 'Tangent has fixed this setting for your school.' });
-      else if (value !== null && JSON.stringify(stricter(key, value, floor)) !== JSON.stringify(value)) problems.push({ key, message: TIGHTEN[key as keyof typeof TIGHTEN] === 'on' ? 'Tangent requires this to stay on.' : `Tangent requires at ${TIGHTEN[key as keyof typeof TIGHTEN] === 'min' ? 'least' : 'most'} ${String(floor)} here.` });
+      if (!TIGHTEN[key as keyof typeof TIGHTEN]) problems.push({ key, message: tx('Tangent has fixed this setting for your school.') });
+      else if (value !== null && JSON.stringify(stricter(key, value, floor)) !== JSON.stringify(value)) problems.push({ key, message: TIGHTEN[key as keyof typeof TIGHTEN] === 'on' ? tx('Tangent requires this to stay on.') : TIGHTEN[key as keyof typeof TIGHTEN] === 'min' ? tx('Tangent requires at least {n} here.', { n: String(floor) }) : tx('Tangent requires at most {n} here.', { n: String(floor) }) });
     }
   }
   return problems;
@@ -183,6 +185,8 @@ export function validateSettingsChanges(
   locked: readonly string[],
   /** The school's country: a phone, an email or a tax registration must have its shape there (SETTINGS_META `format`). */
   country = '',
+  /** The fields of its own the school has now: its own numbers are checked by them, unless the change sets them too. */
+  own: CustomFieldsSetting = {},
 ): { ok: true; values: Record<string, unknown> } | { ok: false; problems: SettingsProblem[] } {
   // A change that also sets the country is checked against the country it sets.
   const where = typeof changes['school.country'] === 'string' && changes['school.country'] ? String(changes['school.country']) : country;
@@ -192,28 +196,28 @@ export function validateSettingsChanges(
   for (const [key, raw] of Object.entries(changes)) {
     const field = shape[key];
     if (!field) {
-      problems.push({ key, message: 'That setting does not exist.' });
+      problems.push({ key, message: tx('That setting does not exist.') });
       continue;
     }
     if (locked.includes(key)) {
-      problems.push({ key, message: 'Tangent has fixed this setting for your school.' });
+      problems.push({ key, message: tx('Tangent has fixed this setting for your school.') });
       continue;
     }
     const res = field.safeParse(raw);
     const format = SETTINGS_META[key as keyof typeof SETTINGS_META]?.format;
     const shape2 = res.success && format && typeof res.data === 'string' ? formatProblem(format, res.data, where) : null;
-    if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? 'That value is not allowed.' });
+    if (!res.success) problems.push({ key, message: res.error?.issues[0]?.message ?? tx('That value is not allowed.') });
     else if (shape2) problems.push({ key, message: shape2 });
     // A school's fields keep its country's standard ones (taking one out hides it).
     else if (key === 'school.numbers') {
-      // The country's own numbers (a UDISE code, a URN) must have their shape.
-      // shortcut: a pattern on one of the school's own numbers is checked only when its fields change in the same request; pass the school's settings here when one needs it.
-      const defs = keepStandardFields((changes['fields.custom'] ?? {}) as CustomFieldsSetting, where).school ?? [];
-      const { errors } = checkCustom(defs, res.data as Record<string, unknown>, false);
+      // The country's own numbers (a UDISE code, a URN) and the school's must have their shape.
+      const defs = keepStandardFields((changes['fields.custom'] ?? own) as CustomFieldsSetting, where).school ?? [];
+      const { errors, values: kept } = checkCustom(defs, res.data as Record<string, unknown>, false, where);
       const bad = Object.keys(errors)[0];
       if (bad) problems.push({ key, message: `${defs.find((f) => f.key === bad)?.label ?? bad}: ${errors[bad]}` });
-      else values[key] = res.data;
-    } else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
+      else values[key] = { ...(res.data as CustomValues), ...kept };
+    } else if (format === 'phone') values[key] = fullPhone(res.data as string, where);
+    else values[key] = key === 'fields.custom' ? keepStandardFields(res.data as CustomFieldsSetting, where) : res.data;
   }
   return problems.length ? { ok: false, problems } : { ok: true, values };
 }

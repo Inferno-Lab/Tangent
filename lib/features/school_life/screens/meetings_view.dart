@@ -34,9 +34,24 @@ class MeetingsView extends GetView<MeetingsController> {
         const Rise(child: PageTitle('meetings.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SkeletonLabel(top: 16, width: 148),
+            SkeletonText(context.type.cap, .6),
+            const SizedBox(height: 10),
+            SkeletonCards(
+              2,
+              (i) => [
+                SkeletonText(context.type.ts, i.isEven ? .5 : .4),
+                SkeletonText(context.type.cap, .3),
+                const SizedBox(height: 10),
+                // A morning of ten-minute meetings.
+                SkeletonChips(List.filled(16, 64)),
+              ],
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.events,
+          emptyArt: EmptyArt.meetings,
           emptyTitle: 'meetings.empty',
           emptyBody: 'meetings.empty_body'.own,
           child: Column(
@@ -150,9 +165,24 @@ class TeacherMeetingsView extends GetView<TeacherMeetingsController> {
         const Rise(child: PageTitle('meetings.my_times')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SkeletonLabel(top: 16, width: 148),
+            SkeletonText(context.type.cap, .6),
+            const SizedBox(height: 10),
+            SkeletonRows(
+              8,
+              (i) => SkeletonRow(
+                [context.type.s],
+                i: i,
+                lead: SizedBox(width: 44, child: SkeletonText(context.type.capB, 36)),
+                end: const SkeletonBox.button(64),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+            ),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.events,
+          emptyArt: EmptyArt.meetings,
           emptyTitle: 'meetings.no_times',
           emptyBody: 'meetings.no_times_body',
           child: Column(

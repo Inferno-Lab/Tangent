@@ -111,8 +111,10 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 .nest .inp{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:14px;border:1.5px solid var(--field);background:var(--s1);transition:border-color var(--t2) var(--es),box-shadow var(--t3) var(--es),background var(--t2) var(--es)}
 .nest .inp:hover{border-color:var(--ink3)}
 .nest .inp:focus-within{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
-.nest .inp input,.nest .inp textarea{flex:1;min-width:0;border:0;outline:0;background:none;font:600 15px var(--fb);color:var(--ink)}
+.nest .inp input,.nest .inp textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:600 15px var(--fb);color:var(--ink)}
 .nest .inp input::placeholder{color:var(--ink3);font-weight:500}
+/* An empty search field gives its hint the room of the clear button, which only shows once something is typed. */
+.nest input[type=search]:placeholder-shown::-webkit-search-cancel-button{display:none}
 .nest .inp>svg{width:19px;height:19px;color:var(--ink3);flex:none;transition:color var(--t2) var(--es)}
 .nest .inp:focus-within>svg{color:var(--brand)}
 .nest .inp.err{border-color:var(--bad);background:color-mix(in srgb,var(--bad-s) 45%,var(--s1));box-shadow:0 0 0 1px var(--bad)}
@@ -169,8 +171,6 @@ font-family:var(--fb);color:var(--ink);background:var(--bd);-webkit-font-smoothi
 @keyframes nOut{to{opacity:0;transform:scale(.97)}}
 /* Something on its way out (see Presence) cannot be clicked or focused while it fades. */
 .nest [data-leaving]{pointer-events:none}
-.nest .float{animation:nFloat 5s ease-in-out infinite;animation-delay:var(--d,0s)}
-@keyframes nFloat{50%{transform:translateY(-9px)}}
 /* A button that opens a menu: its chevron turns while the menu is open. */
 .nest .btn .cv{transition:transform var(--t2) var(--e)}
 .nest .btn[aria-expanded=true] .cv{transform:rotate(180deg)}
@@ -201,7 +201,11 @@ html:has(.nest .scrim:not([data-leaving])){background-color:var(--bd-dim);transi
 .nest .dlg{width:460px;max-width:calc(100% - 32px);background:var(--s1);border-radius:28px;box-shadow:var(--sh3);padding:32px;border:1px solid var(--line)}
 .nest .dlg.dk{background:var(--deep);color:var(--on-deep);border-color:color-mix(in srgb,var(--on-deep) 10%,transparent)}
 .nest .dlg h3{margin:12px 0 6px;font:700 22px/1.15 var(--fd);letter-spacing:-.025em}
-.nest .dlg p{margin:0 0 20px;font:500 15px/1.55 var(--fb);color:var(--ink2)}
+.nest .dlg>h3:first-child{margin-top:0}
+/* A title stands as far from a form's first field as its fields do from one another; a line that explains it, or a list, stays close. */
+.nest .dlg>h3:not(:has(+:is(p,.help,.rows,.kv),+*>:is(p,.help,.rows,.kv):first-child,+form>*>:is(p,.help,.rows,.kv):first-child)){margin-bottom:16px}
+/* The popup's own message; a note inside it (.help) keeps a note's size and place. */
+.nest .dlg p:not(.help){margin:0 0 20px;font:500 15px/1.55 var(--fb);color:var(--ink2)}
 .nest .dlg.dk p{color:color-mix(in srgb,var(--on-deep) 72%,transparent)}
 .nest .toast{display:flex;align-items:center;gap:12px;padding-block:16px 16px;padding-inline:20px 16px;border-radius:24px;background:var(--deep);color:var(--on-deep);box-shadow:var(--sh3);font:600 14px var(--fb);transition:opacity var(--t3) var(--es),transform var(--t3) var(--e)}
 @starting-style{.nest .toast{opacity:0;transform:translateY(16px)}}
@@ -230,8 +234,8 @@ html:has(.nest .scrim:not([data-leaving])){background-color:var(--bd-dim);transi
 /* reduce motion */
 .theme-swap .nest *,.theme-swap .nest *::before,.theme-swap .nest *::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
 /* transition:none, not a 1 ms duration: a duration on its own turns on `transition: all` for every element. */
-@media (prefers-reduced-motion:reduce){.nest *,.nest *::before,.nest *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.es,.es-host,.en,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call,.il>*){animation-name:nFade!important;animation-delay:0s!important}.nest :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest :is(.float,.en .eni,.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest .skc::after{animation:none!important}.nest :is(.toast,.toast[data-leaving]){transform:none!important}}
-.nest.rm *,.nest.rm *::before,.nest.rm *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest.rm :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.es,.es-host,.en,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call,.il>*){animation-name:nFade!important;animation-delay:0s!important}.nest.rm :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest.rm :is(.float,.en .eni,.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest.rm .skc::after{animation:none!important}.nest.rm :is(.toast,.toast[data-leaving]){transform:none!important}
+@media (prefers-reduced-motion:reduce){.nest *,.nest *::before,.nest *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call){animation-name:nFade!important;animation-delay:0s!important}.nest :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest :is(.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest .skc::after{animation:none!important}.nest :is(.toast,.toast[data-leaving]){transform:none!important}}
+.nest.rm *,.nest.rm *::before,.nest.rm *::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke!important}.nest.rm :is(.rise,.hb>.g>*,.hb>section,.hb>.card,.mod>*,.drw,.sheet,.sxp,.popm,.pvr,.emsg,.unsaved,.ll,.bt,.fc,.det,.call){animation-name:nFade!important;animation-delay:0s!important}.nest.rm :is(.mod>*,.drw,.sheet,.sxp,.popm,.pvr)[data-leaving]{animation-name:nFadeO!important}.nest.rm :is(.skc,.orb,.tst,.shake,.bar>i,.hb .bar>i,.mp i,.pr b,.tk i){animation:none!important}.nest.rm .skc::after{animation:none!important}.nest.rm :is(.toast,.toast[data-leaving]){transform:none!important}
 /* Icons (Tangent Hue's set, packages/web-ui/src/Icon.tsx). */
 .nest .ic{flex:none;display:block}
 .nest .itile{width:56px;height:56px;border-radius:16px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;flex:none}

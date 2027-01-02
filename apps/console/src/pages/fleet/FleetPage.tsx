@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dialog, EmptyCard, PageScope, EmptyNote, t as tr, Skeleton, useToast } from '@tangent/web-ui';
+import { Dialog, EmptyCard, NotYet, PageScope, EmptyNote, t as tr, Skeleton, useToast } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { url } from '../../app/base';
 import { useShellChrome } from '../../app/Layout';
@@ -25,15 +25,16 @@ export function FleetPage() { const app = useApp();
   // Dismissed for this person only, and remembered by the server.
   const dismiss = useMutation({ mutationFn: app.api.dismissIncident, onSuccess: refresh, onError: (e) => say((e as Error).message, 'bad') });
 
-  if (fleet.isError && !f) { return (
+  const failed = [fleet, schools].find((q) => q.isError && !q.data);
+  if (failed) { return (
       <PageScope page="fleet">
         <main className="mn"><header className="hd"><div><h1>{tr('console.fleet_page.fleet')}</h1></div></header>
-          <div><EmptyCard error title={tr('console.fleet_page.fleet')} chip={{ text: tr('console.fleet_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.fleet_page.that_didn_t_load')} body={(fleet.error as Error).message} actions={<button className="btn pri" onClick={() => void fleet.refetch()}>{tr('console.fleet_page.try_again')}</button>} /></div>
+          <div><EmptyCard error title={tr('console.fleet_page.fleet')} chip={{ text: tr('console.fleet_page.couldn_t_load'), tone: 'c' }} icon="warning" heading={tr('console.fleet_page.that_didn_t_load')} body={(failed.error as Error).message} actions={<button className="btn pri" onClick={() => void failed.refetch()}>{tr('console.fleet_page.try_again')}</button>} /></div>
         </main>
       </PageScope>
     );
   }
-  if (!f) { return (
+  if (!f || !schools.data) { return (
       <PageScope page="fleet">
         <main className="mn" aria-busy="true"><header className="hd"><div><h1>{tr('console.fleet_page.fleet')}</h1><p>&nbsp;</p></div></header>
           <Skeleton kind="cards" rows={3} />
@@ -51,6 +52,7 @@ export function FleetPage() { const app = useApp();
   const wave = rel ? Math.max(1, rel.waves.findIndex((w) => w.status === 'rolling' || w.status === 'halted') + 1 || rel.waves.filter((w) => w.status === 'done').length) : 0;
 
   const incident = f.incident;
+  const calm = !chrome.pending && !f.degraded && incident?.state !== 'open';
 
   const v = { ...chrome,
     openAlerts: () => setAlerts(true), onboard: app.can('schools.write') ? () => app.go('/onboarding/new') : undefined, openReleases: () => app.go('/releases'),
@@ -65,12 +67,12 @@ export function FleetPage() { const app = useApp();
     inc: incident ? { cls: incident.state === 'resolved' ? 'ok' : '', tag: incident.state === 'resolved' ? tr('console.fleet_page.resolved') : tr('console.fleet_page.incident', { p0: incident.schoolName ? ` · ${incident.schoolName}` : '' }),
       title: incident.title, body: incident.body, dismiss: () => dismiss.mutate(incident.id), open: incident.schoolId ? () => app.go(`/schools/${incident.schoolId}/technical`) : undefined } : null,
     alertsDialog: alerts && (
-      <Dialog title={tr('console.fleet_page.alerts')} tag={{ text: chrome.pending || (f.degraded && f.degraded > 0) || incident?.state === 'open' ? tr('console.fleet_page.needs_you') : tr('console.fleet_page.all_clear'), tone: chrome.pending || incident?.state === 'open' ? 'a' : 'g' }} onClose={() => setAlerts(false)} width={460}>
+      <Dialog title={tr('console.fleet_page.alerts')} tag={calm && !chrome.actions.data ? undefined : { text: calm ? tr('console.fleet_page.all_clear') : tr('console.fleet_page.needs_you'), tone: calm ? 'g' : 'a' }} onClose={() => setAlerts(false)} width={460}>
         <div className="stack">
           {incident?.state === 'open' && <div className="kv" style={{ alignItems: 'flex-start' }}><span><b style={{ color: 'var(--ink)' }}>{incident.title}</b><br /><small style={{ color: 'var(--ink3)' }}>{incident.body}</small></span><b><button className="btn sm" onClick={() => { setAlerts(false); app.go(incident.schoolId ? `/schools/${incident.schoolId}/technical` : '/health'); }}>{tr('console.fleet_page.open')}</button></b></div>}
           {chrome.pending > 0 && <div className="kv"><span>{tr('console.fleet_page.waiting_for_a_second_person', { n: chrome.pending })}</span><b><button className="btn sm" onClick={() => { setAlerts(false); app.go('/approvals'); }}>{tr('console.fleet_page.review')}</button></b></div>}
           {f.degraded > 0 && <div className="kv"><span>{tr('console.fleet_page.answering_slowly', { n: f.degraded })}</span><b><button className="btn sm" onClick={() => { setAlerts(false); app.go('/health'); }}>{tr('console.fleet_page.open_health')}</button></b></div>}
-          {!chrome.pending && !f.degraded && incident?.state !== 'open' && <EmptyNote icon="checkCircle" title={tr('console.fleet_page.nothing_needs_you_right_now')} body={tr('console.fleet_page.approvals_incidents_and_slow_schools')} />}
+          {calm && (!chrome.actions.data ? <NotYet q={chrome.actions} rows={2} /> : <EmptyNote icon="checkCircle" title={tr('console.fleet_page.nothing_needs_you_right_now')} body={tr('console.fleet_page.approvals_incidents_and_slow_schools')} />)}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}><button className="btn pri" onClick={() => setAlerts(false)}>{tr('console.fleet_page.done')}</button></div>
       </Dialog>
@@ -85,5 +87,5 @@ export function FleetPage() { const app = useApp();
         </div>
       </Dialog>
     ) : null };
-  return <FleetHue v={{ ...v, openApprovals: () => app.go('/approvals'), schoolHref: (id: string) => url(`/schools/${id}`), goSchool: (id: string) => app.go(`/schools/${id}`) }} f={f} schools={schools.data ?? []} actions={chrome.actions?.data ?? []} />;
+  return <FleetHue v={{ ...v, openApprovals: () => app.go('/approvals'), schoolHref: (id: string) => url(`/schools/${id}`), goSchool: (id: string) => app.go(`/schools/${id}`) }} f={f} schools={schools.data} actions={chrome.actions} />;
 }

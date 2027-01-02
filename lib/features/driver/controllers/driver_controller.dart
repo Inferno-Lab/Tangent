@@ -13,7 +13,6 @@ import 'package:tangent/core/widgets/ui/problems.dart';
 import 'package:tangent/data/models/driver.dart';
 import 'package:tangent/data/repositories/driver_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Whether this phone can say where it is: not known yet, yes, it must be asked, only the phone's settings can allow it, the
 /// phone's location is off, or it knows only roughly.
@@ -98,8 +97,6 @@ class DriverController extends GetxController with Loadable {
 
   String? markOf(DriverRoute route, String tripId, String studentId) =>
       route.marks.where((m) => m.tripId == tripId && m.studentId == studentId).firstOrNull?.event;
-
-  Future<void> call(String phone) => launchUrl(Uri(scheme: 'tel', path: phone));
 
   Future<void> start(DriverRoute route) => _act(() async {
     trail.clear();

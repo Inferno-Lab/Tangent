@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SERVICE_KINDS, fmtDate, fmtMoney, itemName, schoolToday, type ListItem, type ServiceEntry, type ServiceEntryPut, type ServiceKind, type StaffDocType, type StaffRow } from '@tangent/contracts';
-import { DateField, Dialog, EmptyNote, ErrorLine, Field, FormError, Icon, NumberField, SelectField, confirmFirst, t, useShake } from '@tangent/web-ui';
+import { DateField, Dialog, EmptyNote, ErrorLine, Field, FormError, Icon, NumberField, SelectField, confirmFirst, t, useShake, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AreaField, problem, useSetting } from '../../app/kit';
 
@@ -35,10 +35,9 @@ export function ServiceBook({ person, onClose }: { person: StaffRow; onClose: ()
   return (
     <Dialog title={t('admin.service_book.title', { name: person.name })} onClose={onClose} width={720}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.service_book.help')}</p>
+        <p>{t('admin.service_book.help')}</p>
         {err && <ErrorLine>{err}</ErrorLine>}
-        {q.isError ? <EmptyNote icon="warning" title={t('admin.service_book.did_not_load')} body={(q.error as Error).message} />
-          : q.isLoading ? null
+        {!q.data ? <NotYet q={q} rows={3} />
           : !rows.length ? <EmptyNote icon="checkCircle" title={t('admin.service_book.empty')} body={t('admin.service_book.empty_body')} />
           : <div className="rows lscroll">{rows.map((e) => {
             const left = e.until ? Math.round((Date.parse(e.until) - Date.parse(schoolToday())) / 86_400_000) : null;

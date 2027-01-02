@@ -8,7 +8,6 @@ import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/extensions.dart';
 import 'package:tangent/core/utils/formatters.dart';
 import 'package:tangent/core/utils/schedule.dart';
-import 'package:tangent/core/utils/view_state.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/glass.dart';
 import 'package:tangent/core/widgets/page.dart';
@@ -44,24 +43,44 @@ class AcademicsView extends GetView<AcademicsController> {
               ),
             ],
           ),
-          if (state == ViewState.success && controller.shelf.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _Shelf(controller: controller, selected: selected),
-          ],
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([
+              // Subjects come from the exams, the timetable or the homework: a school with none of them shows only its records.
+              if (SchoolConfig.has('exams') || SchoolConfig.has('timetable') || SchoolConfig.has('homework')) ...[
+                const SizedBox(height: 8),
+                SkeletonShelf([for (var i = 0; i < 7; i++) const _TileToCome()]),
+                const SizedBox(height: 16),
+                EduCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [Expanded(child: SkeletonText(context.type.capB, .6)), const SkeletonBox.stamp(112)]),
+                      const SizedBox(height: 10),
+                      SkeletonText(context.type.h3, .5),
+                      const SizedBox(height: 12),
+                      const SkeletonChips([180, 72]),
+                    ],
+                  ),
+                ),
+              ],
+              SectionLabel('academics.records'.tr),
+              _Records(controller: controller, waiting: true),
+            ]),
             state: state,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyTitle: 'academics.empty',
             emptyBody: 'academics.empty_body',
-            emptyArt: EmptyArt.results,
+            emptyArt: EmptyArt.subjects,
             emptyActions: [if (SchoolConfig.has('chat')) EmptyAction('common.ask_teacher', icon: PhosphorIconsRegular.chatCircle, onTap: () => ShellController.showTab('chat'))],
             // A school with neither exams, a timetable nor homework has no subjects to show, only its records.
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (controller.shelf.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _Shelf(controller: controller, selected: selected),
                   // 16 between parts (the spacing rule): the shelf sat right on top of this card.
                   const SizedBox(height: 16),
                   Rise(
@@ -135,6 +154,27 @@ class _Shelf extends StatelessWidget {
   }
 }
 
+/// A subject's tile on the [_Shelf] to come.
+class _TileToCome extends StatelessWidget {
+  const _TileToCome();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 120,
+    height: 112,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: context.app.paper, borderRadius: BorderRadius.circular(AppRadius.field)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        SkeletonText(context.type.h2, .4),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SkeletonText(context.type.capB, .8), SkeletonText(context.type.tiny, .5)]),
+      ],
+    ),
+  );
+}
+
 class _SubjectCard extends StatelessWidget {
   const _SubjectCard({required this.item, required this.examName});
 
@@ -196,9 +236,12 @@ class _SubjectCard extends StatelessWidget {
 }
 
 class _Records extends StatelessWidget {
-  const _Records({required this.controller});
+  const _Records({required this.controller, this.waiting = false});
 
   final AcademicsController controller;
+
+  /// The records by name, their figures still to come.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +253,7 @@ class _Records extends StatelessWidget {
     final next = controller.next;
     final rows = [
       if (SchoolConfig.has('attendance')) (
-        '${summary?.percent.round() ?? 0}%',
+        summary?.shown ?? '—',
         'attendance.title'.tr,
         '${DateFormat('MMMM').format(Clock.now())} · ${'academics.streak'.trn(controller.streak)}',
         AppRoutes.attendance,
@@ -268,11 +311,13 @@ class _Records extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: 76,
-                      child: Text(
-                        rows[i].$1,
-                        maxLines: 1,
-                        style: rows[i].$1.length > 4 ? AppText.h3(height: 1, color: context.app.ink) : AppText.h2(height: 1, color: context.app.ink),
-                      ),
+                      child: waiting
+                          ? SkeletonText(AppText.h2(height: 1), .6)
+                          : Text(
+                              rows[i].$1,
+                              maxLines: 1,
+                              style: rows[i].$1.length > 4 ? AppText.h3(height: 1, color: context.app.ink) : AppText.h2(height: 1, color: context.app.ink),
+                            ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -280,7 +325,10 @@ class _Records extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(rows[i].$2, style: context.type.t),
-                          Text(rows[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
+                          if (waiting)
+                            SkeletonText(context.type.cap, .8)
+                          else
+                            Text(rows[i].$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.type.cap),
                         ],
                       ),
                     ),

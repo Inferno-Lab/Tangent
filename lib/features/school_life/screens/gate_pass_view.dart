@@ -35,14 +35,40 @@ class GatePassScreen extends GetView<GatePassController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: controller.children.isEmpty || !leaves ? null : Btn('gate.leave_early', expand: true, icon: PhosphorIconsRegular.doorOpen, onPressed: () => unawaited(showSheet<void>(const _AskSheet()))),
+      bottomBar: !leaves || (controller.children.isEmpty && !controller.isLoading) ? null : Btn('gate.leave_early', expand: true, icon: PhosphorIconsRegular.doorOpen, onPressed: controller.isLoading ? null : () => unawaited(showSheet<void>(const _AskSheet()))),
       children: [
         const Rise(child: PageTitle('gate.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 12),
+            EduCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text('gate.code_today'.tr, style: context.type.cap),
+                  const SizedBox(height: 6),
+                  SkeletonText(context.type.h1, 136, align: AlignmentDirectional.center),
+                  const SizedBox(height: 6),
+                  Text('gate.code_help'.tr, style: context.type.cap, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+            if (leaves) ...[
+              const SectionLabel('gate.passes'),
+              SkeletonText(context.type.cap, .5),
+            ],
+            if (collects) ...[
+              const SkeletonLabel(width: 120),
+              SkeletonRows(
+                1,
+                (i) => SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox(width: 18, height: 18), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+              ),
+            ],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
-          emptyArt: EmptyArt.leave,
+          emptyArt: EmptyArt.gatePass,
           emptyTitle: 'gate.empty',
           emptyBody: 'gate.empty_body',
           child: v == null ? const SizedBox.shrink() : Column(

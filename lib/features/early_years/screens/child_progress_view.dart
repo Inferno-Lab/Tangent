@@ -28,11 +28,20 @@ class ChildProgressView extends GetView<ChildProgressController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: card == null ? null : Btn('progress.pdf', expand: true, kind: BtnKind.quiet, icon: PhosphorIconsRegular.filePdf, action: () => controller.open(card)),
+      bottomBar: card == null && !controller.isLoading ? null : Btn('progress.pdf', expand: true, kind: BtnKind.quiet, icon: PhosphorIconsRegular.filePdf, action: card == null || controller.isLoading ? null : () => controller.open(card)),
       children: [
-        Rise(child: PageTitle('progress.title', subtitle: card == null ? null : {card.term, card.year}.join(' · '))),
+        Rise(child: PageTitle('progress.title', waiting: controller.isLoading, subtitle: card == null ? null : {card.term, card.year}.join(' · '))),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            for (var i = 0; i < 3; i++) ...[
+              const SkeletonLabel(top: 16, width: 160),
+              SkeletonRows(
+                3,
+                (i) => SkeletonRow([context.type.ts, context.type.ts], i: i, end: const Row(children: [SkeletonBox(width: 20, height: 20), SizedBox(width: 6), SkeletonBox(width: 76, height: 10)])),
+              ),
+            ],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.progress,

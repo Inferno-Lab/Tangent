@@ -7,18 +7,20 @@
 //   node tools/check-pages.mjs --changed       only pages whose files changed since origin/main
 //   node tools/check-pages.mjs --full          360, 390, 768 and 1440, light and dark     (CI)
 //   options: --only admin|console  --pages a,b  --sizes 1440x900,390x844  --dark|--light|--both  --rtl  --lang hi|gu  --workers 6
-//            --scans gaps,fit,cutoff,scroll,tight,align,long,empty|all (reported; they fail the run only with --strict)  --shots dir
+//            --scans gaps,holes,fit,cutoff,scroll,tight,align,long,empty…|all (reported; they fail the run only with --strict)  --shots dir
 //            --lang: the admin in that language (its English left showing fails the page); --rtl is --lang ar
 //            --popups: also opens each page's drawers and dialogs (its first row, its Add/New/Edit… buttons) and the editors that
 //            open in the page (a setting's Change), and checks them; --deep opens every such button, not the first eight;
 //            --as all|accountant,librarian: the admin as those people (manifest keys), each on their own menu: the forms only they
 //            can open are opened by them; with --popups, a button an earlier person already opened is not opened again
 //            --errors also presses Save on each new form while it is empty and checks it with its messages showing (changes data)
+//            --slow: what a page says before it knows. Each page twice, its answers let in one at a time, the first asked first and then
+//            the last: a page that says something is empty, “No …” or 0 and then takes it back fails (with --popups, its popups too)
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { auditPage, settled } from './lib/audit.mjs';
+import { auditPage, early, settled, watchEmpty } from './lib/audit.mjs';
 import { adminPaths as pages, consolePaths } from './lib/pages.mjs';
 import * as scans from './lib/scans.mjs';
 import { SCHOOL, adminKey, call, consoleKey, manifest, signInContext } from './dataset/session.mjs';
@@ -27,7 +29,9 @@ const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const val = (n) => (has(n) ? args[args.indexOf(n) + 1] : undefined);
 const full = has('--full');
-const only = val('--only');
+const slow = has('--slow');
+// (those people are the school's: the console has its own)
+const only = val('--as') ? 'admin' : val('--only');
 const shots = val('--shots');
 const lang = val('--lang') ?? (has('--rtl') ? 'ar' : undefined);
 // In another language: the words back to English (a button's text tells what it opens), and the English that has a translation.
@@ -80,7 +84,8 @@ const scope = has('--changed') ? changedScope() : null;
 if (only !== 'console') {
   const key = await adminKey();
   sessions.push(key);
-  let paths = [...pages, '/apply', '/nope'];
+  // No menu lists what a person sees before they are signed in.
+  let paths = [...pages, '/login', '/apply', '/nope'];
   if (scope) {
     const known = new Set(paths.map((p) => p.split('/')[1]));
     const all = scope.allAdmin || [...scope.admin].some((a) => ![...known].some((k) => k && (k.startsWith(a.replace(/s$/, '')) || a.startsWith(k))));
@@ -91,7 +96,7 @@ if (only !== 'console') {
 if (only !== 'admin') {
   const c = await consoleKey();
   sessions.push(c.key);
-  let paths = consolePaths(c.school);
+  let paths = [...consolePaths(c.school), '/login', '/join?token=checked', '/join'];
   if (scope) {
     const known = new Set(paths.map((p) => p.split('/')[1]));
     const all = scope.allConsole || [...scope.console].some((a) => ![...known].some((k) => k && (k.startsWith(a.replace(/s$/, '')) || a.startsWith(k))));
@@ -109,7 +114,7 @@ const started = Date.now();
 console.log(`${jobs.length} pages × ${SIZES.length} sizes × ${THEMES.length} themes = ${items.length} loads on ${WORKERS} workers${SCANS.length ? `, with ${SCANS.join(', ')}` : ''}`);
 
 // Buttons that open a popup without changing anything; anything that sends, deletes or pays is never pressed.
-const OPENS = /^(add|new|edit|record|invite|ask|collect|message|change|create|set up|plan|book|issue|mark|upload|import|filter|more|view|open|choose|assign|move|log|write|compose|schedule|request|apply|enter|details)\b/i;
+const OPENS = /^(add|new|edit|record|invite|ask|collect|message|change|create|set up|plan|book|issue|mark|upload|import|filter|more|view|open|choose|assign|move|log|write|compose|schedule|request|apply|enter|details|declined|lost|ranked|test times)\b/i;
 const NEVER = /delete|remove|send|publish|approve|reject|sign out|archive|undo|pay|refund|go live|run |export|print|download|erase|leave|reset|revoke|suspend|cancel|authenticator|switch o|done/i;
 const POP = '.mod .dlg, .drw, .popm';
 const opened = new Set();
@@ -127,6 +132,7 @@ const openersIn = (page, root) => page.evaluate(([sel, o, n, words]) => {
 }, [root, OPENS.source, NEVER.source, Object.fromEntries(toEnglish)]).catch(() => []);
 const press = async (page, root, op) => {
   const at = page.locator(root).last();
+  await page.evaluate(() => { window.__gone = []; }).catch(() => undefined);
   await (op.row !== undefined ? at.locator('.rw, tr').nth(op.row) : at.locator('button').nth(op.i)).click({ timeout: 2000 }).catch(() => undefined);
   await page.waitForTimeout(450);
 };
@@ -135,10 +141,14 @@ async function popups(page, url, deeper = false) {
   const note = (where, name, found) => { for (const f of found) out.push(`${where}: ${name}${f}`); };
   /** Everything checked in the popup on top. */
   const look = async (label, op) => {
+    // What it loads for itself (a student's drawer) is part of it.
+    await settled(page, 8000);
+    note(`popup from ${label}`, 'too early: ', await early(page, slow).catch(() => []));
+    if (slow) return;
     note(`popup from ${label}`, '', await auditPage(page).catch(() => []));
     await page.evaluate((sel) => { window.__scanRoot = [...document.querySelectorAll(sel)].at(-1); }, POP);
     // The older popup scans read rolling counters and help lines as faults: they fail only with --strict.
-    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+    for (const s of [...(has('--strict') ? ['align', 'empty', 'cutoff'] : []), 'fields', 'holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note(`popup from ${label}`, `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
     if (lang && url.startsWith(ADMIN)) note(`popup from ${label}`, 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
     if (has('--errors') && /^(add|new|create|invite|record|book|issue|plan|log|request|ask)\b/i.test(op.t ?? '')) {
       await page.locator(POP).last().locator('.btn.pri:enabled').last().click({ timeout: 1500 }).catch(() => undefined);
@@ -168,7 +178,7 @@ async function popups(page, url, deeper = false) {
       if (has('--deep') && op.row !== undefined && !deeper) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
         await settled(page);
-        for (const s of ['fields', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
+        for (const s of ['fields', 'holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops', 'lines', 'ux']) note('the page its first row opens', `${s}: `, await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`]));
         if (lang && url.startsWith(ADMIN)) note('the page its first row opens', 'english: ', await page.evaluate(scans.english, translated).catch(() => []));
         note('the page its first row opens', '', await popups(page, to, true));
       }
@@ -228,6 +238,7 @@ async function worker() {
   // Both apps' sign-ins are in place before any page script runs; a token refresh answers with a live token.
   await signInContext(ctx, ...sessions);
   if (lang) await ctx.addInitScript((l) => { try { if (!localStorage.getItem('tangent.language')) localStorage.setItem('tangent.language', JSON.stringify({ lang: l, chosen: true })); } catch {} }, lang);
+  await ctx.addInitScript(watchEmpty);
   const page = await ctx.newPage();
   // A phone's or tablet's scrollbar floats over the page and takes no room; a computer's keeps its strip (nest.css, scrollbar-gutter).
   // Not an init script: those run in frames too, and an email's sandboxed preview (the Test inbox) refuses any script.
@@ -239,6 +250,23 @@ async function worker() {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   page.on('response', (r) => { if ((r.status() >= 400 && r.status() !== 404) || (r.status() === 404 && !/\/nope/.test(current))) errors.push(`${r.status()} ${r.request().method()} ${r.url().replace(API, '').replace(ADMIN, '').replace(CONSOLE, '')}`); });
+  // --slow: every request is asked at once and its answer waits its turn, so a page meets its data in an order the server's speed does not choose.
+  const turns = [];
+  let letting = false, lastFirst = false;
+  if (slow) await page.route((u) => u.pathname.includes('/v1/') && !u.pathname.includes('/auth/'), async (r) => {
+    const answer = r.fetch().catch(() => null);
+    turns.push(async () => { const a = await answer; await (a ? r.fulfill({ response: a }) : r.abort()).catch(() => undefined); });
+    if (letting) return;
+    letting = true;
+    while (turns.length) { await new Promise((ok) => setTimeout(ok, 120)); await (lastFirst ? turns.pop() : turns.shift())?.(); }
+    letting = false;
+  });
+  const report = (it, found, noted = []) => {
+    const all = [...errors.filter((e) => !refused(e)).map((e) => `error: ${e.slice(0, 160)}`), ...found];
+    if (all.length) problems++;
+    if (noted.length) scanned++;
+    if (all.length || noted.length) console.log(`${all.length ? '✗' : '·'} ${it.name} @${it.size[0]} ${it.dark ? 'dark' : 'light'}\n   ${[...all, ...noted].join('\n   ')}`);
+  };
   while (next < items.length) {
     const it = items[next++];
     const [w, h] = it.size;
@@ -246,6 +274,18 @@ async function worker() {
     current = it.url;
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: it.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
+    if (slow) {
+      const found = [];
+      for (lastFirst of [false, true]) {
+        turns.length = 0;
+        await page.goto(it.url, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message}`));
+        await settled(page);
+        found.push(...await early(page, true).catch(() => []));
+      }
+      if (has('--popups')) found.push(...await popups(page, it.url));
+      report(it, [...new Set(found)]);
+      continue;
+    }
     await page.goto(it.url, { waitUntil: 'networkidle' }).catch((e) => errors.push(`goto ${e.message}`));
     // Settled: no request in flight for half a second (networkidle), its heading drawn and no loading skeleton left (on a busy
     // machine the layout scan read a skeleton's blank boxes as holes), then a frame for late layout.
@@ -260,26 +300,28 @@ async function worker() {
         await new Promise((r) => setTimeout(r, 50));
       }
     }).catch(() => undefined);
+    const soon = await early(page).catch(() => []);
     const over = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })).catch(() => ({ sw: 0, cw: 0 }));
     const found = await auditPage(page).catch(() => []);
+    for (const f of soon) found.push(`too early: ${f}`);
     if (over.sw > over.cw + 1) found.unshift(`page scrolls sideways: ${over.sw} > ${over.cw}`);
     const noted = [];
-    for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch(() => [])) noted.push(`${s}: ${f}`);
+    for (const s of SCANS) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) noted.push(`${s}: ${f}`);
     // Enforced on every run, CI's too: a row of cards left half empty, page columns ending apart, a blank card, a tooltip off its
     // element, a list squaring a card's rounded corner. Each was "fixed" page by page and came back on another; now any page that has one fails. (A short page that ends
     // above the window is still only a note.)
-    if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch(() => [])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
+    if (!SCANS.includes('gaps')) for (const f of await page.evaluate(scans.gaps).catch((e) => [`scan failed: ${e.message}`])) if (!f.startsWith('hole under the last card')) found.push(`layout: ${f}`);
     if (SCANS.includes('gaps')) for (const f of noted.filter((x) => x.startsWith('gaps: ') && !x.startsWith('gaps: hole under the last card'))) found.push(`layout: ${f.slice(6)}`);
     // Before the tooltip scan, which leaves a tooltip over its last element; the review's findings (December 2026): a visible native file input, text one letter to a line, a control with no name or a hit under 24px, a page with no heading.
     if (!SCANS.includes('ux')) for (const f of await page.evaluate(scans.ux).catch((e) => [`scan failed: ${e.message}`])) found.push(`ux: ${f}`);
     else for (const f of noted.filter((x) => x.startsWith('ux: '))) found.push(f);
-    for (const f of await page.evaluate(scans.tips).catch(() => [])) found.push(`tooltip: ${f}`);
-    for (const f of await page.evaluate(scans.fields).catch(() => [])) found.push(`fields: ${f}`);
+    for (const f of await page.evaluate(scans.tips).catch((e) => [`scan failed: ${e.message}`])) found.push(`tooltip: ${f}`);
+    for (const f of await page.evaluate(scans.fields).catch((e) => [`scan failed: ${e.message}`])) found.push(`fields: ${f}`);
     // The owner's December list: controls off one line or of two heights, things that look like they do something and do not, and
     // dropdowns and calendars that run out of the window.
-    for (const s of ['level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
+    for (const s of ['holes', 'level', 'looks', 'pairs', 'numbers', 'twice', 'dots', 'pops']) for (const f of await page.evaluate(scans[s]).catch((e) => [`scan failed: ${e.message}`])) found.push(`${s}: ${f}`);
     if (lang && it.path !== undefined) for (const f of await page.evaluate(scans.english, translated).catch((e) => [`scan failed: ${e.message}`])) found.push(`english: ${f}`);
-    for (const f of await page.evaluate(scans.corners).catch(() => [])) found.push(`corners: ${f}`);
+    for (const f of await page.evaluate(scans.corners).catch((e) => [`scan failed: ${e.message}`])) found.push(`corners: ${f}`);
     for (const f of await page.evaluate(scans.emptysize).catch((e) => [`scan failed: ${e.message}`])) found.push(`empty size: ${f}`);
     // The owner's line faults (December 2026): a column title off its values, text touching text, wrapped chips with no room
     // between their lines, a part floating mid-row, an action pushed below its list, a box wider than its one control.
@@ -288,10 +330,7 @@ async function worker() {
     for (const f of await page.evaluate(scans.longdata).catch((e) => [`scan failed: ${e.message}`])) found.push(`long data: ${f}`);
     if (has('--popups')) for (const f of await popups(page, it.url)) found.push(f);
     if (shots) await page.screenshot({ fullPage: true, path: `${shots}/${it.name.replace(/[/?&=%:*"<>|]/g, '_')}-${w}-${it.dark ? 'dark' : 'light'}.png` });
-    const all = [...errors.filter((e) => !refused(e)).map((e) => `error: ${e.slice(0, 160)}`), ...found];
-    if (all.length) problems++;
-    if (noted.length) scanned++;
-    if (all.length || noted.length) console.log(`${all.length ? '✗' : '·'} ${it.name} @${w} ${it.dark ? 'dark' : 'light'}\n   ${[...all, ...noted].join('\n   ')}`);
+    report(it, found, noted);
   }
   await ctx.close();
 }
@@ -310,6 +349,7 @@ if (val('--as')) {
 } else await round();
 await browser.close();
 const secs = Math.round((Date.now() - started) / 1000);
-for (const line of await steady([jobs.find((j) => j.name.startsWith('admin') && !/apply|nope/.test(j.name)), jobs.find((j) => j.name.startsWith('console'))].filter(Boolean))) { console.log(`✗ ${line}`); problems++; }
+const signedIn = (app) => jobs.find((j) => j.name.startsWith(app) && !/apply|nope|login|join/.test(j.name));
+for (const line of await steady([signedIn('admin'), signedIn('console')].filter(Boolean))) { console.log(`✗ ${line}`); problems++; }
 console.log(`\n${problems ? `${problems} page views with problems` : 'All pages clean'}${SCANS.length ? `; ${scanned} with scan notes` : ''} (${loads} loads in ${secs}s)`);
 process.exit(problems || (has('--strict') && scanned) ? 1 : 0);

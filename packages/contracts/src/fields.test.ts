@@ -33,7 +33,8 @@ describe('a phone answer in the school’s own fields', () => {
   it('follows the school’s country, as every other phone field does', () => {
     const defs: FieldDef[] = [{ key: 'alt', label: 'Second phone', kind: 'phone' }];
     setLocaleSource(() => ({ country: 'GB' }));
-    expect(checkCustom(defs, { alt: '07700 900123' }, true).errors).toEqual({});
+    // Kept in full, as the field says while it is typed.
+    expect(checkCustom(defs, { alt: '07700 900123' }, true)).toEqual({ values: { alt: '+447700900123' }, errors: {} });
     expect(checkCustom(defs, { alt: '12345' }, true).errors.alt).toBeTruthy();
     expect(checkCustom(defs, { alt: '+33 6 12 34 56 78' }, true).errors).toEqual({});
     setLocaleSource(() => undefined);

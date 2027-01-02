@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { schoolToday, type ObservationRow, type ProgressChild, type ProgressPage as PageData, type Permission } from '@tangent/contracts';
-import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, busyFor, confirmFirst, t, useMore } from '@tangent/web-ui';
+import { AreaField, Checkbox, DateField, Dialog, EmptyNote, EmptyState, Icon, Select, SelectField, busyFor, confirmFirst, t, useMore, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { AddBtn, Attach, dateLabel, openPdf, stamp } from '../../app/kit';
 import { Card, Page, useToast } from '../../app/Page';
@@ -16,7 +16,7 @@ export function ProgressPage() { const app = useApp();
   const { toast, say } = useToast();
   const { tab, tabs } = usePageTabs('/progress');
   const can = (p: Permission) => app.user.permissions.includes(p);
-  const { classId, picker, loading } = useClassFilter();
+  const { classId, picker, loading, error } = useClassFilter();
   const [term, setTerm] = useState('');
   const key = ['progress', 'page', classId, term];
   const q = useQuery({ queryKey: key, queryFn: () => app.api.progress.page(classId, term || undefined), enabled: !!classId });
@@ -32,11 +32,11 @@ export function ProgressPage() { const app = useApp();
   const d = q.data, due = d?.students.filter((s) => !s.sentAt && rated(d, s) > 0).length ?? 0, any = d?.students.some((s) => rated(d, s) > 0);
   return (
     <Page title={t('admin.progress.title')} sub={t('admin.progress.sub')} toast={toast} tabs={tabs} loading={loading || (q.isLoading && !!classId) || (tab === 'observations' && notes.isLoading && !!classId)}
-      error={q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : notes.isError && !notes.data ? { message: notes.error.message, retry: () => void notes.refetch() } : null}
+      error={error ?? (q.isError && !d ? { message: q.error.message, retry: () => void q.refetch() } : notes.isError && !notes.data ? { message: notes.error.message, retry: () => void notes.refetch() } : null)}
       filters={<>{picker}{tab !== 'observations' && (d?.terms.length ?? 0) > 1 && <Select compact aria-label={t('admin.progress.term')} value={d!.termId} onChange={setTerm} options={d!.terms.map((x) => ({ value: x.id, label: x.name }))} />}</>}
       actions={tab === 'observations' ? can('progress.write') && d?.students.length ? <AddBtn onClick={() => setNoting(true)}>{t('admin.progress.write_note')}</AddBtn> : undefined
         : any ? <><button className="btn" disabled={busyFor(print, undefined)} onClick={() => print.mutate(undefined)}><Icon name="print" />{t('admin.progress.print_all')}</button>
-          {can('progress.send') && due > 0 && <button className="btn pri" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.progress.send_q', { n: due }), body: t('admin.progress.send_body'), yes: t('admin.kit.send') }, () => send.mutate())}>{t('admin.progress.send')}</button>}</> : undefined}
+          {can('progress.send') && due > 0 && <button className="btn pri" disabled={send.isPending} onClick={() => confirmFirst({ title: t('admin.progress.send_q', { n: due }), body: t('admin.progress.send_body'), yes: t('admin.kit.send'), danger: false }, () => send.mutate())}>{t('admin.progress.send')}</button>}</> : undefined}
       overlays={<>
         {filling && d && <FillDialog page={d} child={filling} onClose={() => setFilling(null)} onDone={(p) => { qc.setQueryData(key, p); setFilling(null); say(t('admin.kit.saved')); }} />}
         {card && d && <CardDialog child={card} termId={d.termId} onClose={() => setCard(null)} />}
@@ -85,7 +85,7 @@ function CardDialog({ child, termId, onClose }: { child: ProgressChild; termId: 
   const part = (title: string, rows: { k: string; v: string }[]) => rows.length > 0 && <div><div className="lbl">{title}</div>{rows.map((r) => <div key={r.k} className="kv"><span>{r.k}</span><b>{r.v}</b></div>)}</div>;
   return (
     <Dialog title={child.name} tag={c ? { text: `${c.className} · ${c.term}`, tone: 'v' } : undefined} width={620} onClose={onClose}>
-      {q.isError ? <EmptyNote icon="warning" title={t('admin.progress.card_did_not_load')} body={q.error.message} /> : !c ? <div className="skc" style={{ height: 240, borderRadius: 12 }} /> : <div className="stack">
+      {!c ? <NotYet q={q} /> : <div className="stack">
         {part(t('admin.progress.about'), [...(c.attendance ? [{ k: t('admin.progress.attendance'), v: t('admin.progress.days_of', { n: c.attendance.present, of: c.attendance.days }) }] : []), ...c.measures.map((m) => ({ k: m.name, v: m.value }))])}
         {c.groups.map((g) => <div key={g.name}>{part(g.name || t('admin.progress.skills'), g.skills.map((s) => ({ k: s.name, v: s.level })))}</div>)}
         {part(t('admin.progress.notes'), c.observations.map((o) => ({ k: dateLabel(o.on), v: o.text })))}

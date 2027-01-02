@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fmtDate, fmtMoney, schoolToday, taxYearOf, taxYearSpan, type PayRun, type PayRunStatus, type StaffPay } from '@tangent/contracts';
-import { Dialog, EmptyCard, EmptyNote, EmptyState, ErrorLine, FormError, MonthField, SelectField, confirmFirst, saveFile, t, useShake } from '@tangent/web-ui';
+import { Dialog, EmptyCard, EmptyNote, EmptyState, ErrorLine, FormError, MonthField, SelectField, confirmFirst, saveFile, t, useShake, NotYet, Skeleton } from '@tangent/web-ui';
 import { PayEdit } from './PayEdit';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
@@ -41,8 +41,8 @@ export function PayrollPage() {
 function Runs({ canManage, onMake, onOpen }: { canManage: boolean; onMake: () => void; onOpen: (id: string) => void }) {
   const app = useApp();
   const q = useQuery({ queryKey: ['payroll-runs'], queryFn: () => app.api.payroll.runs() });
-  if (q.isLoading) return null;
-  if (q.isError) return <EmptyCard error title={t('admin.payroll.title')} heading={t('admin.payroll.did_not_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('admin.settings_view.try_again')}</button>} />;
+  if (q.isLoading) return <Skeleton kind="rows" rows={4} />;
+  if (q.isError && !q.data) return <EmptyCard error title={t('admin.payroll.title')} heading={t('admin.payroll.did_not_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('admin.settings_view.try_again')}</button>} />;
   const runs = q.data ?? [];
   if (!runs.length) return <div><EmptyState scene="payroll" onAction={canManage ? onMake : undefined} /></div>;
   return (
@@ -80,7 +80,7 @@ function MakeRun({ onClose, onDone }: { onClose: () => void; onDone: (id: string
   return (
     <Dialog title={t('admin.payroll.work_out')} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{t('admin.payroll.work_out_help')}</p>
+        <p>{t('admin.payroll.work_out_help')}</p>
         <MonthField label={t('admin.payroll.month')} value={month} onChange={setMonth} max={thisMonth()} />
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
@@ -109,7 +109,7 @@ function RunView({ id, canManage, say, onClose }: { id: string; canManage: boole
   const busy = again.isPending || approve.isPending || paid.isPending || remove.isPending;
   return (
     <Dialog title={r ? t('admin.payroll.pay_for', { month: monthName(r.month) }) : t('admin.payroll.title')} onClose={onClose} width={860}>
-      {q.isError ? <EmptyNote icon="warning" title={t('admin.payroll.did_not_load')} body={(q.error as Error).message} /> : !r ? null : (
+      {!r ? <NotYet q={q} /> : (
         <div className="stack">
           <div className="tgrow" style={{ gap: 8 }}>
             <span className={`chip ${STATUS[r.status][1]}`}>{t(STATUS[r.status][0])}</span>
@@ -118,13 +118,13 @@ function RunView({ id, canManage, say, onClose }: { id: string; canManage: boole
             <span className="chip g">{r.status === 'paid' ? t('admin.payroll.paid_n', { n: fmtMoney(r.net) }) : t('admin.payroll.to_pay_n', { n: fmtMoney(r.net) })}</span>
             {r.employer > 0 && <span className="chip">{t('admin.payroll.school_adds_n', { n: fmtMoney(r.employer) })}</span>}
           </div>
-          <p className="help" style={{ margin: 0 }}>
+          <p className="help">
             {r.status === 'draft' ? (r.secondPerson ? t('admin.payroll.draft_help_second') : t('admin.payroll.draft_help'))
               : r.status === 'waiting' ? t('admin.payroll.waiting_help')
               : r.status === 'approved' ? t('admin.payroll.approved_help', { name: r.approvedBy ?? '' })
               : t('admin.payroll.paid_help', { date: fmtDate(r.paidOn!, 'dayYear') })}
           </p>
-          {r.missing.length > 0 && r.status === 'draft' && <p className="help" style={{ margin: 0 }}>{t('admin.payroll.missing', { n: r.missing.length })}</p>}
+          {r.missing.length > 0 && r.status === 'draft' && <p className="help">{t('admin.payroll.missing', { n: r.missing.length })}</p>}
           {err && <ErrorLine>{err}</ErrorLine>}
           {!r.slips.length ? <EmptyNote icon="staff" title={t('admin.payroll.no_slips')} body={t('admin.payroll.no_slips_body')} /> : (
             <div className="rows lscroll">{r.slips.map((s) => (
@@ -152,7 +152,7 @@ function RunView({ id, canManage, say, onClose }: { id: string; canManage: boole
               <button type="button" className="btn pri" disabled={busy || !r.slips.length} onClick={() => approve.mutate()}>{r.secondPerson ? t('admin.payroll.send_for_approval') : t('admin.payroll.approve')}</button>
             </>}
             {canManage && r.status === 'approved' && <button type="button" className="btn pri" disabled={busy}
-              onClick={() => confirmFirst({ title: t('admin.payroll.paid_q'), body: t('admin.payroll.paid_body', { n: r.people }), yes: t('admin.payroll.mark_paid') }, () => paid.mutate())}>{t('admin.payroll.mark_paid')}</button>}
+              onClick={() => confirmFirst({ title: t('admin.payroll.paid_q'), body: t('admin.payroll.paid_body', { n: r.people }), yes: t('admin.payroll.mark_paid'), danger: false }, () => paid.mutate())}>{t('admin.payroll.mark_paid')}</button>}
           </div>
         </div>
       )}
@@ -168,8 +168,8 @@ function Pays({ canManage, say }: { canManage: boolean; say: Say }) {
   const [year, setYear] = useState(now);
   const [editing, setEditing] = useState<StaffPay | null>(null);
   const form = async (p: StaffPay) => { try { saveFile(await app.api.payroll.taxForm(p.userId, year), `${p.name} ${taxYearSpan(year, starts).label}.pdf`); } catch (e) { say((e as Error).message, 'bad'); } };
-  if (q.isLoading) return null;
-  if (q.isError) return <EmptyCard error title={t('admin.payroll.title')} heading={t('admin.payroll.did_not_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('admin.settings_view.try_again')}</button>} />;
+  if (q.isLoading) return <Skeleton kind="rows" rows={4} />;
+  if (q.isError && !q.data) return <EmptyCard error title={t('admin.payroll.title')} heading={t('admin.payroll.did_not_load')} body={(q.error as Error).message} actions={<button className="btn pri" onClick={() => void q.refetch()}>{t('admin.settings_view.try_again')}</button>} />;
   const rows = q.data ?? [];
   if (!rows.length) return <div><EmptyState scene="staffpay" onAction={() => app.go('/staff')} /></div>;
   const unset = rows.filter((r) => !r.set).length;

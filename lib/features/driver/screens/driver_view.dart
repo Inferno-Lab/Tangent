@@ -7,6 +7,7 @@ import 'package:tangent/core/theme/app_colors.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/validators.dart';
 import 'package:tangent/core/utils/extensions.dart';
+import 'package:tangent/core/utils/open_link.dart';
 import 'package:tangent/core/widgets/empty_kit.dart';
 import 'package:tangent/core/widgets/page.dart';
 import 'package:tangent/core/widgets/sheets.dart';
@@ -47,7 +48,7 @@ class DriverView extends GetView<DriverController> {
         children: [
           Rise(child: PageTitle('driver.title', subtitle: DateFormat('EEEE d MMMM').format(Clock.now()))),
           ViewStateView(
-            skeleton: const SkeletonCards(),
+            skeleton: Skeleton([const SizedBox(height: 16), if (map) const _MapCardToCome() else const _RouteCardToCome()]),
             state: controller.state.value,
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
@@ -190,6 +191,49 @@ class _MapCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [_MapCard] to come: how many children, the map, who sees the bus, the stops, and the trip's button.
+class _MapCardToCome extends StatelessWidget {
+  const _MapCardToCome();
+
+  @override
+  Widget build(BuildContext context) => EduCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SkeletonRow([context.type.h2, context.type.cap], i: 3, padding: const EdgeInsets.all(16)),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SkeletonBox(height: 340, radius: AppRadius.field)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(children: [const SizedBox(width: 20, child: Center(child: SkeletonBox(width: 18, height: 18))), const SizedBox(width: 8), Expanded(child: SkeletonText(context.type.s, .6))]),
+        ),
+        for (var i = 0; i < 3; i++) ...[
+          const Hr(),
+          SkeletonRow([context.type.ts, context.type.cap], i: i, lead: const SkeletonBox.round(28), end: SkeletonText(context.type.s, 64)),
+        ],
+        const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 16), child: SkeletonBox(height: 56, radius: AppRadius.field)),
+      ],
+    ),
+  );
+}
+
+/// [_RouteCard] to come: the route, its bus and the trip's button.
+class _RouteCardToCome extends StatelessWidget {
+  const _RouteCardToCome();
+
+  @override
+  Widget build(BuildContext context) => EduCard(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SkeletonRow([context.type.h3, context.type.cap], i: 1, padding: EdgeInsets.zero),
+        const SizedBox(height: 16),
+        const SkeletonBox(height: 56, radius: AppRadius.field),
+      ],
+    ),
+  );
 }
 
 /// A stop's number, as its pin has it on the map; one the office has not placed has no pin, and its number no fill.
@@ -439,7 +483,7 @@ class _RiderRow extends StatelessWidget {
             ),
           for (final p in rider.calls)
             Pressable(
-              onTap: () => unawaited(controller.call(p.phone)),
+              onTap: () => unawaited(openContact(Uri(scheme: 'tel', path: p.phone))),
               label: 'driver.call'.trp({'name': p.name, 'child': rider.name}),
               excludeSemantics: true,
               child: Container(

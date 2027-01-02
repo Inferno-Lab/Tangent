@@ -47,11 +47,13 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
       ];
       return PageFrame(
         leading: const BackGlass(close: true),
-        actions: [if (n > 0 && !controller.done) Chip2('teacher.all_present'.tr, onTap: controller.allPresent)],
+        actions: [if (controller.isLoading || n > 0 && !controller.done) Chip2('teacher.all_present'.tr, onTap: controller.isLoading ? null : controller.allPresent)],
         topPadding: MediaQuery.paddingOf(context).top + 60,
         onRefresh: controller.load,
         edgeBar: true,
-        bottomBar: n == 0 || controller.done
+        bottomBar: controller.isLoading
+            ? const TeacherActionBar.waiting('teacher.save_roll')
+            : n == 0 || controller.done
             ? null
             : Semantics(
                 liveRegion: true,
@@ -69,38 +71,46 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
             builder: (context) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  cls == null ? 'teacher.attendance'.tr : 'teacher.class_n'.trp({'class': classLabel(cls)}),
-                  style: context.type.h2,
-                ),
+                if (cls == null && controller.isLoading)
+                  Sweep(child: SkeletonText(context.type.h2, .4))
+                else
+                  Text(
+                    cls == null ? 'teacher.attendance'.tr : 'teacher.class_n'.trp({'class': classLabel(cls)}),
+                    style: context.type.h2,
+                  ),
                 Text(DateFormat('EEEE d MMMM').format(Clock.now()), style: context.type.s),
-                if (n > 0) ...[
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
-                    children: [for (final (m, v, colour) in counts) _Count(m.name, v, colour)],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                    child: SizedBox(
-                      height: 10,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (_, v, colour) in counts)
-                            if (v > 0) Expanded(flex: v, child: ColoredBox(color: colour)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
           ViewStateView(
             state: controller.state.value,
+            skeleton: Skeleton([
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 24),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [SkeletonText(context.type.capB, 48), SkeletonText(context.type.h1, i == 0 ? 40 : 20)]),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const SkeletonBox(height: 10),
+              const SizedBox(height: 12),
+              for (final w in const [.94, .7]) SkeletonText(context.type.s, w),
+              const SizedBox(height: 8),
+              for (var i = 0; i < 10; i++) ...[
+                if (i > 0) const Hr(),
+                SkeletonRow(
+                  [context.type.t, context.type.s],
+                  i: i,
+                  lead: const SkeletonBox.round(36),
+                  end: const SkeletonBox.button(104),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                ),
+              ],
+            ]),
             onRetry: controller.load,
             errorKey: controller.errorMessage.value,
             emptyArt: EmptyArt.rollCall,
@@ -109,6 +119,27 @@ class MarkAttendanceView extends GetView<MarkAttendanceController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 24,
+                  runSpacing: 8,
+                  children: [for (final (m, v, colour) in counts) _Count(m.name, v, colour)],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  child: SizedBox(
+                    height: 10,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (_, v, colour) in counts)
+                          if (v > 0) Expanded(flex: v, child: ColoredBox(color: colour)),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (controller.done)
                   const _Saved()
                 else

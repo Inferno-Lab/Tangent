@@ -11,8 +11,9 @@ html{scrollbar-width:thin}
 
 /* A scroll area keeps a plain background: painted-in edge shadows (background-attachment: local) made every scroll frame repaint on the main thread, which is what made lists feel slow. The themed bar shows there is more. */
 .nest .popm,.nest .lscroll,.nest .tbl>.scroll-x{background:var(--s1)}
-/* A long list scrolls inside its card so the page keeps its shape. */
+/* A long list scrolls inside its card so the page keeps its shape; its rows keep their height, where the list is a column that flexes too. */
 .nest .lscroll,.nest .tbl>.scroll-x{max-height:min(66dvh,680px);overflow-y:auto}
+.nest .lscroll>*{flex-shrink:0}
 /* In a dialog the list leaves room for the title and the buttons, so the dialog never scrolls around it too. */
 .nest .dlg .lscroll{max-height:min(46dvh,680px)}
 .nest .lscroll>.grd.rw:first-child{border-top:0}
@@ -45,8 +46,6 @@ html{scrollbar-width:thin}
   .nest .inv,.nest .hwl{grid-template-columns:minmax(0,1fr) auto!important;row-gap:8px;align-items:center;padding-top:10px;padding-bottom:10px;height:auto!important}
   .nest .grd.th.inv{display:none}
   .nest .inv>:nth-child(even),.nest .hwl>:nth-child(even){justify-self:end}
-  .nest .adm{grid-template-columns:repeat(5,minmax(78%,1fr));scroll-snap-type:x proximity}
-  .nest .admc{scroll-snap-align:start}
   .nest .card>.ch .srch{flex:1 1 100%;min-width:0!important;order:3}
 }
 .nest .hwl .chip{justify-self:start}
@@ -54,7 +53,7 @@ html{scrollbar-width:thin}
 /* The page header sits above the cards that follow it, so a menu that grows out of a header button is never painted under them. */
 .nest .hd{position:relative;z-index:10}
 /* Every box that scrolls on its own scrolls on the compositor, like the page does, instead of repainting its rows on each frame. */
-.nest .lscroll,.nest .scroll-x,.nest .popm,.nest .rpl,.nest .sxl,.nest .sheet,.nest .adm,.nest .wst,.nest .db,.nest .tg,.nest .dlg,.nest .sbn,.nest .tbl{will-change:scroll-position}
+.nest .lscroll,.nest .scroll-x,.nest .popm,.nest .rpl,.nest .sxl,.nest .sheet,.nest .wst,.nest .db,.nest .tg,.nest .dlg,.nest .sbn,.nest .tbl{will-change:scroll-position}
 .nest .sxl{background:var(--s1)}
 /* A table that scrolls keeps its column titles in view. */
 .nest .scroll-x .grd.th,.nest .lscroll .grd.th{position:sticky;top:0;z-index:3;background:var(--s1)}

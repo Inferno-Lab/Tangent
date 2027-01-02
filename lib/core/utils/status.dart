@@ -18,26 +18,25 @@ class AttendanceSummary {
     required this.present,
     required this.absent,
     required this.lateCount,
-    required this.holiday,
   });
 
   final int present;
   final int absent;
   final int lateCount;
-  final int holiday;
 
-  double get percent {
-    final marked = present + absent + lateCount;
-    if (marked == 0) return 0;
-    return (present + lateCount) / marked * 100;
-  }
+  /// The days the school marked.
+  int get marked => present + absent + lateCount;
+
+  double get percent => marked == 0 ? 0 : (present + lateCount) / marked * 100;
+
+  /// The figure as every screen writes it: before a month's first marked day there is none, which is not "0%".
+  String get shown => marked == 0 ? '—' : '${percent.round()}%';
 
   // ignore: sort_constructors_first
   factory AttendanceSummary.from(List<AttendanceDay> days) {
     var present = 0;
     var absent = 0;
     var lateCount = 0;
-    var holiday = 0;
     for (final day in days) {
       switch (day.status) {
         case AttendanceStatus.present:
@@ -47,14 +46,12 @@ class AttendanceSummary {
         case AttendanceStatus.lateArrival:
           lateCount++;
         case AttendanceStatus.holiday:
-          holiday++;
       }
     }
     return AttendanceSummary(
       present: present,
       absent: absent,
       lateCount: lateCount,
-      holiday: holiday,
     );
   }
 }

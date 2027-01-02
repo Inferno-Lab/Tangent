@@ -24,6 +24,9 @@ abstract final class StorageKeys {
   static const notifyFees = 'notifyFees';
   static const readNotices = 'readNotices';
   static const recentSearches = 'recentSearches';
+
+  /// When a teacher's last lesson of each timetable day ends, in minutes ("mon": 905).
+  static const lessonsEnd = 'lessonsEnd';
 }
 
 class StorageService extends GetxService {

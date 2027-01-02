@@ -45,9 +45,8 @@ Reading the code and running its file reader showed:
 - A background job is leased for 5 minutes and the lease is not renewed (`packages/db/src/queue.ts`). A long import job would
   be started a second time while the first still runs. Big imports today avoid the queue and are lost if the server restarts.
 - The server runs with a 256 MB heap (`render.yaml`). A year of attendance already peaked at 289 MB of memory.
-- **Privacy gap that exists today:** erasing a past student (`eraseJob` in `year.service.ts`) does not clear the `custom`
-  field (where Aadhaar and APAAR are kept), `name_local`, `given_name`, `family_name` or `address_parts`. It also does not
-  reach uploaded files or old import batches.
+- **Closed:** erasing a past student reaches every field, uploaded file and old import batch (`apps/api/src/school/erasure.ts`).
+  A new table or column that holds something about a student must say there what erasing does to it; `erase.test.ts` fails until it does.
 
 What is good and stays: one transaction per import, exact undo, checks before writing, remembered matching, totals to compare,
 the country packs, custom fields, the private file store with virus scanning, and the existing Claude connection in the Hub.
@@ -291,7 +290,7 @@ This is children's data, and files from strangers are the most dangerous thing a
 | Too many people seeing files | Opening or downloading a file needs its own permission and is logged. ID numbers are masked in previews and never appear in logs |
 | Wrong roles given to staff | The console's import passes no grant check today. It will use the same check as the school's own import |
 | Data kept too long | Staged rows go 30 days after a file is finished. Originals go 90 days after go-live, or earlier if the school asks (both are settings). `import_batches.changes` is cleared once undo has passed |
-| Erasing a child | Reaches every place: `custom`, local and split names, address parts, staged rows, old records, page pictures and undo data. **Today it misses these** |
+| Erasing a child | Reaches every place: `custom`, local and split names, address parts, uploaded files and undo data (done). Staged rows, old records and page pictures join the list in `erasure.ts` when they are built |
 
 Aadhaar: UIDAI says [a child cannot be refused admission for lack of
 one](https://www.uidai.gov.in/images/news/Schools-cannot-deny-admission-for-lack-of-Aadhaar-UIDAI-Beyond-Teaching.pdf), so it is
@@ -337,7 +336,7 @@ Each step is its own branch and pull request, is useful by itself, and leaves to
 | Step | What is delivered | Finished when |
 | --- | --- | --- |
 | **0. Learn** | Collect real files from 5 to 10 schools, with permission and names removed: at least two ERPs, one desktop program, Excel-only schools, registers in Hindi and Gujarati. Try SheetJS and `mdb-reader` on them; measure memory and handwriting | We have a private set of real files and measured numbers. They are kept outside the repository |
-| **1. Stop the harm** `fix/import-wrong-reads` | Repeated headings kept apart. `(500)` no longer becomes a due. `9th B` and Hindi class names are read properly or asked about. Unclear dates ask. Unreadable formats and extra sheets say so. Unmatched columns and skipped rows are shown and kept. Erasing reaches every field | Every row of the table in section 2 is a test that failed before and passes after |
+| **1. Stop the harm** `fix/import-wrong-reads` | Repeated headings kept apart. `(500)` no longer becomes a due. `9th B` and Hindi class names are read properly or asked about. Unclear dates ask. Unreadable formats and extra sheets say so. Unmatched columns and skipped rows are shown and kept. Erasing reaches every field (done) | Every row of the table in section 2 is a test that failed before and passes after |
 | **2. Keep and count** `feat/import-ledger` | The new tables, file store, worker, renewed lease, and the ledger with its report | An import whose numbers do not add up cannot finish |
 | **3. Open** `feat/import-readers` | Rungs 1 to 4 and 7 of the ladder, in a separate process | One test file per format. Broken files fail cleanly |
 | **4. Match** `feat/import-recipes` | Layout steps, column scoring, value reading, recipes as data, the new console screens. `SOURCES` is deleted | A sheet per class, a column per day and two-row headings import with no code |

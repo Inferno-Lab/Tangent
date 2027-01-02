@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COPY_CONDITIONS, listLabel, listOptions, type BookRow, type CopyRow, type ListItem, type LoanRow, type ReservationRow } from '@tangent/contracts';
-import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyCard, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError } from '@tangent/web-ui';
+import { DateField, Dialog, Field, NumberField, Segmented, SelectField, useShake, EmptyCard, EmptyState, EmptyNote, currentLanguage, t as tr, busyFor, FormError, NotYet } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, AreaField, SEARCH, StudentPick, dateLabel, problem, stamp, useSetting } from '../../app/kit';
@@ -109,14 +109,14 @@ export function LibraryPage() { const app = useApp();
               </div></div>
             )}
             {books.length > 50 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px 16px', borderTop: '1px solid var(--line)', flexWrap: 'wrap' }}>
+              <div className="tgrow ends" style={{ padding: '12px 20px 16px', borderTop: '1px solid var(--line)' }}>
                 <span className="help">{tr('admin.library_page.range_of_titles', { from: (page - 1) * 50 + 1, to: Math.min(page * 50, books.length), total: books.length })}</span>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{tr('admin.library_page.previous')}</button><button className="btn sm" disabled={page * 50 >= books.length} onClick={() => setPage(page + 1)}>{tr('admin.library_page.next')}</button></span>
               </div>
             )}
           </Card>
         )}
-        {tab === 'loans' && lview === 'history' && <LoanHistory rows={past.data} loading={past.isLoading} error={past.isError ? (past.error as Error).message : ''} q={lq} />}
+        {tab === 'loans' && lview === 'history' && <LoanHistory past={past} q={lq} />}
         {tab === 'loans' && lview === 'out' && (!v.loans.length ? <EmptyCard title={tr('admin.library_page.out_now')} icon="library" heading={tr('admin.library_page.no_book_is_out')} body={tr('admin.library_page.books_issued_from_the_catalogue')} /> : (
           <Card style={{ padding: 0 }}>
               <div className="tbl scroll-x"><div style={{ minWidth: 880 }} className="lscroll">
@@ -187,7 +187,7 @@ function BookDialog({ book, types, categories, onClose, onDone }: { book: BookRo
           <Field placeholder={tr('admin.library_page.barcode_optional_example')} label={tr('admin.library_page.barcode_optional')} value={f.barcode} onChange={set('barcode')} error={err.barcode} maxLength={40} />
         </div>
         {listOptions(types, book?.itemType).length > 1 && <NumberField label={tr('admin.library_page.copies_2')} value={f.copies} onChange={set('copies')} min={0} max={500} error={err.copies} />}
-        {book && Number(f.copies || 0) < book.copies && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.fewer_copies')}</p>}
+        {book && Number(f.copies || 0) < book.copies && <p className="help">{tr('admin.library_page.fewer_copies')}</p>}
         <div className="two"><Field label={tr('admin.library_page.publisher')} value={f.publisher} onChange={set('publisher')} maxLength={120} placeholder={tr('admin.library_page.publisher_example')} /><Field label={tr('admin.library_page.edition')} value={f.edition} onChange={set('edition')} maxLength={40} placeholder={tr('admin.library_page.edition_example')} /></div>
         <div className="two"><Field label={tr('admin.library_page.year')} value={f.year} onChange={(x) => set('year')(x.replace(/\D/g, '').slice(0, 4))} error={err.year} maxLength={4} placeholder={tr('admin.library_page.year_example')} /><NumberField label={tr('admin.library_page.pages')} value={f.pages} onChange={set('pages')} min={1} max={20000} error={err.pages} /></div>
         <div className="two"><Field label={tr('admin.library_page.language')} value={f.language} onChange={set('language')} maxLength={40} placeholder={tr('admin.library_page.language_example')} />
@@ -226,8 +226,8 @@ function IssueDialog({ book, to: preset, copy, held, loanDays, onClose, onDone }
         {to === 'student'
           ? <StudentPick label={tr('admin.library_page.to')} value={student} onChange={(s) => { setStudent(s); setErr({}); }} error={err.studentId} />
           : <SelectField label={tr('admin.library_page.to')} value={staffId} onChange={setStaffId} error={err.staffUserId} options={[{ value: '', label: tr('admin.library_page.choose_a_member_of_staff') }, ...(staff.data ?? []).filter((p) => p.status === 'active').map((p) => ({ value: p.id, label: p.name }))]} />}
-        {copy && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.lending_copy', { accession: copy.accession })}</p>}
-        {held.length > 0 && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
+        {copy && <p className="help">{tr('admin.library_page.lending_copy', { accession: copy.accession })}</p>}
+        {held.length > 0 && <p className="help">{tr('admin.library_page.held_for', { names: held.map((r) => r.student).join(', ') })}</p>}
         <DateField label={tr('admin.library_page.due_back_blank_in_days', { loanDays })} value={due} onChange={setDue} />
         <FormError err={err} />
       </div>
@@ -257,15 +257,15 @@ function ReturnDialog({ loan, finesTo, lostTimes, onClose, onDone }: { loan: Loa
   return (
     <Dialog title={tr('admin.library_page.take_back_2', { title: loan.title })} onClose={onClose} width={500} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.from_borrower', { student: loan.student, className: loan.className })} {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
+        <p>{tr('admin.library_page.from_borrower', { student: loan.student, className: loan.className })} {loan.overdueDays > 0 ? tr('admin.library_page.it_is_days_late_the', { overdueDays: loan.overdueDays, amount: fmtMoney(loan.fine) }) : tr('admin.library_page.it_is_on_time')}</p>
         <Segmented label={tr('admin.library_page.how_it_came_back')} value={outcome} onChange={(o) => { setOutcome(o); setErr({}); if (o === 'lost' && !charge && loan.price > 0) setCharge(String(Math.round(loan.price * lostTimes * 100) / 100)); }} options={[{ value: 'returned', label: tr('admin.library_page.returned') }, { value: 'damaged', label: tr('admin.library_page.damaged') }, { value: 'lost', label: tr('admin.library_page.lost') }]} />
         {outcome !== 'returned' && <NumberField label={outcome === 'lost' ? tr('admin.library_page.what_it_costs_to_replace') : tr('admin.library_page.what_the_damage_costs')} value={charge} onChange={setCharge} min={0} max={100000} decimals
           hint={outcome === 'lost' && loan.price > 0 ? tr('admin.library_page.lost_suggested', { price: fmtMoney(loan.price), times: lostTimes }) : undefined} />}
-        {outcome === 'lost' && <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.one_copy_fewer_is_on')}</p>}
+        {outcome === 'lost' && <p className="help">{tr('admin.library_page.one_copy_fewer_is_on')}</p>}
         {owed > 0 && <>
           <Segmented label={tr('admin.library_page.the_fine')} value={fine} onChange={(v) => { setFine(v); setErr({}); }} options={[...(fees ? [{ value: 'bill' as const, label: tr('admin.library_page.add_to_fees') }] : []), { value: 'paid', label: tr('admin.library_page.paid_at_the_desk_2') }, { value: 'waive', label: tr('admin.library_page.waive_it') }]} />
           {fine === 'waive' && <AreaField placeholder={tr('admin.library_page.why_example')} label={tr('admin.library_page.why')} value={reason} onChange={(v) => { setReason(v); setErr({}); }} error={err.reason} rows={2} maxLength={200} />}
-          <p className="help" style={{ margin: 0 }}>{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
+          <p className="help">{fmtMoney(owed)} {tr('admin.library_page.in_all')}{fine === 'bill' ? tr('admin.library_page.as_a_library_fee_due') : '.'}</p>
         </>}
         <FormError err={err} />
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}>
@@ -286,9 +286,8 @@ function CopiesDialog({ book, canWrite, onClose, onChanged }: { book: BookRow; c
   return (
     <Dialog title={tr('admin.library_page.copies_of', { title: book.title })} onClose={onClose} width={760}>
       {edit ? <CopyEdit copy={edit} onBack={() => setEdit(null)} onDone={(m) => { setEdit(null); void list.refetch(); onChanged(m); }} /> : <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copies_help')}</p>
-        {list.isError ? <EmptyNote icon="warning" title={tr('admin.library_page.copies_did_not_load')} body={(list.error as Error).message} />
-          : list.isLoading ? <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_copies')}</p>
+        <p>{tr('admin.library_page.copies_help')}</p>
+        {!list.data ? <NotYet q={list} />
           : !rows.length ? <EmptyNote icon="library" title={tr('admin.library_page.no_copies')} body={tr('admin.library_page.no_copies_body')} />
           : <div className="tbl scroll-x"><div style={{ minWidth: 640 }} className="lscroll">
             <div className="grd th" style={{ '--cols': COPY_COLS } as React.CSSProperties}><span>{tr('admin.library_page.accession')}</span><span>{tr('admin.library_page.condition')}</span><span>{tr('admin.library_page.where_it_is')}</span><span></span></div>
@@ -322,7 +321,7 @@ function CopyEdit({ copy, onBack, onDone }: { copy: CopyRow; onBack: () => void;
   const go = () => (f.status === 'withdrawn' && f.why.trim().length < 3 ? (setErr({ why: tr('admin.library_page.say_why') }), shake.hit()) : save.mutate());
   return (
     <div className={`stack ${shake.cls}`}>
-      <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copy_no', { accession: copy.accession })}</p>
+      <p>{tr('admin.library_page.copy_no', { accession: copy.accession })}</p>
       <div className="two">
         <Field label={tr('admin.library_page.copy_label')} value={f.barcode} onChange={(v) => { setF({ ...f, barcode: v }); setErr({}); }} maxLength={40} error={err.barcode} placeholder={copy.accession} />
         <SelectField label={tr('admin.library_page.condition')} value={f.condition} onChange={(v) => setF({ ...f, condition: v as CopyRow['condition'] })} options={COPY_CONDITIONS.map((c) => ({ value: c, label: tr(`admin.library_page.cond_${c}`) }))} />
@@ -379,7 +378,7 @@ function ScanDialog({ busy, onClose, onCode }: { busy: boolean; onClose: () => v
     <Dialog title={tr('admin.library_page.scan_a_code')} onClose={onClose} width={460}>
       <div className="stack">
         {err ? <div className="emsg" role="alert">{err}</div> : <video ref={video} muted playsInline style={{ width: '100%', borderRadius: 16, background: 'var(--ink)', aspectRatio: '4 / 3', objectFit: 'cover' }} />}
-        <p className="help" style={{ margin: 0 }}>{busy ? tr('admin.library_page.looking_it_up') : tr('admin.library_page.hold_the_barcode_or_isbn')}</p>
+        <p className="help">{busy ? tr('admin.library_page.looking_it_up') : tr('admin.library_page.hold_the_barcode_or_isbn')}</p>
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{tr('admin.library_page.cancel')}</button></div>
       </div>
     </Dialog>
@@ -403,13 +402,12 @@ function CancelDialog({ title, onClose, onSend, busy }: { title: string; onClose
 }
 
 /** Every loan the library has made, newest first: who had which book, when it went out and came back, and any fine. */
-function LoanHistory({ rows, loading, error, q }: { rows?: LoanRow[]; loading: boolean; error: string; q: string }) {
+function LoanHistory({ past, q }: { past: { data?: LoanRow[]; error: Error | null; refetch: () => unknown }; q: string }) {
   const needle = q.trim().toLowerCase();
-  const list = (rows ?? []).filter((l) => !needle || `${l.title} ${l.student} ${l.className}`.toLowerCase().includes(needle));
+  const list = (past.data ?? []).filter((l) => !needle || `${l.title} ${l.student} ${l.className}`.toLowerCase().includes(needle));
   return (
     <Card style={{ padding: 0 }}>
-      {error ? <div style={{ padding: 20 }}><EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={error} /></div>
-        : loading && !rows ? <div style={{ padding: 20 }}><p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p></div>
+      {!past.data ? <NotYet q={past} />
         : !list.length ? <div style={{ padding: 20 }}>{needle
           ? <EmptyNote icon="search" title={tr('admin.library_page.no_loan_matches', { p0: q.trim() })} body={tr('admin.library_page.search_by_the_book_or')} />
           : <EmptyNote icon="library" title={tr('admin.library_page.no_loans_yet')} body={tr('admin.library_page.every_loan_shows_here')} />}</div>
@@ -444,9 +442,8 @@ function HistoryDialog({ book, onClose }: { book: BookRow; onClose: () => void }
   return (
     <Dialog title={tr('admin.library_page.history_of', { title: book.title })} onClose={onClose} width={720}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.copies_out_now', { out: book.out, copies: book.copies })}</p>
-        {h.isError ? <EmptyNote icon="warning" title={tr('admin.library_page.history_did_not_load')} body={(h.error as Error).message} />
-          : h.isLoading ? <p className="help" style={{ margin: 0 }}>{tr('admin.library_page.loading_history')}</p>
+        <p>{tr('admin.library_page.copies_out_now', { out: book.out, copies: book.copies })}</p>
+        {!h.data ? <NotYet q={h} />
           : !rows.length ? <EmptyNote icon="library" title={tr('admin.library_page.never_borrowed')} body={tr('admin.library_page.never_borrowed_body')} />
           : <div className="tbl scroll-x"><div style={{ minWidth: 560 }} className="lscroll"><LoanRows rows={rows} withTitle={false} /></div></div>}
         <div className="tgrow" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>{tr('admin.library_page.close')}</button></div>

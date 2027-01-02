@@ -18,7 +18,7 @@ export function RequestsPage() {
   const rows = q.data ?? [];
   return (
     <Page title={tr('console.requests_page.requests')} sub={tr('console.requests_page.changes_schools_have_asked_for')} toast={toast}
-      loading={q.isLoading} error={q.isError ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
+      loading={q.isLoading} error={q.isError && !q.data ? { message: (q.error as Error).message, retry: () => void q.refetch() } : null}
       filters={<Segmented options={[{ value: 'open', label: tr('console.requests_page.open') }, { value: 'all', label: tr('console.requests_page.all') }]} value={show} onChange={(v) => setShow(v as 'open' | 'all')} label={tr('console.requests_page.which_requests')} />}
       overlays={answering && <AnswerDialog r={answering} onClose={() => setAnswering(null)} onDone={(m) => { setAnswering(null); say(m); }} />}>
       {rows.length === 0 ? !(q.data?.length) ? <EmptyState scene="requests" label={tr('console.requests_page.back_to_the_fleet')} onAction={() => app.go('/')} /> : (

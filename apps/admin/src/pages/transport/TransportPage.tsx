@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_TRIP_SESSIONS, RIDER_WAYS, addDays, itemName, type BusRouteRow, type ListItem, type RiderInput, type RiderRow, type StopInput, type TransportDocType, type TransportView, type TripSession } from '@tangent/contracts';
-import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError } from '@tangent/web-ui';
+import { Checkbox, DateField, Dialog, Field, MonthField, NumberField, PhoneField, Select, SelectField, TimeField, useShake, EmptyState, EmptyNote, t as tr, busyFor, confirmFirst, FormError, ErrorLine } from '@tangent/web-ui';
 import { useApp } from '../../app/context';
 import { Card, Page, useToast } from '../../app/Page';
 import { AddBtn, Ico, problem, stamp, useCountry, useSetting } from '../../app/kit';
@@ -285,6 +285,7 @@ function PlaceFind({ placed, onPick }: { placed: boolean; onPick: (p: { lat: num
       {!chosen && (found.data?.length ?? 0) > 0 && (
         <div className="pks">{found.data!.map((p) => <button key={`${p.lat},${p.lng}`} type="button" className="pk" onClick={() => { onPick(p); setChosen(tr('admin.transport_page.placed_at', { label: p.label })); }}><span><b>{p.label}</b></span></button>)}</div>
       )}
+      {found.isError && !found.data && <ErrorLine>{(found.error as Error).message}</ErrorLine>}
       {!chosen && term.length >= 3 && found.data?.length === 0 && <EmptyNote icon="map" title={tr('admin.transport_page.nothing_found')} body={tr('admin.transport_page.try_the_street_address_or')} />}
     </div>
   );
@@ -322,7 +323,7 @@ function DocsDialog({ route, types, onClose, onDone }: { route: BusRouteRow; typ
   return (
     <Dialog title={tr('admin.transport_page.documents_of', { name: route.name })} onClose={onClose} width={640} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{tr('admin.transport_page.documents_help')}</p>
+        <p>{tr('admin.transport_page.documents_help')}</p>
         {types.map((t, i) => (
           <div key={t.key} className="two">
             <Field label={`${itemName(t)} · ${holder[t.of]}`} value={docs[i]!.number} onChange={(v) => set(i, 'number', v)} placeholder={tr('admin.transport_page.doc_number')} maxLength={60} />
@@ -359,7 +360,7 @@ function BillDialog({ route, onClose, onDone }: { route: BusRouteRow; onClose: (
   return (
     <Dialog title={tr('admin.transport_page.bill_the_riders_of', { name: route.name })} onClose={onClose} width={480} shake={shake.cls}>
       <div className="stack">
-        <p className="help" style={{ margin: 0 }}>{byStop || monthly ? tr(byStop && monthly ? 'admin.transport_page.each_by_band_and_months' : byStop ? 'admin.transport_page.each_by_band' : 'admin.transport_page.each_by_months', { n: route.riders })
+        <p>{byStop || monthly ? tr(byStop && monthly ? 'admin.transport_page.each_by_band_and_months' : byStop ? 'admin.transport_page.each_by_band' : 'admin.transport_page.each_by_months', { n: route.riders })
           : tr('admin.transport_page.get_a_transport_fee_of', { n: route.riders, fee: fmtMoney(route.fee) })}</p>
         <Field placeholder={tr('admin.transport_page.fee_name_example')} label={tr('admin.transport_page.fee_name')} value={title} onChange={(v) => { setTitle(v); setErr({}); }} error={err.title} maxLength={80} />
         {monthly && <div className="two"><MonthField label={tr('admin.transport_page.first_month')} value={from} onChange={(v) => { setFrom(v); setErr({}); }} /><MonthField label={tr('admin.transport_page.last_month')} value={to} onChange={(v) => { setTo(v); setErr({}); }} /></div>}

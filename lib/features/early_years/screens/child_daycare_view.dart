@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:tangent/core/services/school_config.dart';
 import 'package:tangent/core/utils/act.dart';
 import 'package:tangent/core/utils/clock.dart';
 import 'package:tangent/core/utils/extensions.dart';
@@ -37,18 +38,36 @@ class ChildDaycareView extends GetView<ChildDaycareController> {
       leading: const BackGlass(),
       onRefresh: controller.load,
       bottomBarHeight: 56,
-      bottomBar: d != null && d.canAsk && d.plans.isNotEmpty ? Btn('daycare.ask', expand: true, onPressed: () => unawaited(showSheet<void>(_AskSheet(d.plans)))) : null,
+      bottomBar: (controller.isLoading ? SchoolConfig.familiesAsk('daycare') : d != null && d.canAsk && d.plans.isNotEmpty)
+          ? Btn('daycare.ask', expand: true, onPressed: controller.isLoading ? null : () => unawaited(showSheet<void>(_AskSheet(d!.plans))))
+          : null,
       children: [
         const Rise(child: PageTitle('daycare.title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            const SizedBox(height: 16),
+            SkeletonCards(
+              1,
+              (i) => [
+                SkeletonRow([context.type.ts], end: const SkeletonBox.stamp(56), padding: EdgeInsets.zero),
+                const SizedBox(height: 4),
+                SkeletonText(context.type.s, .5),
+                SkeletonText(context.type.cap, .4),
+                const SizedBox(height: 12),
+                const SkeletonBox.button(),
+              ],
+            ),
+            const SkeletonLabel(width: 88),
+            SkeletonRows(4, (i) => SkeletonRow([context.type.ts], i: i, end: const SkeletonBox(width: 96, height: 10))),
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.daycare,
           emptyTitle: 'daycare.empty',
-          emptyBody: 'daycare.empty_body',
-          child: d == null || (d.bookings.isEmpty && d.days.isEmpty)
-              ? const Padding(padding: EdgeInsets.only(top: 24), child: EmptyState(art: EmptyArt.daycare, title: 'daycare.empty', body: 'daycare.empty_ask'))
+          emptyBody: d != null && d.canAsk && d.plans.isNotEmpty ? 'daycare.empty_ask' : 'daycare.empty_body',
+          child: d == null
+              ? const SizedBox.shrink()
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

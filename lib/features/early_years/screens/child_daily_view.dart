@@ -23,6 +23,18 @@ class ChildDailyView extends GetView<ChildDailyController> {
         const Rise(child: PageTitle('daily.family_title')),
         ViewStateView(
           state: controller.state.value,
+          skeleton: Skeleton([
+            for (var i = 0; i < 3; i++) ...[
+              const SkeletonLabel(top: 16),
+              EduCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [const LinesToCome(4), const SizedBox(height: 10), SkeletonText(context.type.cap, .4)],
+                ),
+              ),
+            ],
+          ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
           emptyArt: EmptyArt.daily,

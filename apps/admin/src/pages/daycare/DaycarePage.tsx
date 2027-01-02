@@ -126,7 +126,7 @@ function BookDialog({ plans, onClose, onDone }: { plans: DaycarePlan[]; onClose:
   return <FormDialog title={t('admin.daycare.book')} width={560} form={f} ready={!!f.who && f.days.length > 0} label={t('admin.daycare.book')} onClose={onClose} onDone={onDone} run={() => app.api.daycare.book({ studentId: f.who!.id, plan: f.plan, from: f.from, to: f.to || null, days: f.days, note: f.note })}>
     {(err) => <><StudentPick label={t('admin.kit.child')} value={f.who} error={err.studentId} onChange={(who) => setF({ ...f, who })} />
       <SelectField label={t('admin.daycare.plan')} value={f.plan} error={err.plan} onChange={(v) => setF({ ...f, plan: v })} options={options} />
-      {plan && <p className="help" style={{ margin: 0 }}>{priceOf(plan)}</p>}
+      {plan && <p className="help">{priceOf(plan)}</p>}
       <div className="fld" role="group" aria-label={t('admin.daycare.days')}><label>{t('admin.daycare.days')}</label><div className="tgrow">{DAYS.map((d, i) => <Checkbox key={d} label={dayShort(i)} checked={f.days.includes(d)} onChange={(x) => setF({ ...f, days: DAYS.filter((y) => (y === d ? x : f.days.includes(y))) })} />)}</div></div>
       <div className="two"><DateField label={t('admin.kit.from')} value={f.from} error={err.from} onChange={(from) => setF({ ...f, from })} /><DateField label={t('admin.daycare.to_optional')} value={f.to} min={f.from} error={err.to} onChange={(to) => setF({ ...f, to })} /></div>
       <AreaField label={t('admin.kit.note_optional')} placeholder={t('admin.daycare.note_example')} rows={2} maxLength={300} value={f.note} error={err.note} onChange={(note) => setF({ ...f, note })} /></>}
@@ -136,6 +136,6 @@ function BookDialog({ plans, onClose, onDone }: { plans: DaycarePlan[]; onClose:
 function BillDialog({ month, n, amount, onClose, onDone }: { month: string; n: number; amount: number; onClose: () => void; onDone: (r: { billed: number; amount: number }) => void }) { const app = useApp();
   const [dueOn, setDueOn] = useState(addDays(schoolToday(), 7));
   return <FormDialog title={t('admin.daycare.bill_month')} tag={{ text: fmtDate(`${month}-01`, 'month'), tone: 'v' }} width={460} form={dueOn} label={t('admin.daycare.bill_n', { n })} onClose={onClose} onDone={onDone} run={() => app.api.daycare.bill({ month, dueOn })}>
-    {(err) => <><p className="help" style={{ margin: 0 }}>{t('admin.daycare.bill_body', { n, amount: fmtMoney(amount) })}</p><DateField label={t('admin.kit.due_on')} value={dueOn} min={schoolToday()} error={err.dueOn} onChange={(d) => d && setDueOn(d)} /></>}
+    {(err) => <><p>{t('admin.daycare.bill_body', { n, amount: fmtMoney(amount) })}</p><DateField label={t('admin.kit.due_on')} value={dueOn} min={schoolToday()} error={err.dueOn} onChange={(d) => d && setDueOn(d)} /></>}
   </FormDialog>;
 }

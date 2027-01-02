@@ -4,6 +4,48 @@
  */
 export const settled = (page, timeout = 20000) => page.waitForFunction(() => !document.querySelector('.skc') && [...document.querySelectorAll('h1,[role=heading][aria-level="1"]')].some((h) => h.getClientRects().length), null, { timeout }).catch(() => undefined);
 
+/** Run before a page's own scripts: remembers every empty state taken away again, and every line that said there is none of something (“No invoice yet”, “0 families”), for `early` to read. */
+export const watchEmpty = () => {
+  if (self !== top) return;
+  const EMPTY = '.es-host,article.es,.en', NONE = /^(no|none|nothing|not|never)\b|(^|[^\d.,:])0($|[^\d.,:])/i;
+  const plain = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
+  window.__gone = [];
+  window.__said = [];
+  const say = (t, near) => { if (NONE.test(plain(t))) window.__said.push([plain(t), plain(near).slice(0, 60)]); };
+  new MutationObserver((changes) => {
+    for (const { type, target, oldValue, removedNodes } of changes) {
+      const on = (target.nodeType === 1 ? target : target.parentElement)?.closest('.mn,.mod,.drw');
+      if (type === 'characterData') { if (on && plain(oldValue) !== plain(target.nodeValue)) say(oldValue, target.parentElement.parentElement?.textContent); continue; }
+      for (const n of removedNodes) {
+        if (n.nodeType === 3 && on) say(n.nodeValue, target.textContent);
+        // A popup that closes takes its empty states with it, as it should.
+        if (n.nodeType !== 1 || n.matches('.mod,.drw,.sheet,dialog,.popm')) continue;
+        for (const e of [n, ...n.querySelectorAll(EMPTY)]) if (e.matches(EMPTY)) window.__gone.push(((e.shadowRoot ?? e).querySelector('h2,h3,b')?.textContent ?? '').trim());
+        if (!on) continue;
+        const texts = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+        for (let t = texts.nextNode(); t; t = texts.nextNode()) if (!t.parentElement.closest('script,style,svg')) say(t.nodeValue, n.textContent);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, characterData: true, characterDataOldValue: true });
+};
+/**
+ * What a page said while it was loading and then took back: “No students yet” before the students have come. Every run reads its
+ * empty states; `all` also reads its lines and counts, which only --slow does: there each answer is known to come on its own.
+ */
+export const early = (page, all = false) => page.evaluate((all) => {
+  const now = [...document.querySelectorAll('.es-host,article.es,.en')].map((e) => ((e.shadowRoot ?? e).querySelector('h2,h3,b')?.textContent ?? '').trim());
+  const gone = [...new Set(window.__gone ?? [])].filter((t) => !now.includes(t)).map((t) => `“${t}” showed before the data had come, then went away: wait for the data (a skeleton) before saying it is empty`);
+  if (all) {
+    const here = new Set(), texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = texts.nextNode(); t; t = texts.nextNode()) here.add(t.nodeValue.replace(/\s+/g, ' ').trim());
+    const said = new Map((window.__said ?? []).filter(([t]) => !here.has(t) && !gone.some((g) => g.startsWith(`“${t}”`))));
+    for (const [t, near] of said) gone.push(`“${t}”${near && near !== t ? ` (in “${near}”)` : ''} was said before the data had come, then taken back: say it only from the data`);
+  }
+  window.__gone = [];
+  window.__said = [];
+  return gone;
+}, all);
+
 // Finds things that run past the window, or past a parent that clips them, so they cannot be reached or read.
 export const auditPage = (page) => page.evaluate(() => {
     const out = [];

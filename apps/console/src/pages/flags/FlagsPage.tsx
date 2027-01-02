@@ -46,7 +46,7 @@ export function FlagsPage() {
     set.mutate({ key, enabled: false, label: label.trim() || key }, { onSuccess: () => { setKey(''); setLabel(''); say(t('console.flags_page.flag_added_switched_off_for')); } });
   };
   return (
-    <Page title={t('console.flags_page.flags')} sub={t('console.flags_page.switch_a_feature_on_for')} toast={toast} loading={flags.isLoading} error={flags.isError ? { message: (flags.error as Error).message, retry: () => void flags.refetch() } : null}
+    <Page title={t('console.flags_page.flags')} sub={t('console.flags_page.switch_a_feature_on_for')} toast={toast} loading={flags.isLoading} error={flags.isError && !flags.data ? { message: (flags.error as Error).message, retry: () => void flags.refetch() } : null}
       overlays={ask && (
         <Dialog title={'remove' in ask ? t('console.flags_page.delete', { label: ask.remove.label }) : ask.what} tag={{ text: 'remove' in ask ? t('console.flags_page.every_school') : ask.schoolId ? name(ask.schoolId) : t('console.flags_page.every_school'), tone: 'a' }} onClose={() => setAsk(null)} width={460}>
           <p style={{ marginTop: 0 }}>{'remove' in ask ? t('console.flags_page.the_code_that_reads_it') : ask.schoolId ? t('console.flags_page.only_this_school_changes_it') : t('console.flags_page.every_school_changes_within_a')}</p>

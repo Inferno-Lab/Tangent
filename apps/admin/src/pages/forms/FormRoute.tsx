@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams, useRouteContext } from '@tanstack/react-router';
+import { HttpError } from '@tangent/api-client';
 import { visibleFields, type CustomValues } from '@tangent/contracts';
 import { CustomFieldInputs, EmptyCard, LogoImage, useHue, useShake, t, Skeleton, FormError } from '@tangent/web-ui';
 import { fieldsOf, messageOf } from '../../app/kit';
@@ -40,7 +41,10 @@ export function FormRoute() {
     </div>
   );
   if (form.isLoading || brand.isLoading) return frame(<Skeleton kind="form" rows={5} />);
-  if (form.isError || !form.data) return frame(<EmptyCard title={t('admin.form_route.form')} chip={{ text: t('admin.form_route.not_found'), tone: 'c' }} icon="warning" heading={t('admin.form_route.this_form_is_not_here')} body={t('admin.form_route.check_the_link')} />);
+  // Only the server's own "no such form" says the link is wrong; anything else is tried again.
+  if (!form.data) return frame(form.error instanceof HttpError && form.error.status === 404
+    ? <EmptyCard title={t('admin.form_route.form')} chip={{ text: t('admin.form_route.not_found'), tone: 'c' }} icon="warning" heading={t('admin.form_route.this_form_is_not_here')} body={t('admin.form_route.check_the_link')} />
+    : <EmptyCard error title={t('admin.form_route.form')} chip={{ text: t('admin.apply.couldn_t_load'), tone: 'c' }} icon="warning" heading={t('admin.apply.this_page_did_not_load')} body={messageOf(form.error)} actions={<button className="btn pri" onClick={() => void form.refetch()}>{t('admin.apply.try_again')}</button>} />);
   const f = form.data;
   if (!f.open) return frame(<EmptyCard title={f.title} chip={{ text: t('admin.form_route.closed'), tone: 'a' }} icon="calendar" heading={t('admin.form_route.this_form_is_closed')} body={t('admin.form_route.ask_the_school')} />);
   if (done) return frame(<EmptyCard title={f.title} chip={{ text: t('admin.form_route.sent'), tone: 'g' }} icon="check" heading={t('admin.form_route.thank_you')} body={t('admin.form_route.your_answers_reached', { school: b?.name ?? '' })} />);

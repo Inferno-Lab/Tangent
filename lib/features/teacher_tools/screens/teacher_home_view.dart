@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:tangent/core/routes/app_routes.dart';
 import 'package:tangent/core/routes/day_pages.dart';
 import 'package:tangent/core/routes/page_access.dart';
+import 'package:tangent/core/services/auth_service.dart';
 import 'package:tangent/core/theme/app_typography.dart';
 import 'package:tangent/core/theme/tokens.dart';
 import 'package:tangent/core/utils/formatters.dart';
@@ -48,6 +49,10 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
       final periods = controller.today.map((p) => p.slot).toList();
       final classOf = {for (final p in controller.today) p.slot.id: p.schoolClass};
       final hasDay = ready && periods.isNotEmpty;
+      // A day with lessons keeps the ribbon's room until they come, and who is signed in is known before anything loads.
+      final dayToCome = controller.isLoading && SchoolConfig.has('timetable') && !isClosedDay(Clock.now()) && controller.lastLessonEnds != 0;
+      final me = Get.find<AuthService>().user.value;
+      final name = t?.name ?? me?.name ?? '';
       final own = controller.own;
       // As the approved canvas: the day as the old ribbon from the top of the screen, the teacher's capsule and bell over it,
       // then the greeting, the lesson on now, the check-in, the quick buttons and what needs the teacher.
@@ -62,16 +67,21 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
           children: [
             Stack(
               children: [
-                if (hasDay)
-                  DayRibbon(
-                    periods: periods,
-                    subject: t.subject,
-                    colourOf: (p) => classOf[p.id] == null ? c.subjectFor(p.subject) : c.classFor(classOf[p.id]!.id),
-                    height: inset.top + 230,
-                    label: (p) => [
-                      if (classOf[p.id] == null) subjectName(p.subject) else classLabel(classOf[p.id]!),
-                      if (p.covering) 'teacher.covering'.tr,
-                    ].join(' · '),
+                if (hasDay || dayToCome)
+                  CrossFade(
+                    child: !hasDay
+                        ? Sweep(key: const ValueKey('to come'), child: DayRibbonToCome(height: inset.top + 230))
+                        : DayRibbon(
+                            key: const ValueKey('day'),
+                            periods: periods,
+                            subject: t.subject,
+                            colourOf: (p) => classOf[p.id] == null ? c.subjectFor(p.subject) : c.classFor(classOf[p.id]!.id),
+                            height: inset.top + 230,
+                            label: (p) => [
+                              if (classOf[p.id] == null) subjectName(p.subject) else classLabel(classOf[p.id]!),
+                              if (p.covering) 'teacher.covering'.tr,
+                            ].join(' · '),
+                          ),
                   )
                 else
                   SizedBox(height: inset.top + 64),
@@ -79,17 +89,15 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                   start: 16,
                   end: 16,
                   top: inset.top + 8,
-                  // The capsule takes what the buttons leave, so Search stays beside the bell before the teacher has loaded too.
+                  // The capsule takes what the buttons leave, so Search stays beside the bell.
                   child: Row(
                     children: [
                       Expanded(
-                        child: t == null
-                            ? const SizedBox.shrink()
-                            : Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Pressable(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Pressable(
                             onTap: () => Get.toNamed<void>(AppRoutes.profile),
-                            label: t.name,
+                            label: name,
                             child: Container(
                               height: 48,
                               padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
@@ -102,22 +110,29 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Avatar(t.name, photo: t.avatarUrl, size: 36, background: c.subjectFor(t.subject).fill, foreground: c.subjectFor(t.subject).on),
+                                  // Their colour is their subject's, which comes with the day.
+                                  if (t == null && controller.isLoading)
+                                    const Sweep(child: SkeletonBox.round(36))
+                                  else
+                                    Avatar(name, photo: t?.avatarUrl ?? me?.avatarUrl ?? '', size: 36, background: c.subjectFor(t?.subject ?? '').fill, foreground: c.subjectFor(t?.subject ?? '').on),
                                   const SizedBox(width: 10),
                                   Flexible(
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(t.name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
-                                        Text(
-                                          own == null
-                                              ? subjectName(t.subject)
-                                              : 'teacher.capsule_line'.trp({'subject': subjectName(t.subject), 'class': classLabel(own)}),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppText.tiny(color: c.ink3, height: 1.2),
-                                        ),
+                                        Text(name.split(' ').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.t(color: c.ink, height: 1.1)),
+                                        if (t == null && controller.isLoading)
+                                          Sweep(child: SkeletonText(AppText.tiny(height: 1.2), 104))
+                                        else if (t != null)
+                                          Text(
+                                            own == null
+                                                ? subjectName(t.subject)
+                                                : 'teacher.capsule_line'.trp({'subject': subjectName(t.subject), 'class': classLabel(own)}),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppText.tiny(color: c.ink3, height: 1.2),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -125,7 +140,7 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
                               ),
                             ),
                           ),
-                              ),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       GlassIconButton(
@@ -148,18 +163,16 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
               ],
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(20, hasDay ? 20 : 24, 20, 0),
+              padding: EdgeInsets.fromLTRB(20, hasDay || dayToCome ? 20 : 24, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (t != null) ...[
-                    Rise(child: Text(todayLine().toUpperCase(), style: context.type.o)),
-                    const SizedBox(height: 6),
-                    Rise(index: 1, child: Text('${Formatters.greetingKey(Clock.now()).tr}, ${t.name.split(' ').first}', style: context.type.h1)),
-                  ],
+                  Rise(child: Text(todayLine().toUpperCase(), style: context.type.o)),
+                  const SizedBox(height: 6),
+                  Rise(index: 1, child: Text('${Formatters.greetingKey(Clock.now()).tr}, ${name.split(' ').first}', style: context.type.h1)),
                   const SizedBox(height: 20),
                   ViewStateView(
-                    skeleton: const SkeletonCards(),
+                    skeleton: Skeleton([_Body(controller: controller, teacher: null)]),
                     state: controller.state.value,
                     onRetry: controller.load,
                     errorKey: controller.errorMessage.value,
@@ -178,11 +191,10 @@ class TeacherHomeView extends GetView<TeacherHomeController> {
 
 /// The lesson on now (or the next one) in the teacher's subject colour, with roll call and the class list a tap away.
 class _NowLesson extends StatelessWidget {
-  const _NowLesson({required this.period, required this.live, required this.subject});
+  const _NowLesson({required this.period, required this.live});
 
   final TeacherPeriod period;
   final bool live;
-  final String subject;
 
   @override
   Widget build(BuildContext context) {
@@ -260,10 +272,13 @@ class _Body extends StatelessWidget {
   const _Body({required this.controller, required this.teacher});
 
   final TeacherHomeController controller;
-  final Teacher teacher;
+
+  /// Null while Home loads: each part is its outline, in the order and the room it will have.
+  final Teacher? teacher;
 
   @override
   Widget build(BuildContext context) {
+    final waiting = teacher == null;
     final now = controller.current;
     final next = controller.next;
     final focus = now?.schoolClass ?? next?.schoolClass ?? controller.own ?? controller.classes.firstOrNull;
@@ -302,7 +317,16 @@ class _Body extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (now?.schoolClass != null || next?.schoolClass != null) ...[
-          Rise(child: _NowLesson(period: (now ?? next)!, live: now != null, subject: teacher.subject)),
+          Rise(child: _NowLesson(period: (now ?? next)!, live: now != null)),
+          const SizedBox(height: 16),
+        ] else if (waiting && SchoolConfig.has('timetable') && !isClosedDay(Clock.now()) && nowMinutes() < (controller.lastLessonEnds ?? 1440)) ...[
+          SkeletonBlock(radius: BorderRadius.circular(AppRadius.panel), [
+            Row(children: [const SkeletonBox(width: 52, height: 24, radius: 12), const SizedBox(width: 8), Expanded(child: SkeletonText(AppText.cap(), .5))]),
+            const SizedBox(height: 10),
+            SkeletonText(AppText.h3(), .8),
+            const SizedBox(height: 12),
+            const SkeletonChips([136, 96], height: 40),
+          ]),
           const SizedBox(height: 16),
         ] else if (SchoolConfig.has('timetable')) ...[
           Rise(child: Text('teacher.day_done'.tr, style: context.type.s)),
@@ -338,13 +362,26 @@ class _Body extends StatelessWidget {
               for (final p in dayPages()) p.key: to(p.route, p.icon, p.title, p.colour),
             };
             return QuickTiles(
+              waiting: waiting,
               items: [
                 for (final k in SchoolConfig.quick) ?buttons[k],
               ],
             );
           }),
         ),
-        if (tasks.isNotEmpty) ...[
+        if (waiting) ...[
+          Padding(padding: const EdgeInsets.only(top: 24, bottom: 12), child: SkeletonText(context.type.h3, .4)),
+          SkeletonRows(
+            2,
+            indent: 70,
+            (i) => SkeletonRow(
+              [context.type.t, context.type.cap, context.type.cap],
+              i: i,
+              lead: SizedBox(width: 44, child: SkeletonText(context.type.h2, 28)),
+              end: const SkeletonBox(width: 8, height: 14),
+            ),
+          ),
+        ] else if (tasks.isNotEmpty) ...[
           Rise(index: 3, child: HomeHeading('teacher.needs_you'.trp({'n': '${tasks.length}'}))),
           Rise(
             index: 4,
@@ -358,10 +395,7 @@ class _Body extends StatelessWidget {
           ),
         ] else ...[
           const SizedBox(height: 20),
-          Rise(
-            index: 3,
-            child: EmptyState(art: SchoolConfig.has('homework') ? EmptyArt.grading : EmptyArt.notifications, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
-          ),
+          EmptyState(art: SchoolConfig.has('homework') ? EmptyArt.grading : EmptyArt.notifications, title: 'teacher.all_clear', body: 'teacher.all_clear_body'),
         ],
         // Whose birthday it is, so the class can wish them: names and the day, nothing more.
         if (controller.birthdays.isNotEmpty) ...[

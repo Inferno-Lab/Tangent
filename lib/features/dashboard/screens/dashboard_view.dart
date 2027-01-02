@@ -49,12 +49,11 @@ class _DashboardViewState extends State<DashboardView> {
       final data = controller.snapshot;
       final parent = auth.role == UserRole.parent;
       final wide = context.isWide;
-      final hasDay = data != null && data.periods.isNotEmpty && _show('dayRibbon', 'timetable');
       final top = MediaQuery.paddingOf(context).top;
       controller.state.value; // rebuild on state changes
       final c = context.app;
       final user = auth.user.value;
-      final first = parent ? (user?.name ?? '').split(' ').first : (data?.student.name ?? '').split(' ').first;
+      final first = (parent ? user?.name ?? '' : data?.student.name ?? user?.name ?? '').split(' ').first;
       final hello = parent ? '${Formatters.greetingKey(Clock.now()).tr}, $first' : greeting(first);
       final side = wide ? 32.0 : 20.0;
       // Home as the ParentHome and TeacherHome boards (design/hue/src), on the chalk ground: the greeting, today's lessons
@@ -114,40 +113,14 @@ class _DashboardViewState extends State<DashboardView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const OfflineCapsule(),
-                        if (hasDay && !(parent && !wide))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: PeriodStrip(
-                              periods: data.periods,
-                              onAll: SchoolConfig.has('timetable') ? () => openTimetable() : null,
-                              picked: _scrub == null ? null : data.periods.firstWhereOrNull((p) => minutesOf(p.start) <= _scrub! && _scrub! < minutesOf(p.end)),
-                              // A child's lesson opens the timetable; a student's own shows in the Now card (again
-                              // on the lesson on now, to come back to now).
-                              onPick: parent || wide
-                                  ? (_) => Get.toNamed<void>(AppRoutes.timetable)
-                                  : (p) => setState(() {
-                                      final a = minutesOf(p.start);
-                                      final on = nowMinutes() >= a && nowMinutes() < minutesOf(p.end);
-                                      // A few minutes in: the Now card reads the minute right after a lesson as the one before.
-                                      final at = math.min(a + 3, minutesOf(p.end) - 1);
-                                      _scrub = on || _scrub == at ? null : at;
-                                    }),
-                            ),
-                          ),
                         ViewStateView(
-                          skeleton: const SkeletonCards(),
+                          skeleton: Skeleton([_page(null, parent: parent, wide: wide)]),
                           state: controller.state.value,
                           onRetry: controller.load,
                           errorKey: controller.errorMessage.value,
                           emptyTitle: 'home.empty_title',
                           emptyBody: 'home.empty_body',
-                          child: data == null
-                              ? const SizedBox.shrink()
-                              : wide
-                              ? _WideBody(data: data, scrub: _scrub, parent: parent)
-                              : parent
-                              ? _ParentBody(data: data)
-                              : _StudentBody(data: data, scrub: _scrub),
+                          child: data == null ? const SizedBox.shrink() : _page(data, parent: parent, wide: wide),
                         ),
                       ],
                     ),
@@ -160,6 +133,58 @@ class _DashboardViewState extends State<DashboardView> {
       );
     });
   }
+
+  /// Home under its greeting. Without [data] yet, each part draws its own outline: one layout, so what comes is where it was shown.
+  Widget _page(HomeSnapshot? data, {required bool parent, required bool wide}) {
+    final lessons = _show('dayRibbon', 'timetable') && !(parent && !wide) && (data == null ? !isClosedDay(Clock.now()) : data.periods.isNotEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (lessons)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: data == null
+                ? const _LessonsToCome()
+                : PeriodStrip(
+                    periods: data.periods,
+                    onAll: SchoolConfig.has('timetable') ? () => openTimetable() : null,
+                    picked: _scrub == null ? null : data.periods.firstWhereOrNull((p) => minutesOf(p.start) <= _scrub! && _scrub! < minutesOf(p.end)),
+                    // A child's lesson opens the timetable; a student's own shows in the Now card (again
+                    // on the lesson on now, to come back to now).
+                    onPick: parent || wide
+                        ? (_) => Get.toNamed<void>(AppRoutes.timetable)
+                        : (p) => setState(() {
+                            final a = minutesOf(p.start);
+                            final on = nowMinutes() >= a && nowMinutes() < minutesOf(p.end);
+                            // A few minutes in: the Now card reads the minute right after a lesson as the one before.
+                            final at = math.min(a + 3, minutesOf(p.end) - 1);
+                            _scrub = on || _scrub == at ? null : at;
+                          }),
+                  ),
+          ),
+        if (wide)
+          _WideBody(data: data, scrub: _scrub, parent: parent)
+        else if (parent)
+          _ParentBody(data: data)
+        else
+          _StudentBody(data: data, scrub: _scrub),
+      ],
+    );
+  }
+}
+
+/// [PeriodStrip] while Home loads.
+class _LessonsToCome extends StatelessWidget {
+  const _LessonsToCome();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SkeletonLabel(top: 0, width: 120, action: 'home.timetable'),
+      SkeletonShelf([for (final w in const [136.0, 136.0, 44.0, 136.0]) SkeletonBox(width: w, height: 76, radius: AppRadius.field)]),
+    ],
+  );
 }
 
 /// Today's lessons as a row of cards, each as wide as it is long (the old day ribbon's idea in Hue's cards): its name and
@@ -338,7 +363,7 @@ class _ProfileCapsule extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Avatar(name, photo: data?.student.avatarUrl ?? user?.avatarUrl ?? '', size: 30, background: AppColors.light.paper, foreground: AppColors.light.ink),
+            Avatar(name, photo: data?.student.avatarUrl ?? user?.avatarUrl ?? '', size: 30),
             const SizedBox(width: 8),
             Column(
               mainAxisSize: MainAxisSize.min,
@@ -348,10 +373,13 @@ class _ProfileCapsule extends StatelessWidget {
                   name.split(' ').first,
                   style: AppText.chip(color: context.app.ink, height: 1.05),
                 ),
-                Text(
-                  cls,
-                  style: AppText.tiny(color: context.app.ink3, height: 1.05),
-                ),
+                if (data == null)
+                  Sweep(child: SkeletonText(AppText.tiny(height: 1.05), 32))
+                else
+                  Text(
+                    cls,
+                    style: AppText.tiny(color: context.app.ink3, height: 1.05),
+                  ),
               ],
             ),
           ],
@@ -374,8 +402,8 @@ bool _show(String card, [String? module]) => SchoolConfig.home.contains(card) &&
 
 /// Home's cards in the order the console set, each once: what is due (fees, homework and events share one list),
 /// attendance and the next exam side by side, and the latest notices. Today's timetable is the band at the top.
-/// [due] replaces the student's due list (a parent's covers every child); [only] picks groups for the wide layout.
-List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>? due, Set<String>? only}) {
+/// [only] picks groups for the wide layout. Without [data] yet, each is its outline.
+List<Widget> homeSections(HomeSnapshot? data, {bool parent = false, Set<String>? only}) {
   final out = <Widget>[];
   final done = <String>{};
   for (final key in SchoolConfig.home) {
@@ -389,7 +417,7 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
     if (group == null || (only != null && !only.contains(group)) || !done.add(group)) continue;
     switch (group) {
       case 'due':
-        out.addAll(due ?? [DueSection(items: data.due)]);
+        out.add(DueSection(items: data?.due));
       case 'stats':
         final attendance = _show('attendance', 'attendance');
         // A parent reads the next exam in what is coming up.
@@ -400,9 +428,9 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
             ..add(StatsRow(data: data, attendance: attendance, exam: exam));
         }
       case 'day':
-        if (data.day.isNotEmpty) out.add(DayCard(lines: data.day));
+        if (data?.day.isNotEmpty ?? DashboardController.dayCards.isNotEmpty) out.add(DayCard(lines: data?.day));
       case 'notices':
-        if (data.notices.isNotEmpty && SchoolConfig.has('notices')) out.add(NoticesCard(notices: data.notices.take(3).toList()));
+        if ((data?.notices.isNotEmpty ?? true) && SchoolConfig.has('notices')) out.add(NoticesCard(notices: data?.notices.take(3).toList()));
     }
   }
   return out;
@@ -411,21 +439,22 @@ List<Widget> homeSections(HomeSnapshot data, {bool parent = false, List<Widget>?
 class _StudentBody extends StatelessWidget {
   const _StudentBody({required this.data, required this.scrub});
 
-  final HomeSnapshot data;
+  final HomeSnapshot? data;
   final int? scrub;
 
   @override
   Widget build(BuildContext context) {
+    final data = this.data;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (data.birthdays.isNotEmpty) ...[
+        if (data != null && data.birthdays.isNotEmpty) ...[
           Rise(child: BirthdayCard(names: data.birthdays)),
           const SizedBox(height: 16),
         ],
-        const Rise(index: 1, child: QuickRow()),
+        Rise(index: 1, child: QuickRow(waiting: data == null)),
         const SizedBox(height: 16),
-        if (data.isNew)
+        if (data?.isNew ?? false)
           const Rise(index: 2, child: HomeWelcome())
         else ...[
           Rise(
@@ -442,14 +471,15 @@ class _StudentBody extends StatelessWidget {
 class _ParentBody extends StatelessWidget {
   const _ParentBody({required this.data});
 
-  final HomeSnapshot data;
+  final HomeSnapshot? data;
 
   @override
   Widget build(BuildContext context) {
-    final named = [for (final k in data.children) k.student.name];
-    final family = named.isEmpty ? [data.student.name] : named;
-    final me = data.children.where((k) => k.student.id == data.student.id).firstOrNull;
-    final name = data.student.name;
+    final data = this.data;
+    final name = data?.student.name ?? '';
+    final named = [for (final k in data?.children ?? const <ChildToday>[]) k.student.name];
+    final family = named.isEmpty ? [name] : named;
+    final me = data?.children.where((k) => k.student.id == data.student.id).firstOrNull;
     // As the approved canvas: the child's live strip, the quick tiles, then only what needs the parent and what is coming.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -459,35 +489,37 @@ class _ParentBody extends StatelessWidget {
             index: 2,
             child: AnimatedSwitcher(
               duration: context.reduceMotion ? Duration.zero : AppMotion.t2,
-              child: LiveStrip(
-                key: ValueKey(data.student.id),
-                name: name.split(' ').first,
-                initials: Avatar.siblingInitials(name, family),
-                avatar: childColour(name, family),
-                periods: data.periods,
-                teacherNames: data.teacherNames,
-                status: me?.status,
-                onTap: SchoolConfig.has('timetable') ? openTimetable : null,
-              ),
+              child: data == null
+                  ? const LiveStripToCome()
+                  : LiveStrip(
+                      key: ValueKey(data.student.id),
+                      name: name.split(' ').first,
+                      initials: Avatar.siblingInitials(name, family),
+                      avatar: childColour(name, family),
+                      periods: data.periods,
+                      teacherNames: data.teacherNames,
+                      status: me?.status,
+                      onTap: SchoolConfig.has('timetable') ? openTimetable : null,
+                    ),
             ),
           ),
           const SizedBox(height: 16),
         ],
         // On a child's birthday, the school's wish comes first.
-        if (data.birthdays.isNotEmpty) ...[
+        if (data != null && data.birthdays.isNotEmpty) ...[
           Rise(index: 3, child: BirthdayCard(names: data.birthdays)),
           const SizedBox(height: 16),
         ],
-        const Rise(index: 3, child: QuickRow()),
-        if (data.isNew)
+        Rise(index: 3, child: QuickRow(waiting: data == null)),
+        if (data?.isNew ?? false)
           const Padding(padding: EdgeInsets.only(top: 24), child: Rise(index: 4, child: HomeWelcome()))
         else ...[
           Rise(index: 4, child: NeedsYou(data: data)),
-          if (data.day.isNotEmpty) Rise(index: 5, child: DayCard(lines: data.day)),
-          Rise(index: 5, child: ComingUp(items: data.upcoming)),
+          if (data?.day.isNotEmpty ?? DashboardController.dayCards.isNotEmpty) Rise(index: 5, child: DayCard(lines: data?.day)),
+          Rise(index: 5, child: ComingUp(items: data?.upcoming)),
           for (final w in homeSections(data, parent: true, only: const {'stats', 'notices'})) Rise(index: 6, child: w),
         ],
-        Rise(index: 6, child: SiblingRow(data: data)),
+        if (data != null) Rise(index: 6, child: SiblingRow(data: data)),
       ],
     );
   }
@@ -537,12 +569,13 @@ class _Round extends StatelessWidget {
 class _WideBody extends StatelessWidget {
   const _WideBody({required this.data, required this.scrub, required this.parent});
 
-  final HomeSnapshot data;
+  final HomeSnapshot? data;
   final int? scrub;
   final bool parent;
 
   @override
   Widget build(BuildContext context) {
+    final data = this.data;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -551,19 +584,9 @@ class _WideBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Overline(todayLine()),
-              const SizedBox(height: 8),
-              Text(
-                // A parent is greeted by their own name, as on a phone; a student by theirs.
-                greeting(
-                  (parent ? Get.find<AuthService>().user.value?.name ?? '' : data.student.name).split(' ').first,
-                ).replaceAll('\n', ' '),
-                style: context.type.dl,
-              ),
-              const SizedBox(height: 16),
-              const QuickRow(),
+              QuickRow(waiting: data == null),
               const SizedBox(height: 12),
-              if (data.isNew) ...[
+              if (data?.isNew ?? false) ...[
                 const HomeWelcome(),
               ] else ...[
                 NowCard(data: data, scrub: scrub, large: true),
@@ -579,8 +602,14 @@ class _WideBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              if (!data.isNew) ...homeSections(data, parent: parent, only: const {'stats'}),
-              if (parent) ...[SectionLabel('home.both_children'.tr), ChildrenStrip(children: data.children)],
+              if (!(data?.isNew ?? false)) ...homeSections(data, parent: parent, only: const {'stats'}),
+              if (parent) ...[
+                SectionLabel('home.both_children'.tr),
+                if (data == null)
+                  SkeletonRows(2, indent: 66, (i) => SkeletonRow([context.type.t, context.type.cap], i: i, gap: 2, lead: const SkeletonBox.round(40), end: const SkeletonBox.stamp(56)))
+                else
+                  ChildrenStrip(children: data.children),
+              ],
             ],
           ),
         ),
@@ -593,15 +622,43 @@ class _WideBody extends StatelessWidget {
 class NowCard extends StatelessWidget {
   const NowCard({required this.data, required this.scrub, this.large = false, super.key});
 
-  final HomeSnapshot data;
+  /// Null while Home loads.
+  final HomeSnapshot? data;
   final int? scrub;
   final bool large;
 
   @override
   Widget build(BuildContext context) {
     final c = context.app;
-    final periods = data.periods;
-    if (periods.isEmpty) {
+    final data = this.data;
+    // A day the school is closed has no lessons, whatever comes.
+    final closed = isClosedDay(Clock.now());
+    if (data == null && !closed) {
+      return EduCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+                children: [
+                  SkeletonBox(width: large ? 64 : 40, height: large ? 82 : 40, radius: AppRadius.md),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SkeletonText(context.type.capB, .3),
+                        const SizedBox(height: 4),
+                        SkeletonText(large ? context.type.h3 : context.type.t, .7),
+                        const SizedBox(height: 2),
+                        SkeletonText(context.type.cap, .6),
+                        const SizedBox(height: 8),
+                        const SkeletonBox(height: 4, radius: AppRadius.hair),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+      );
+    }
+    if (data == null || data.periods.isEmpty) {
       return EduCard(
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -626,6 +683,7 @@ class NowCard extends StatelessWidget {
         ),
       );
     }
+    final periods = data.periods;
     final now = nowMinutes();
     final start = minutesOf(periods.first.start);
     final end = minutesOf(periods.last.end);
@@ -723,10 +781,25 @@ class NowCard extends StatelessWidget {
 class DueSection extends StatelessWidget {
   const DueSection({required this.items, super.key});
 
-  final List<DueItem> items;
+  /// Null while they load.
+  final List<DueItem>? items;
 
   @override
   Widget build(BuildContext context) {
+    final items = this.items;
+    if (items == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SkeletonLabel(width: 56, action: 'common.see_all'),
+          SkeletonRows(
+            3,
+            indent: 68,
+            (i) => SkeletonRow([context.type.t, context.type.capB], i: i, gap: 2, lead: const SkeletonBox(width: 40, height: 40, radius: AppRadius.md), end: const SkeletonBox.stamp(56)),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -757,7 +830,8 @@ class DueSection extends StatelessWidget {
 class StatsRow extends StatelessWidget {
   const StatsRow({required this.data, this.attendance = true, this.exam = true, super.key});
 
-  final HomeSnapshot data;
+  /// Null while Home loads.
+  final HomeSnapshot? data;
 
   /// Which halves the school shows (console: Home screen cards); one alone fills the row.
   final bool attendance;
@@ -766,6 +840,30 @@ class StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.app;
+    final data = this.data;
+    if (data == null) {
+      return Row(
+        spacing: 10,
+        children: [
+          for (final _ in [if (attendance) 0, if (exam) 1])
+            Expanded(
+              child: EduCard(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SkeletonText(context.type.capB, .6),
+                    const SizedBox(height: 10),
+                    SkeletonText(context.type.dl, .5),
+                    const SizedBox(height: 10),
+                    SkeletonText(context.type.cap, .8),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     final next = data.nextExam;
     final days = next == null ? null : Formatters.daysUntil(next.startDate);
     return IntrinsicHeight(
@@ -782,7 +880,7 @@ class StatsRow extends StatelessWidget {
                 children: [
                   Overline(DateFormat('MMMM').format(Clock.now())),
                   const SizedBox(height: 10),
-                  BigNumber(value: data.summary.percent.round().toString(), unit: '%'),
+                  data.summary.marked == 0 ? const BigNumber(value: '—') : BigNumber(value: '${data.summary.percent.round()}', unit: '%'),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 2,

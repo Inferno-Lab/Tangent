@@ -113,6 +113,28 @@ describe('a teacher who adds and does not share', () => {
       expect(await seen(teacher, id)).toBeUndefined();
     });
   });
+
+  // Their phone said “No albums yet” while every family saw the photos.
+  it('sees what the school shared with their classes and with everyone, as the families there do', async () => {
+    const made = async (title: string, classId: string | null, share = true) => {
+      const id = (await album(admin, title, classId)).json.id as string;
+      const photo = (await add(admin, id, 'a.jpg', 'image/jpeg', JPEG)).json.id as string;
+      if (share) expect((await h.call('POST', `/v1/gallery/${id}/publish`, { token: admin, body: { published: true } })).status).toBe(200);
+      return { id, photo };
+    };
+    const [everyone, mine, theirs, waiting] = [await made('Founders’ day', null), await made('Our garden', own), await made('Their trip', other), await made('Not yet', own, false)];
+    await permit((p) => p.filter((x) => !x.startsWith('gallery.')), async () => {
+      const opens = async (photo: string) => (await h.call('GET', `/v1/files/${photo}/url`, { token: teacher })).status;
+      for (const a of [everyone, mine]) {
+        expect((await seen(teacher, a.id))?.photos).toMatchObject([{ id: a.photo }]);
+        expect(await opens(a.photo)).toBe(200);
+      }
+      for (const a of [theirs, waiting]) {
+        expect(await seen(teacher, a.id)).toBeUndefined();
+        expect(await opens(a.photo)).toBe(403);
+      }
+    });
+  });
 });
 
 describe('photos with a notice', () => {

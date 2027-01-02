@@ -14,7 +14,7 @@
 .pg-students .strip4>.sm span.l{font:700 13px var(--fb);color:var(--ink3)}
 .pg-students .strip4>.sm .v{font:700 34px/1 var(--fd);letter-spacing:-.035em;display:flex;align-items:baseline}
 .pg-students .strip4>.sm .v em{font-style:normal;opacity:.4}
-.pg-students .strip4>.sm .s{font:600 12px var(--fb);color:var(--ink3);display:flex;gap:8px;align-items:center}
+.pg-students .strip4>.sm .s{font:600 12px var(--fb);color:var(--ink3);display:flex;gap:8px;align-items:center;min-height:22px}
 .pg-students .tcard{background:var(--s1);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh1);overflow:hidden}
 .pg-students .tcap{display:flex;align-items:center;gap:12px;padding:20px 24px 16px}
 .pg-students .tcap h2{margin:0;font:700 17px var(--fd);letter-spacing:-.02em;flex:1}
@@ -39,6 +39,7 @@
 .pg-students .tfoot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:16px 24px;font:600 13px var(--fb);color:var(--ink3);border-top:1px solid var(--line)}
 .pg-students .dav{position:relative;overflow:hidden;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:700 28px var(--fb);box-shadow:0 0 0 4px var(--s1),0 0 0 6px var(--brand-line)}
 .pg-students .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pg-students .facts>:last-child:nth-child(odd){grid-column:1/-1}
 .pg-students .fc{padding:16px;border-radius:18px;animation:nRise var(--t3) var(--e) both;animation-delay:var(--d)}
 .pg-students .fc span{display:block;font:700 12px var(--fb);opacity:.7}
 .pg-students .fc b{font:700 28px var(--fd);letter-spacing:-.03em}

@@ -13,6 +13,8 @@ import 'package:tangent/data/models/user.dart';
 import 'package:tangent/data/repositories/academic_repository.dart';
 import 'package:tangent/data/repositories/directory_repository.dart';
 import 'package:tangent/core/utils/clock.dart';
+import 'package:tangent/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:tangent/features/teacher_tools/controllers/teacher_controller.dart';
 
 class TimetableController extends GetxController with Loadable {
   /// Opens on today's timetable day (the first one when the school has no lessons today).
@@ -58,7 +60,9 @@ class TimetableController extends GetxController with Loadable {
     final today = DateTime(now.year, now.month, now.day);
     final key = keys[index];
     const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-    if (week.contains(key) && SchoolConfig.cycleKey(today) == null) return today.subtract(Duration(days: now.weekday - 1)).add(Duration(days: week.indexOf(key)));
+    if (week.contains(key) && SchoolConfig.cycleKey(today) == null) {
+      return DateTime(now.year, now.month, now.day - SchoolConfig.dayOfWeek(now) + (week.indexOf(key) + 1 - SchoolConfig.weekStarts) % 7);
+    }
     for (var d = 0; d < 21; d++) {
       final date = today.add(Duration(days: d));
       if (weekdayKey(date) == key) return date;
@@ -74,6 +78,14 @@ class TimetableController extends GetxController with Loadable {
     if (id == null) {
       await run(() async {}, isEmpty: () => true);
       return;
+    }
+    // Home has the week already: the page opens with it.
+    final home = ifOpen<DashboardController>()?.snapshot;
+    if (days.isEmpty && home != null && home.student.id == id && home.week.isNotEmpty) {
+      days = home.week;
+      teachers.addAll(home.teacherNames);
+      schoolClass = home.schoolClass;
+      known();
     }
     await run(() async {
       final directory = Get.find<DirectoryRepository>();
@@ -99,14 +111,25 @@ class TimetableController extends GetxController with Loadable {
     }, isEmpty: () => days.isEmpty);
   }
 
+  Future<void> _loadTeacher(String teacherId) async {
+    final home = ifOpen<TeacherHomeController>();
+    if (days.isEmpty && home != null) {
+      _own(teacherId, [for (final t in home.taught) (t.schoolClass, t.timetable)]);
+      if (days.isNotEmpty) known();
+    }
+    await run(() async {
+      final classes = await Get.find<DirectoryRepository>().classesForTeacher(teacherId);
+      AppColors.setTeacherClasses([for (final c in classes) (id: c.id, name: c.label)]);
+      _own(teacherId, [for (final c in classes) (c, await Get.find<TimetableRepository>().forClass(c.id))]);
+    }, isEmpty: () => days.isEmpty);
+  }
+
   /// The teacher's own lessons on each day, from every class they teach, in time order.
-  Future<void> _loadTeacher(String teacherId) => run(() async {
-    final classes = await Get.find<DirectoryRepository>().classesForTeacher(teacherId);
-    AppColors.setTeacherClasses([for (final c in classes) (id: c.id, name: c.label)]);
+  void _own(String teacherId, List<(SchoolClass, List<TimetableDay>)> classes) {
     final byDay = <String, List<PeriodSlot>>{};
     classOf.clear();
-    for (final c in classes) {
-      for (final d in await Get.find<TimetableRepository>().forClass(c.id)) {
+    for (final (c, timetable) in classes) {
+      for (final d in timetable) {
         for (final p in d.periods.where((p) => p.kind == PeriodKind.klass && p.teacherId == teacherId)) {
           byDay.putIfAbsent(d.day, () => []).add(p);
           classOf[p] = c;
@@ -120,7 +143,7 @@ class TimetableController extends GetxController with Loadable {
     schoolClass = null;
     teachers.clear();
     homeworkDue = {};
-  }, isEmpty: () => days.isEmpty);
+  }
 
   bool isNow(PeriodSlot period) {
     if (!isToday) return false;
