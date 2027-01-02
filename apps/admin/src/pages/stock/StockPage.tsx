@@ -92,7 +92,7 @@ function GiveDialog({ items, first, onClose, onDone }: { items: StockItem[]; fir
       <Segmented label={t('admin.stock.who')} value={f.to} onChange={(to) => setF({ ...f, to })} options={[{ value: 'one', label: t('admin.stock.one_child') }, { value: 'class', label: t('admin.stock.a_class') }]} />
       {f.to === 'one' ? <StudentPick label={t('admin.kit.child')} value={f.who} error={err.studentIds} onChange={(who) => setF({ ...f, who })} /> : <>
         <SelectField label={t('admin.kit.class')} value={cls.classId} onChange={(id) => { cls.choose(id); setF({ ...f, off: [] }); }} options={cls.classes.map((c) => ({ value: c.id, label: c.name }))} />
-        {!kids.data ? <NotYet q={kids} rows={3} /> : !all.length ? <EmptyNote icon="students" title={t('admin.health.no_children')} />
+        {cls.error ? <NotYet q={{ error: new Error(cls.error.message), refetch: cls.error.retry }} /> : !kids.data && (cls.classId || cls.loading) ? <NotYet q={kids} rows={3} /> : !all.length ? <EmptyNote icon="students" title={t('admin.health.no_children')} />
           : <div className="lscroll" style={{ maxHeight: 220 }}>{all.map((s) => <div key={s.id} style={{ padding: '6px 0' }}><Checkbox label={s.name} checked={!f.off.includes(s.id)} onChange={(on) => setF({ ...f, off: on ? f.off.filter((x) => x !== s.id) : [...f.off, s.id] })} /></div>)}</div>}</>}
       {item && need > item.left && <p className="help" role="alert">{t('admin.stock.not_enough', { need: fmtNumber(need), left: many(item, item.left) })}</p>}
       {paid && <><Checkbox label={t('admin.stock.charge', { amount: fmtMoney(item!.price * (Number(f.qty) || 0)) })} checked={f.charge} onChange={(charge) => setF({ ...f, charge })} />

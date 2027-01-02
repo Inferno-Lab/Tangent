@@ -249,6 +249,13 @@ describe('the design system', { timeout: 30_000 }, () => {
     expect(hits(tsx, /return <Card\b[^>]*><EmptyNote\b/), 'a page or tab with nothing else in it is an EmptyCard or EmptyState').toEqual([]);
   });
 
+  it('says so where a class is waited for and there is none', () => {
+    // What is asked for by class is never asked without one: in a school with no classes yet, or whose classes did not load, its place stayed bars for ever.
+    const blind = allTsx.filter((f) => { const s = read(f), as = /const (\w+) = useClassFilter\(\)/.exec(s)?.[1];
+      return /= useClassFilter\(\)/.test(s) && !(as ? s.includes(`${as}.error`) && s.includes(`${as}.loading`) : /const \{(?=[^}]*\bloading\b)[^}]*\berror\b[^}]*\} = useClassFilter\(\)/.test(s)); });
+    expect(blind).toEqual([]);
+  });
+
   it('says a list is empty only once its data has come', () => {
     // `q.data ?? []` is empty while it loads too, and when it failed: "No times yet" stood where a day full of times was coming, and
     // "Nothing differs" where the comparison had not come at all. A page that waits with isLoading says what went wrong as well.
