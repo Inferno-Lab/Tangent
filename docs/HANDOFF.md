@@ -138,7 +138,7 @@ One Render web service `tangent` (free, Singapore, auto-deploys from `main`; wor
 | `BOOTSTRAP_EMAIL`, `BOOTSTRAP_PASSWORD` | The first console super admin (created only when no console user exists). Changing the password later does nothing; use My account. A production server refuses to start without a console user unless the password is your own and at least 12 characters, and alerts while the first super admin still has the one written in the code. |
 | `DEMO_CODE` | The six-digit second step for console sign-in on a developer's machine and in tests. A production server ignores it: every console account uses an authenticator app. |
 | `ALLOW_DEMO=true` | Marks the console as the test track: the free test hosting target. Schools have no demo code. |
-| `TRUST_PROXY` | How many proxies sit in front of the server (default 1; the live service has 2, Cloudflare and then Render’s own), or their addresses, or `false`. Never `true`: the client would choose its own address for every sign-in limit. |
+| `TRUST_PROXY` | How many proxies sit in front of the server (default 1), or their addresses, or `false`. The live service names addresses (Render’s private ones and Cloudflare’s published list): its two web addresses pass a different number of proxies, so no count is right for both. Never `true`: the client would choose its own address for every sign-in limit. |
 | `BACKUP_KEY` | Seals school backups; without it a key is derived from `SECRETS_KEY`. |
 | `API_REGISTRY_DATABASE_URL` | Optional registry login for the school API without the console's tables (`tools/registry-api-role.sql`). |
 | `ALLOW_PRIVATE_HOSTS` | Private hosts a typed-in integration address may reach. |

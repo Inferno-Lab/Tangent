@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { registerHttp, trustProxy } from '@tangent/nest-kit';
@@ -13,7 +14,7 @@ describe('which address a request comes from', () => {
     expect(await ip('1', '203.0.113.7')).toBe('203.0.113.7');
     expect(await ip('1', '1.2.3.4, 203.0.113.7')).toBe('203.0.113.7');
   });
-  it('behind two (Cloudflare, then Render), it is the address the first one saw, whatever the client wrote', async () => {
+  it('behind two, it is the address the first one saw, whatever the client wrote', async () => {
     expect(await ip('2', '203.0.113.7, 172.68.1.1')).toBe('203.0.113.7');
     expect(await ip('2', '1.2.3.4, 203.0.113.7, 172.68.1.1')).toBe('203.0.113.7');
   });
@@ -22,6 +23,14 @@ describe('which address a request comes from', () => {
   });
   it('a list of proxy addresses is trusted only for those', async () => {
     expect(await ip('10.0.0.0/8', '1.2.3.4, 203.0.113.7')).toBe('203.0.113.7');
+  });
+  // The live service is reached two ways with a different number of proxies, so a count is wrong on one of them (measured 2 January 2027).
+  it('on the live service it is the visitor, by either address of the site and whatever they wrote', async () => {
+    const live = /key: TRUST_PROXY\s+value: "([^"]+)"/.exec(readFileSync(new URL('../../../render.yaml', import.meta.url), 'utf8'))![1]!;
+    for (const visitor of ['203.0.113.7', '2001:db8:1:2::1']) for (const wrote of ['', '1.2.3.4, ', '10.0.0.9, ', '1.2.3.4, 172.68.1.1, ']) {
+      expect(await ip(live, `${wrote}${visitor}, 172.68.1.1, 10.2.3.4`), 'the Render address').toBe(visitor);
+      expect(await ip(live, `${wrote}${visitor}, 172.68.1.1, 2a06:98c0::1, 10.2.3.4`), 'the site’s own domain').toBe(visitor);
+    }
   });
   it('trusting every proxy is refused', () => {
     expect(() => trustProxy('true')).toThrow();
