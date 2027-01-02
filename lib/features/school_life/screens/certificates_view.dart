@@ -34,7 +34,7 @@ class CertificatesView extends GetView<CertificatesController> {
           state: controller.state.value,
           skeleton: Skeleton([
             const SizedBox(height: 12),
-            SkeletonCards(3, (i) => [SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox(width: 22, height: 22), padding: EdgeInsets.zero)]),
+            SkeletonCards(5, (i) => [SkeletonRow([context.type.ts, context.type.cap], i: i, end: const SkeletonBox(width: 22, height: 22), padding: EdgeInsets.zero)]),
           ]),
           onRetry: controller.load,
           errorKey: controller.errorMessage.value,
