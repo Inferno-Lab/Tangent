@@ -14,7 +14,7 @@ import { AskTangent } from './AskTangent';
  * what the app shows each role, how messages travel and the privacy notice are Tangent's to set, so they are not here:
  * "Ask Tangent" asks for a change. Module settings live on each module's own Settings tab.
  */
-const AREA: Record<string, string> = { data: t('admin.profile_page.your_data'), identity: t('admin.profile_page.school_identity'), plan: t('admin.profile_page.plan_and_modules'), roles: t('admin.profile_page.roles') };
+const AREA: Record<string, string> = { data: 'Your data', identity: 'School identity', plan: 'Plan and modules', roles: 'Roles' };
 const editable = (...groups: string[]) => Object.entries(SETTINGS_META).filter(([k, m]) => groups.includes(m.group) && settingOwner(k) === 'school').map(([k]) => k);
 
 export function ProfilePage() {
@@ -31,7 +31,7 @@ export function ProfilePage() {
     <Page title={t('admin.profile_page.school_profile')} sub={t('admin.profile_page.who_your_school_is_and')} toast={toast} loading={doc.isLoading || cfg.isLoading}
       error={err ? { message: (err.error as Error).message, retry: () => void err.refetch() } : null}
       tabs={tabs} actions={<><button className="btn pri" onClick={() => setAsking(true)}>{t('admin.profile_page.ask_tangent_to_change_this')}</button></>}
-      overlays={asking && <AskTangent area={AREA[tab] ?? t('admin.profile_page.school_profile')} onClose={() => setAsking(false)} onDone={() => { setAsking(false); say(t('admin.profile_page.sent_to_tangent_the_answer')); }} />}>
+      overlays={asking && <AskTangent area={AREA[tab] ?? 'School profile'} onClose={() => setAsking(false)} onDone={() => { setAsking(false); say(t('admin.profile_page.sent_to_tangent_the_answer')); }} />}>
       {d && c && (
         <div className="stack" style={{ gap: 16 }}>
           {tab === 'identity' && <>

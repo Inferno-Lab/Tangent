@@ -2,6 +2,7 @@
 // Drives the real admin and console in a browser through the flows people use, against Sunrise Valley (the dataset school
 // tools/dataset/load.mjs moves in), and fails on the first thing that does not behave. Codes come from the console's Test inbox.
 // Run after `tools/dev-reset.sh` (it changes the school's data). Usage: node tools/e2e-flows.mjs [outDir]
+import { readFileSync } from 'node:fs';
 import { drag, expectVisible, flows, pick } from './lib/flow.mjs';
 import { consolePaths } from './lib/pages.mjs';
 import { CONSOLE_LOGIN, SCHOOL, STAFF_PASSWORD, adminKey, liveToken, signInContext, authenticatorCode, call, codeIn, consoleKey, familySignIn, manifest, newMessage, staffSignIn } from './dataset/session.mjs';
@@ -296,6 +297,18 @@ await flow('admin: the school edits its own profile, sees none of what Tangent s
   await expectVisible(p.getByText(/Sent to Tangent/), 'the sent toast');
   await p.getByRole('tab', { name: 'Plan and modules' }).click();
   await expectVisible(p.getByText(/ plan$/).first(), 'the plan and modules');
+  // Which page it is about is kept in English (the console reads nothing else) and read in each person's language.
+  const read = (dir) => JSON.parse(readFileSync(new URL(`../${dir}/hi.json`, import.meta.url), 'utf8'));
+  const hi = { ...read('apps/admin/src/i18n'), ...read('packages/contracts/i18n') };
+  await p.evaluate(() => localStorage.setItem('tangent.language', JSON.stringify({ lang: 'hi', chosen: true })));
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: hi['admin.profile_page.ask_tangent_to_change_this'] }).click();
+  await expectVisible(p.getByRole('dialog').getByText(hi['School identity'], { exact: true }).first(), 'the page asked about before, in Hindi');
+  await p.getByLabel(hi['admin.ask_tangent.what_would_you_like_changed']).fill('कृपया लाइब्रेरी चालू करें।');
+  await p.getByRole('button', { name: hi['admin.ask_tangent.send_to_tangent'] }).click();
+  await p.getByRole('dialog').waitFor({ state: 'hidden' });
+  const [asked] = await call('/v1/change-requests', { token: await liveToken(adminStore), school: slug });
+  if (asked.area !== 'Plan and modules') throw new Error(`what the school asked about is kept as “${asked.area}”`);
 });
 
 await flow('admin: search palette and keyboard shortcuts', { storage: adminStore }, async (p) => {

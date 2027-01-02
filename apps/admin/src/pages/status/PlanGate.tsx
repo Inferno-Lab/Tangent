@@ -5,6 +5,7 @@ import { EmptyCard, PageScope, Presence, t, Skeleton } from '@tangent/web-ui';
 import { AskTangent } from '../profile/AskTangent';
 import { useApp } from '../../app/context';
 import { pageForPath } from '@tangent/config-engine';
+import { rawOf, tx } from '@tangent/contracts';
 import { moduleForPath } from '../../app/nav';
 
 /**
@@ -29,7 +30,7 @@ export function PlanGate({ children }: { children: ReactNode }) {
   if (page && !d && !shell.isError) return <main className="mn"><Skeleton kind="rows" rows={6} /></main>;
   if (!page || !d || d.menu.some((g) => g.pages.some((x) => x.id === page.id))) return <>{children}</>;
   const need = moduleForPath(path);
-  if (need && !d.modules.includes(need) && !d.features.includes(need)) return <NotInPlan area={page.label} />;
+  if (need && !d.modules.includes(need) && !d.features.includes(need)) return <NotInPlan area={rawOf(page).label} />;
   if (page.untilLive) return <Closed title={t('admin.plan_gate.moving_in')} heading={t('admin.plan_gate.your_school_has_moved_in')} body={t('admin.plan_gate.moving_in_closes_once_the')} />;
   return <Closed title={page.label} heading={t('admin.plan_gate.your_role_does_not_include')} body={t('admin.plan_gate.ask_your_principal_if_you')} />;
 }
@@ -53,7 +54,7 @@ function NotInPlan({ area }: { area: string }) {
   return (
     <PageScope page="dashboard" overlays={<Presence>{asking && <AskTangent area={area} onClose={() => setAsking(false)} onDone={() => { setAsking(false); setSent(true); }} />}</Presence>}>
       <main className="mn">
-        <div><EmptyCard page title={area} chip={{ text: t('admin.plan_gate.not_included'), tone: 'a' }} icon="lock" heading={t('admin.plan_gate.this_is_not_part_of')}
+        <div><EmptyCard page title={tx(area)} chip={{ text: t('admin.plan_gate.not_included'), tone: 'a' }} icon="lock" heading={t('admin.plan_gate.this_is_not_part_of')}
           body={sent ? t('admin.plan_gate.your_request_is_with_tangent') : t('admin.plan_gate.your_school_does_not_have')}
           actions={<>
             {!sent && <button className="btn pri" onClick={() => setAsking(true)}>{t('admin.plan_gate.ask_tangent_to_add_it')}</button>}
